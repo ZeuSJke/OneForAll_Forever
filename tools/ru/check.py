@@ -1,11 +1,18 @@
-"""Проверка русского перевода перед сборкой: синтаксис файлов, подключение в .toc и Locale.lua, %s/%d.
+"""Проверка русского перевода и вёрстки перед сборкой: синтаксис, .toc, Locale.lua, %s/%d, UI-лимиты.
 
     py -3 tools/ru/check.py
+    py -3 tools/ru/check.py --ui-audit   (подробный отчёт по всем коротким UI-строкам и кнопкам)
 
 Lua в системе может не быть, поэтому файлы переводов проверяются строгим разбором: внутри таблицы
 каждая строка — либо комментарий/пустая, либо целиком запись  ["строка"] = "строка",
+Дополнительно проверяются:
+  1) Инварианты патчей вёрстки Lua (чтобы merge main -> ru случайно не затёр относительные привязки);
+  2) Антипаттерн `:SetLabel(...); ...:SetWidth(...)` в UI/*.lua;
+  3) Жёсткие лимиты длины для узких кнопок/колонок в ruRU.lua.
 Код возврата 0 — всё в порядке.
 """
+import argparse
+import ast
 import re
 import sys
 from pathlib import Path
@@ -17,6 +24,14 @@ import sync_ui  # noqa: E402  (сверка с немецким)
 sys.stdout.reconfigure(encoding="utf-8")
 ADDON = names.ADDON
 errors = []
+warnings = []
+
+
+def unquote(s):
+    try:
+        return ast.literal_eval(s)
+    except Exception:
+        return s[1:-1] if len(s) >= 2 else s
 
 
 def check_table(path, opener):
@@ -59,6 +74,105 @@ def check_table(path, opener):
     return count
 
 
+def check_ui_layout(ru_map, de_map, verbose=False):
+    # 1. Инварианты Lua-патчей (защита от потери при merge main -> ru)
+    invariants = [
+        ("UI/Widgets.lua", "math.max(400, total + 36)", "UI.Confirm: авто-ширина и центрирование 3 кнопок"),
+        ("UI/CraftList.lua", 'amount:SetPoint("RIGHT", add, "LEFT"', "CL.RecipeBar: привязка amount слева от + Список"),
+        ("UI/CraftList.lua", "local W = 410", "CraftList: расширенная ширина окна (410 px)"),
+        ("UI/ProfessionRecipes.lua", "recipeBar:GetWidth()", "Details: textW учитывает реальную ширину RecipeBar"),
+        ("UI/GuildGames.lua", 'f.yes:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT"', "GuildGames invite: центрирование 3 кнопок"),
+        ("UI/Armory.lua", 'r.own:SetPoint("RIGHT", r.go, "LEFT"', "Armory pieceRow: r.own привязан слева от кнопки Показать"),
+        ("UI/GearPlanner.lua", "suggestAllBtn:GetWidth()", "GearPlanner: title сдвигается после suggestAllBtn"),
+        ("UI/GearPlanner.lua", 'l:SetPoint("RIGHT", eb, "LEFT"', "GearPlanner weights: ограничение ширины подписи стата"),
+        ("AHScan.lua", "btn:SetLabel(t)", "AHScan: кнопка пересчитывает размер через SetLabel"),
+    ]
+    for rel, needle, desc in invariants:
+        p = ADDON / rel
+        if not p.exists():
+            errors.append(f"{rel}: файл отсутствует ({desc})")
+            continue
+        if needle not in p.read_text(encoding="utf-8"):
+            errors.append(f"{rel}: потерян патч вёрстки ({desc}; не найдено {needle!r})")
+
+    # 2. Проверка антипаттерна SetLabel -> SetWidth и сбор GoldButton
+    anti_re = re.compile(r':SetLabel\([^;\n]+\)\s*;\s*[\w\.]*:SetWidth\(')
+    gb_re = re.compile(r'GoldButton\([^,]+,\s*([^,]+),\s*(\d+),\s*(\d+)(?:,\s*([^,]+))?(?:,\s*(\d+))?')
+    l_re = re.compile(r'L\["((?:[^"\\]|\\.)*)"\]')
+
+    audit_rows = []
+    for p in sorted(ADDON.rglob("*.lua")):
+        rel = p.relative_to(ADDON).as_posix()
+        if rel.startswith("Locales/") or rel.startswith("Data/"):
+            continue
+        lines = p.read_text(encoding="utf-8").splitlines()
+        for idx, line in enumerate(lines, 1):
+            if anti_re.search(line):
+                errors.append(f"{rel}:{idx}: SetWidth() после SetLabel() сбрасывает GoldButton:fit(): {line.strip()[:100]}")
+            for m in gb_re.finditer(line):
+                expr, w, h = m.group(1).strip(), int(m.group(2)), int(m.group(3))
+                has_icon = m.group(4) and m.group(4).strip() != "nil"
+                fsize = int(m.group(5)) if m.group(5) else 12
+                cw = 6.7 if fsize <= 11 else (7.3 if fsize == 12 else 7.8)
+                for k in l_re.findall(expr):
+                    r = ru_map.get(k, k)
+                    d = de_map.get(k, k)
+                    est = round(len(r) * cw + 18 + (h - 3 if has_icon else 0))
+                    if est > w + 12 or len(r) > max(len(k), len(d)) + 4:
+                        audit_rows.append((est - w, rel, idx, w, est, k, d, r))
+
+    # 3. Жёсткие лимиты для тесных фиксированных/ограниченных слотов в ruRU.lua
+    tight_limits = {
+        "+ List": 10,
+        "Craft": 10,
+        "craft %s": 12,
+        "%d Favor recipes": 16,
+        "How to earn Favor": 18,
+        "Gold won": 12,
+        "Gold lost": 12,
+        "Won-Lost": 12,
+        "Cheap Upgrade Scan": 18,
+        "Show offline": 22,
+        "Snooze 30 min": 16,
+        "Skill-up": 14,
+        "Clear wishlist": 18,
+        "Spell Penetration": 24,
+        "Weapon DPS (main hand)": 25,
+        "Weapon DPS (off hand)": 25,
+        "Weapon DPS (ranged, wand)": 28,
+        "Weapon speed (main hand)": 26,
+        "Weapon speed (off hand)": 26,
+        "Use auction prices (Auctionator)": 32,
+        "Add loot value to gold": 28,
+        "Hide green items in loot rolls": 29,
+        "Hide loot-roll button": 26,
+    }
+    for k, max_len in tight_limits.items():
+        val = ru_map.get(k)
+        if val is not None and len(val) > max_len:
+            errors.append(
+                f"ruRU.lua: слишком длинный перевод для тесного элемента [{k!r}] = {val!r} "
+                f"({len(val)} > лимита {max_len} символов)"
+            )
+
+    # 4. Поиск новых раздутых коротких строк, превышающих заявленную ширину GoldButton
+    for over, rel, idx, w, est, k, d, r in sorted(audit_rows, reverse=True):
+        if over > 4 and len(r) - max(len(k), len(d)) >= 6 and k not in tight_limits:
+            warnings.append(
+                f"{rel}:{idx} (w={w}, ~{est}px): RU={r!r} ({len(r)}) заметно длиннее "
+                f"EN={k!r} ({len(k)}) / DE={d!r} ({len(d)})"
+            )
+
+    if verbose and audit_rows:
+        print("\n=== UI-Аудит кнопок GoldButton (RU > заявленной w+12px или > max(EN,DE)+4) ===")
+        for over, rel, idx, w, est, k, d, r in sorted(audit_rows, reverse=True):
+            print(f"  {rel}:{idx} w={w:3d} ~{est:3d}px | EN={k!r} ({len(k)}) | DE={d!r} ({len(d)}) | RU={r!r} ({len(r)})")
+
+
+ap = argparse.ArgumentParser(add_help=False)
+ap.add_argument("--ui-audit", action="store_true")
+args, _ = ap.parse_known_args()
+
 ui = check_table(ADDON / "Locales" / "ruRU.lua", "FLT.LOCALES.ruRU = function() return {")
 nm = check_table(ADDON / "Locales" / "Names_ruRU.lua", "FLT.NAME_LOCALES.ruRU = function() return {")
 print(f"ruRU.lua: {ui} строк интерфейса; Names_ruRU.lua: {nm} названий")
@@ -85,7 +199,16 @@ missing = [k for k in de if k not in ru]
 bad = [k for k, v in ru.items() if sync_ui.placeholders(k) != sync_ui.placeholders(v)]
 for k in bad:
     errors.append(f"ruRU.lua: не совпадают %s/%d: {k[:80]}")
-print(f"Версия аддона {version}; строк без перевода (будут по-английски): {len(missing)}")
+
+de_map = {unquote(k): unquote(v) for k, v in de.items()}
+ru_map = {unquote(k): unquote(v) for k, v in ru.items()}
+check_ui_layout(ru_map, de_map, verbose=args.ui_audit)
+
+print(f"Версия аддона {version}; строк без перевода (будут по-английски): {len(missing)}; UI-предупреждений: {len(warnings)}")
+if warnings:
+    print("ПРЕДУПРЕЖДЕНИЯ ПО ДЛИНЕ UI (проверьте в игре при возможности):")
+    for w in warnings:
+        print("  -", w)
 
 if errors:
     print("ОШИБКИ:")

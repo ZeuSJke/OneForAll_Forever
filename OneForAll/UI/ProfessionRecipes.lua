@@ -966,7 +966,8 @@ function UI.CreateRecipeBrowser(parent)
     local dv = rchild:CreateTexture(nil, "ARTWORK"); FLT.SetTex(dv, UI.ASSET_ROOT .. "divider_ornate"); dv:SetSize(400, 16); dv:SetPoint("TOPLEFT", 0, y - 48)
     detailWidgets[#detailWidgets + 1] = dv
     y = y - 70
-    local textW = (recipeBar and recipeBar:IsShown()) and 176 or 290 -- the Crafting List / Craft stack sits on the right
+    local barW = (recipeBar and recipeBar:IsShown()) and (recipeBar:GetWidth() or 104) or 0
+    local textW = barW > 0 and math.max(120, 280 - barW) or 290 -- the Crafting List / Craft stack sits on the right
     local box, by -- the Details box and the y inside it
 
     local function line(label, text)

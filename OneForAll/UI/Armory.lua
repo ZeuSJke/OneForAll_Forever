@@ -771,12 +771,14 @@ local function createArmoryPanel(parent)
     r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(28, 28); r.icon:SetPoint("LEFT", 5, 0)
     r.name = newText(r, "GameFontHighlight", 215); r.name:SetPoint("TOPLEFT", 40, -4)
     r.src = newText(r, "GameFontHighlightSmall", 215, DIM); r.src:SetPoint("TOPLEFT", 40, -20)
-    r.own = newText(r, "GameFontHighlightSmall", 66); r.own:SetPoint("RIGHT", -96, 0); r.own:SetJustifyH("RIGHT"); r.own._ofaNoAnchor = true
-    r.check = r:CreateTexture(nil, "OVERLAY"); r.check:SetSize(16, 16); r.check:SetPoint("RIGHT", -166, 0)
+    r.own = newText(r, "GameFontHighlightSmall", 58); r.own:SetJustifyH("RIGHT"); r.own._ofaNoAnchor = true
+    r.check = r:CreateTexture(nil, "OVERLAY"); r.check:SetSize(16, 16)
     r.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
     -- star far right like everywhere else, "Show" left of it (user 22.10.)
     r.star = UI.WishStar(r); r.star:SetPoint("RIGHT", -10, 0)
     r.go = UI.GoldButton(r, L["Show"], 54, 20, nil, 11); r.go:SetPoint("RIGHT", -38, 0)
+    r.own:SetPoint("RIGHT", r.go, "LEFT", -6, 0)
+    r.check:SetPoint("RIGHT", r.own, "LEFT", -4, 0)
     r:SetHitRectInsets(0, 96, 0, 0) -- no item tooltip over "Show" and the star (like the gear planner)
     r:SetScript("OnEnter", function(self) itemTooltip(self, self.it[1], self.itName, self.it[3], self.it[4]) end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -831,12 +833,15 @@ local function createArmoryPanel(parent)
       r.own:SetText(w and L[w == "equipped" and N"Equipped" or (w == "bank" and N"Bank" or N"Bags")] or "")
       r.own:SetTextColor(0.40, 0.85, 0.40)
       local action, target = sourceAction(src)
+      r.own:ClearAllPoints()
       if action then
         r.go:Show(); r.go:SetScript("OnClick", action)
         r.go:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(string.format(L["Open %s"], target), 1, 0.82, 0); GameTooltip:Show() end)
         r.go:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r.own:SetPoint("RIGHT", r.go, "LEFT", -6, 0)
       else
         r.go:Hide()
+        r.own:SetPoint("RIGHT", r.star, "LEFT", -6, 0)
       end
     end
     y = y - 8

@@ -1240,18 +1240,30 @@ function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
     confirmFrame = f
   end
   local f = confirmFrame
-  f.text:SetText(text); f.yes:SetLabel(yesLabel or L["Yes"])
-  if altLabel and not f.alt then f.alt = GoldButton(f, "", 110, 26, nil, 13); f.alt:SetPoint("BOTTOM", 0, 18) end
+  f.text:SetText(text); f.yes:SetWidth(110); f.yes:SetLabel(yesLabel or L["Yes"])
+  if altLabel and not f.alt then f.alt = GoldButton(f, "", 110, 26, nil, 13) end
   f.yes:ClearAllPoints(); f.no:ClearAllPoints()
+  if f.alt then f.alt:ClearAllPoints() end
+  local yw, nw = f.yes:GetWidth() or 110, f.no:GetWidth() or 110
+  local w, yesX
   if altLabel then
-    f:SetWidth(400)
-    f.alt:SetLabel(altLabel); f.alt:Show()
+    f.alt:SetWidth(110); f.alt:SetLabel(altLabel); f.alt:Show()
     f.alt:SetScript("OnClick", function() f:Hide(); if onAlt then onAlt() end end)
-    f.yes:SetPoint("RIGHT", f.alt, "LEFT", -8, 0); f.no:SetPoint("LEFT", f.alt, "RIGHT", 8, 0)
+    local aw = f.alt:GetWidth() or 110
+    local total = yw + 8 + aw + 8 + nw
+    w = math.max(400, total + 36)
+    yesX = math.floor((w - total) / 2)
+    f:SetWidth(w); f.text:SetWidth(w - 50)
+    f.yes:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", yesX, 18)
+    f.alt:SetPoint("LEFT", f.yes, "RIGHT", 8, 0); f.no:SetPoint("LEFT", f.alt, "RIGHT", 8, 0)
   else
-    f:SetWidth(380)
     if f.alt then f.alt:Hide() end
-    f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -8, 18); f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 8, 18)
+    local total = yw + 8 + nw
+    w = math.max(380, total + 40)
+    yesX = math.floor((w - total) / 2)
+    f:SetWidth(w); f.text:SetWidth(w - 50)
+    f.yes:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", yesX, 18)
+    f.no:SetPoint("LEFT", f.yes, "RIGHT", 8, 0)
   end
   f:SetHeight(math.max(120, (f.text:GetStringHeight() or 14) + 84))
   f.yes:SetScript("OnClick", function() f:Hide(); if onYes then onYes() end end)
@@ -1260,7 +1272,7 @@ function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
     local sy = CreateFrame("Button", "OneForAllConfirmSecure", f, "SecureActionButtonTemplate")
     -- on the parent at the "Yes" spot, not anchored to the button (6.1.5: the live client does not let a secure
     -- button hang on a normal one - "Cannot anchor protected frames to regions")
-    sy:SetSize(110, 26); sy:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -8, 18); sy:SetFrameLevel(f.yes:GetFrameLevel() + 5)
+    sy:SetSize(yw, 26); sy:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", yesX, 18); sy:SetFrameLevel(f.yes:GetFrameLevel() + 5)
     sy:RegisterForClicks("AnyUp", "AnyDown")
     sy:SetAttribute("type", "macro")
     UI.Plate(sy, 26)
@@ -1276,6 +1288,8 @@ function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
       if sy:IsShown() then return end -- cannot swap the secure button in combat
     elseif secureMacro then
       sy:SetAttribute("macrotext", secureMacro)
+      sy:SetSize(yw, 26)
+      sy:ClearAllPoints(); sy:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", yesX, 18)
       sy.label:SetText(yesLabel or L["Yes"])
       sy:SetScript("PreClick", function() if onYes then onYes() end end)
       sy:Show(); f.yes:SetAlpha(0)

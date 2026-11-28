@@ -600,9 +600,15 @@ local function showInvite(inv)
     f.title = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormal"); f.title:SetPoint("TOP", 0, -14); f.title:SetText(L["Guild Games"])
     f.title:SetTextColor(FLT.TextC(unpack(UI.GOLD)))
     f.text = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlight"); f.text:SetPoint("TOP", 0, -36); f.text:SetWidth(360); f.text:SetJustifyH("CENTER")
-    f.no = UI.GoldButton(f, L["Decline"], 112, 24, nil, 13); f.no:SetPoint("BOTTOM", 0, 14)
-    f.yes = UI.GoldButton(f, L["Accept"], 112, 24, nil, 13); f.yes:SetPoint("RIGHT", f.no, "LEFT", -8, 0)
-    f.snooze = UI.GoldButton(f, L["Snooze 30 min"], 112, 24, nil, 12); f.snooze:SetPoint("LEFT", f.no, "RIGHT", 8, 0)
+    f.no = UI.GoldButton(f, L["Decline"], 112, 24, nil, 13)
+    f.yes = UI.GoldButton(f, L["Accept"], 112, 24, nil, 13)
+    f.snooze = UI.GoldButton(f, L["Snooze 30 min"], 112, 24, nil, 12)
+    local total = (f.yes:GetWidth() or 112) + 8 + (f.no:GetWidth() or 112) + 8 + (f.snooze:GetWidth() or 112)
+    local w = math.max(400, total + 36)
+    f:SetSize(w, 120); f.text:SetWidth(w - 40)
+    f.yes:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", math.floor((w - total) / 2), 14)
+    f.no:SetPoint("LEFT", f.yes, "RIGHT", 8, 0)
+    f.snooze:SetPoint("LEFT", f.no, "RIGHT", 8, 0)
     f.snooze:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine(L["Snooze 30 min"], 1, 0.82, 0)
       GameTooltip:AddLine(L["Declines this invite and every other one for 30 minutes. Reopening the Guild Games window ends it."], 1, 1, 1, true)
@@ -1413,7 +1419,8 @@ function GG.Refresh()
       r.name:SetText(L[g.name] .. ((tb.stake or 0) > 0 and ("  " .. FLT.DOT .. "  " .. coins(tb.stake, tb.unit)) or "") .. "\n|cff9d9d9d" ..
         string.format(L["%s's table, %d seated"], short(e.host), tb.n) .. "\n" ..
         (tb.phase == "play" and L["Game running"] or L["Waiting for players"]) .. "|r")
-      r.btn:SetLabel(L["Join"]); r.btn:SetWidth(80); r.btn:Show()
+      r.btn:SetWidth(80); r.btn:SetLabel(L["Join"]); r.btn:Show()
+      r.name:SetWidth(math.max(80, rw - 24 - (r.btn:GetWidth() or 80)))
       if room then r.btn:Disable() else r.btn:Enable() end
       r.btn:SetScript("OnClick", function() GG.Join(e.host) end)
       place(r, 0, y); y = y - 53
@@ -1480,7 +1487,8 @@ function GG.Refresh()
       if e.copper > 0 then sumIn = sumIn + e.copper; r.name:SetText(string.format(L["%s owes you %s"], e.name, money(e.copper))); r.name:SetTextColor(FLT.TextC(0.40, 0.94, 0.50))
       else sumOut = sumOut - e.copper; r.name:SetText(string.format(L["You owe %s %s"], e.name, money(e.copper))); r.name:SetTextColor(FLT.TextC(1, 0.45, 0.38)) end
       r.name:SetWidth(rw - 120); r.right:SetText("")
-      r.btn:SetLabel(L["Settled"]); r.btn:SetWidth(80); r.btn:Show()
+      r.btn:SetWidth(80); r.btn:SetLabel(L["Settled"]); r.btn:Show()
+      r.name:SetWidth(math.max(80, rw - 24 - (r.btn:GetWidth() or 80)))
       r.btn:SetScript("OnClick", function() GG.Settle(e.name) end)
       place(r, 0, y); y = y - 29
     end
@@ -1636,7 +1644,8 @@ function GG.Refresh()
         (st == "combat" or st == "instance" or st == "busy") and ("  |cffff6655" .. L["busy"] .. "|r") or
         st == "snooze" and ("  |cffff6655" .. L["snoozed"] .. "|r") or
         (st == "no" or st == "timeout") and ("  |cffff6655" .. L["declined"] .. "|r") or ""))
-      r.btn:SetLabel(L["Invite"]); r.btn:SetWidth(56); r.btn:Show(); r.btn:SetScript("OnClick", function() GG.Invite(name) end)
+      r.btn:SetWidth(56); r.btn:SetLabel(L["Invite"]); r.btn:Show(); r.btn:SetScript("OnClick", function() GG.Invite(name) end)
+      r.name:SetWidth(math.max(80, LW - 16 - (r.btn:GetWidth() or 56)))
       r:ClearAllPoints(); r:SetPoint("TOPLEFT", f, "TOPLEFT", 14, yy); r:Show(); yy = yy - 27
     end
     if #list > fit then

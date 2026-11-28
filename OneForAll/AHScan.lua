@@ -212,11 +212,17 @@ end
 AS.FormatAge = fmtAge
 updateButton = function()
   if not btn then return end
-  local label = btn._label
-  if state == "reading" then label:SetText(string.format(L["Reading %d%%"], progress))
-  elseif state == "loading" then label:SetText(string.format(L["Loading items (%d)"], progress))
-  elseif state == "waiting" then label:SetText(L["Waiting for server..."])
-  else label:SetText(L["Cheap Upgrade Scan"]) end
+  local t
+  if state == "reading" then t = string.format(L["Reading %d%%"], progress)
+  elseif state == "loading" then t = string.format(L["Loading items (%d)"], progress)
+  elseif state == "waiting" then t = L["Waiting for server..."]
+  else t = L["Cheap Upgrade Scan"] end
+  if btn.SetLabel then
+    btn:SetWidth(118)
+    btn:SetLabel(t)
+  elseif btn._label then
+    btn._label:SetText(t)
+  end
   if btn.SetLook then btn:SetLook(state == "idle" and AS.CooldownLeft() == 0) end
 end
 local function tooltip(self)

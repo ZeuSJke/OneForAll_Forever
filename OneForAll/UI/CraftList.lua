@@ -338,7 +338,7 @@ end
 -- Window ----------------------------------------------------------------------------
 local secureCraft -- the secure Craft behaviour, below (Recipe bar)
 local frame, child, sf, emptyText
-local W = 360 -- a small helper next to the game, not half the screen (user 26.10.)
+local W = 410 -- slightly wider so longer localized recipe names and buttons fit cleanly
 local pool, used = {}, 0
 local GOLD = { 1, 0.82, 0.20 }
 
@@ -391,7 +391,7 @@ local function newRow()
   b.name = FLT.NewFS(b, nil, "OVERLAY", "GameFontHighlight"); b.name:SetJustifyH("LEFT"); b.name:SetWordWrap(false)
   b.tag = FLT.NewFS(b, nil, "OVERLAY", "GameFontDisableSmall")
   -- c3 = "have / need" (or the missing amount in "To get"), c2 = "craft N" left of it
-  b.c2 = FLT.NewFS(b, nil, "OVERLAY", "GameFontHighlightSmall"); b.c2:SetWidth(50); b.c2:SetJustifyH("RIGHT"); b.c2:SetPoint("RIGHT", -62, 0)
+  b.c2 = FLT.NewFS(b, nil, "OVERLAY", "GameFontHighlightSmall"); b.c2:SetJustifyH("RIGHT"); b.c2:SetPoint("RIGHT", -62, 0)
   b.c3 = FLT.NewFS(b, nil, "OVERLAY", "GameFontHighlight"); b.c3:SetWidth(58); b.c3:SetJustifyH("RIGHT"); b.c3:SetPoint("RIGHT", -4, 0)
   b.c1 = b.c2 -- anchor for the name and the small Craft button
   -- "craft it myself" for materials a recipe makes (user 24.10.: a tick instead of a Craft / Buy button)
@@ -501,7 +501,7 @@ refresh = function()
     local name, q = r and r.i and itemName(r.i, r.n) or (r and r.n or (L["Recipe"] .. " " .. e.s)), r and r.q
     b.name:SetText(name); b.name:SetTextColor(qcolor(q)); b.name:SetPoint("RIGHT", b.minus, "LEFT", -6, 0)
     if r and CL.ICanCraft(x.prof, r) then
-      b.craftBtn:ClearAllPoints(); b.craftBtn:SetPoint("RIGHT", b.minus, "LEFT", -6, 0); b.craftBtn:SetLabel(L["Craft"]); b.craftBtn:SetWidth(46); b.craftBtn:Show()
+      b.craftBtn:ClearAllPoints(); b.craftBtn:SetPoint("RIGHT", b.minus, "LEFT", -6, 0); b.craftBtn:SetWidth(46); b.craftBtn:SetLabel(L["Craft"]); b.craftBtn:Show()
       b.craftBtn.target = { prof = x.prof, r = r, n = math.ceil(e.n / (r.c or 1)) }
       b.name:SetPoint("RIGHT", b.craftBtn, "LEFT", -4, 0)
     end
@@ -520,12 +520,20 @@ refresh = function()
     b.data = row
     b.icon:SetTexture(GetItemIcon and GetItemIcon(row.id) or "Interface\\Icons\\INV_Misc_QuestionMark")
     local name, q = itemName(row.id, row.name)
-    b.name:SetText(name); b.name:SetTextColor(qcolor(q)); b.name:SetPoint("RIGHT", b.c2, "LEFT", -50, 0)
+    local nameAnchor, nameGap = b.c3, -6
+    if row.craft then
+      b.c2:SetWidth(0)
+      b.c2:SetText("|cff9fd0ff" .. string.format(L["craft %s"], row.craft) .. "|r")
+      b.c2:SetWidth(math.max(50, math.ceil(b.c2:GetStringWidth() or 0) + 4)); b.c2:Show()
+      nameAnchor, nameGap = b.c2, -6
+    end
     -- not for smelting: the "Craft" button opens a profession by its spell, Mining's window is not checked yet (6.2.14)
     if row.craft and row.maker.prof ~= "Mining" and CL.ICanCraft(row.maker.prof, row.maker.r) then
-      b.craftBtn:ClearAllPoints(); b.craftBtn:SetPoint("RIGHT", b.c2, "LEFT", -2, 0); b.craftBtn:SetLabel(L["Craft"]); b.craftBtn:SetWidth(46); b.craftBtn:Show()
+      b.craftBtn:ClearAllPoints(); b.craftBtn:SetPoint("RIGHT", b.c2, "LEFT", -4, 0); b.craftBtn:SetWidth(46); b.craftBtn:SetLabel(L["Craft"]); b.craftBtn:Show()
       b.craftBtn.target = { prof = row.maker.prof, r = row.maker.r, n = math.ceil(row.craft / (row.maker.r.c or 1)) }
+      nameAnchor, nameGap = b.craftBtn, -4
     end
+    b.name:SetText(name); b.name:SetTextColor(qcolor(q)); b.name:SetPoint("RIGHT", nameAnchor, "LEFT", nameGap, 0)
     local where = CL.InBags(row.id) < row.need and CL.Elsewhere(row.id, noAlts(), noBank()) -- 6.2.7-beta4: "(12 in bank)"
     if where then
       b.tag:SetText("|cffffd060(" .. where .. ")|r"); b.tag:ClearAllPoints()
@@ -535,7 +543,6 @@ refresh = function()
     end
     local col = row.have >= row.need and "|cff59ff73" or (row.craft and "|cff9fd0ff" or "|cffff6060")
     b.c3:SetText(col .. row.have .. "|r / " .. row.need); b.c3:Show()
-    if row.craft then b.c2:SetText("|cff9fd0ff" .. string.format(L["craft %s"], row.craft) .. "|r"); b.c2:Show() end
     b.ok:SetShown(row.have >= row.need) -- green only when the material itself is there (not "can be crafted", user 25.10.)
     if row.maker then
       b.mode:SetChecked(row.mode == "craft"); b.mode:Show()
@@ -561,17 +568,19 @@ refresh = function()
     b.data = { id = id }
     b.icon:SetTexture(GetItemIcon and GetItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark")
     local name, q = itemName(id)
-    b.name:SetText(name); b.name:SetTextColor(qcolor(q)); b.name:SetPoint("RIGHT", b.c3, "LEFT", -50, 0)
+    local nameAnchor = b.c3
     local m = CL.MerchantSells and CL.MerchantSells(id)
     if m then
       b.buyBtn.id = id; b.buyBtn.cost = CL.MerchantCost(m, shop[id]); b.buyBtn:Enable(); b.buyBtn:Show()
+      nameAnchor = b.buyBtn
     elseif FLT.VENDOR_REAGENTS and FLT.VENDOR_REAGENTS[id] then
       local vs = FLT.VENDOR_REAGENTS[id]
       local anchor = b.c3
       if type(vs) == "table" and #vs > 0 then b.mapBtn.id = id; b.mapBtn:Show(); anchor = b.mapBtn end
       b.tag:SetText(L["Vendor"]); b.tag:ClearAllPoints(); b.tag:SetPoint("RIGHT", anchor, "LEFT", -6, 0); b.tag:Show()
-      b.name:SetPoint("RIGHT", b.c3, "LEFT", -74, 0)
+      nameAnchor = b.tag
     end
+    b.name:SetText(name); b.name:SetTextColor(qcolor(q)); b.name:SetPoint("RIGHT", nameAnchor, "LEFT", -6, 0)
     b.c3:SetText("|cffff6060" .. shop[id] .. "|r"); b.c3:Show()
   end
   child:SetHeight(-y + 8)
@@ -929,12 +938,13 @@ function CL.RecipeBar(parent)
   bar:SetFrameLevel(parent:GetFrameLevel() + 20) -- above the framed boxes of the recipe view
   local cur -- { prof, r }
   local amount = FLT.SkinBlizz(CreateFrame("EditBox", nil, bar, "InputBoxTemplate"))
-  amount:SetSize(32, 20); amount:SetPoint("TOPLEFT", 6, -2); amount:SetAutoFocus(false); amount:SetNumeric(true); amount:SetMaxLetters(3)
+  amount:SetSize(32, 20); amount:SetAutoFocus(false); amount:SetNumeric(true); amount:SetMaxLetters(3)
   amount:SetJustifyH("CENTER"); amount:SetText("1")
   amount:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
   amount:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   local function n() return math.max(1, tonumber(amount:GetText()) or 1) end
   local add = UI.GoldButton(bar, L["+ List"], 60, 24, nil, 12); add:SetPoint("TOPRIGHT", 0, 0)
+  amount:SetPoint("RIGHT", add, "LEFT", -4, 0)
   local onList = FLT.NewFS(bar, nil, "OVERLAY", "GameFontDisableSmall"); onList:SetPoint("TOP", bar, "TOP", 0, -56)
   add:SetScript("OnClick", function()
     if not cur then return end
@@ -954,10 +964,17 @@ function CL.RecipeBar(parent)
   add:SetScript("OnLeave", function() GameTooltip:Hide() end)
   -- secure, so it may open the profession window
   local cb = CreateFrame("Button", "OneForAllCraftButton", bar, "SecureActionButtonTemplate")
-  cb:SetSize(104, 24); cb:SetPoint("TOPRIGHT", 0, -28)
-  UI.Plate(cb, 24)
   cb.label = FLT.NewFS(cb, nil, "OVERLAY", "GameFontNormal"); cb.label:SetPoint("CENTER")
-  cb.label:SetTextColor(FLT.TextC(0.95, 0.82, 0.50)); cb.label:SetText(L["Craft"])
+  cb.label:SetTextColor(FLT.TextC(0.95, 0.82, 0.50))
+  cb.label:SetText(L["Craft now"])
+  local nowW = cb.label:GetStringWidth() or 0
+  cb.label:SetText(L["Craft"])
+  local craftW = cb.label:GetStringWidth() or 0
+  local barW = math.max(104, 32 + 6 + (add:GetWidth() or 60), math.ceil(math.max(craftW, nowW)) + 18)
+  bar:SetSize(barW, 70)
+  cb:SetSize(barW, 24); cb:SetPoint("TOPRIGHT", 0, -28)
+  UI.Plate(cb, 24)
+  cb.label:SetDrawLayer("OVERLAY", 2)
   secureCraft(cb, function() if cur then return cur.prof, cur.r, n() end end, function(t) cb.label:SetText(t) end)
   cb:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L["Craft"], 1, 0.82, 0)

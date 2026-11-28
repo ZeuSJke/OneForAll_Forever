@@ -1306,7 +1306,8 @@ function UI.CreateGearPlanner(parent)
     GameTooltip:Show()
   end)
   suggestAllBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  local title = newText(right, "GameFontNormal", 150, GOLD); title:SetPoint("TOPLEFT", 90, -48)
+  local saTitleX = 12 + (suggestAllBtn:GetWidth() or 70) + 8
+  local title = newText(right, "GameFontNormal", math.max(100, 240 - saTitleX), GOLD); title:SetPoint("TOPLEFT", saTitleX, -48)
   if title.SetWordWrap then title:SetWordWrap(false) end
   -- mouseover: what the list shows and every chosen source (the line itself may be cut off)
   local titleHover = CreateFrame("Frame", nil, right); titleHover:SetAllPoints(title); titleHover:EnableMouse(true)
@@ -1818,7 +1819,8 @@ function UI.CreateGearPlanner(parent)
     -- the "All slots" button is only on Suggested; the title starts after it there
     local sa = not enchMode and tab ~= "wish" and search == ""
     showPrice(tab == "cheap"); showScanInfo(tab == "cheap")
-    suggestAllBtn:SetShown(sa); title:ClearAllPoints(); title:SetPoint("TOPLEFT", sa and 90 or 16, -48); title:SetWidth(sa and 150 or 170)
+    local saX = 12 + (suggestAllBtn:GetWidth() or 70) + 8
+    suggestAllBtn:SetShown(sa); title:ClearAllPoints(); title:SetPoint("TOPLEFT", sa and saX or 16, -48); title:SetWidth(sa and math.max(100, 240 - saX) or 170)
     local bis = tab == "bis"
     if not bis then showBis(false) end
     -- the enchant list waits for any item (no list of its own); the item lists fill "wanted" anew on every pass
@@ -2139,6 +2141,7 @@ function UI.ShowWeightEditor(onChange)
       local l = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); l:SetPoint("TOPLEFT", x, y - 4); l:SetText(L[st[2]])
       local eb = FLT.SkinBlizz(CreateFrame("EditBox", nil, f, "InputBoxTemplate"))
       eb:SetSize(60, 20); eb:SetPoint("TOPLEFT", x + 190, y); eb:SetAutoFocus(false); eb:SetMaxLetters(7)
+      l:SetPoint("RIGHT", eb, "LEFT", -6, 0); l:SetJustifyH("LEFT"); l:SetWordWrap(false)
       local function save(self)
         local v = tonumber(((self:GetText() or ""):gsub(",", ".")))
         GV.SetCustomWeight(st[1], v); self:SetText(v and v ~= 0 and tostring(v) or "")
