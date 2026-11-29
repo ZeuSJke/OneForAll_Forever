@@ -1701,9 +1701,21 @@ function RT.Paint(marksToo)
   frame.foot:SetShown(k > 0)
   -- three cells of the same width (user 25.11. 17:37: "die drei ... gleich gross ... das sieht viel besser aus")
   local cw, i = (W - 8) / math.max(1, k), 0
+  local limit = math.max(20, cw - 10)
   for _, col in ipairs(cols) do
     col[1]:SetShown(col[3]); col[2]:SetShown(col[3])
     if col[3] then
+      col[1]:SetWidth(0)
+      if col[1].GetFont then
+        if not col[1]._baseSize then local _, sz = col[1]:GetFont(); col[1]._baseSize = sz or 10 end
+        local font, _, flags = col[1]:GetFont()
+        if font then col[1]:SetFont(font, col[1]._baseSize, flags) end
+        for _, sz in ipairs({ col[1]._baseSize - 1, col[1]._baseSize - 2, 8 }) do
+          if (col[1]:GetStringWidth() or 0) <= limit or sz < 8 then break end
+          if font then col[1]:SetFont(font, sz, flags) end
+        end
+      end
+      if (col[1]:GetStringWidth() or 0) > limit then col[1]:SetWidth(limit); if col[1].SetWordWrap then col[1]:SetWordWrap(false) end end
       col[1]:ClearAllPoints(); col[1]:SetPoint("TOPLEFT", frame.foot, "TOPLEFT", 4 + i * cw + 6, -6)
       i = i + 1
     end

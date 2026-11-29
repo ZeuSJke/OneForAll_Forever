@@ -85,6 +85,10 @@ def check_ui_layout(ru_map, de_map, verbose=False):
         ("UI/Armory.lua", 'r.own:SetPoint("RIGHT", r.go, "LEFT"', "Armory pieceRow: r.own привязан слева от кнопки Показать"),
         ("UI/GearPlanner.lua", "suggestAllBtn:GetWidth()", "GearPlanner: title сдвигается после suggestAllBtn"),
         ("UI/GearPlanner.lua", 'l:SetPoint("RIGHT", eb, "LEFT"', "GearPlanner weights: ограничение ширины подписи стата"),
+        ("UI/GearPlanner.lua", 'r.val:SetPoint("RIGHT", r.star, "LEFT", -8 - btnW', "GearPlanner row: r.val сдвигается левее r.chain"),
+        ("UI/GearPlanner.lua", 'SetPoint("RIGHT", r.map, "LEFT"', "GearPlanner QuestChain: текст привязан слева от Карта"),
+        ("UI/SkillUpUI.lua", 'ghint:SetPoint("RIGHT", gsend, "LEFT"', "SkillUp guide: подсказка слева от Send to Auctionator"),
+        ("UI/RunTracker.lua", "local limit = math.max(20, cw - 10)", "RunTracker footer: заголовок колонки ограничен шириной cw"),
         ("AHScan.lua", "btn:SetLabel(t)", "AHScan: кнопка пересчитывает размер через SetLabel"),
     ]
     for rel, needle, desc in invariants:
@@ -95,12 +99,15 @@ def check_ui_layout(ru_map, de_map, verbose=False):
         if needle not in p.read_text(encoding="utf-8"):
             errors.append(f"{rel}: потерян патч вёрстки ({desc}; не найдено {needle!r})")
 
-    # 2. Проверка антипаттерна SetLabel -> SetWidth и сбор GoldButton
+    # 2. Проверка антипаттерна SetLabel -> SetWidth, сбор GoldButton и жёстких RIGHT-соседей
     anti_re = re.compile(r':SetLabel\([^;\n]+\)\s*;\s*[\w\.]*:SetWidth\(')
     gb_re = re.compile(r'GoldButton\([^,]+,\s*([^,]+),\s*(\d+),\s*(\d+)(?:,\s*([^,]+))?(?:,\s*(\d+))?')
     l_re = re.compile(r'L\["((?:[^"\\]|\\.)*)"\]')
+    right_btn_re = re.compile(r'SetPoint\("[^"]*RIGHT"\s*,\s*(?:([^,]+?)\s*,\s*"[^"]*"\s*,\s*)?(-\d+)\s*,')
 
     audit_rows = []
+    short_text_rows = []
+    seen_short = set()
     for p in sorted(ADDON.rglob("*.lua")):
         rel = p.relative_to(ADDON).as_posix()
         if rel.startswith("Locales/") or rel.startswith("Data/"):
@@ -120,12 +127,50 @@ def check_ui_layout(ru_map, de_map, verbose=False):
                     est = round(len(r) * cw + 18 + (h - 3 if has_icon else 0))
                     if est > w + 12 or len(r) > max(len(k), len(d)) + 4:
                         audit_rows.append((est - w, rel, idx, w, est, k, d, r))
+                    # Поиск жёсткого отрицательного RIGHT-отступа у кнопки и соседа (как r.chain + r.val)
+                    if est > w + 4:
+                        btn_rm = right_btn_re.search(line)
+                        if btn_rm:
+                            btn_rel = (btn_rm.group(1) or "parent").strip()
+                            btn_right = -int(btn_rm.group(2))
+                            btn_left = btn_right + est
+                            for j in range(max(1, idx - 18), min(len(lines) + 1, idx + 19)):
+                                if j == idx or lines[j - 1].lstrip().startswith("--"):
+                                    continue
+                                if "GoldButton" in lines[j - 1] or "SetSize(" in lines[j - 1] or "SetWidth(" in lines[j - 1]:
+                                    continue
+                                nm = right_btn_re.search(lines[j - 1])
+                                if nm:
+                                    n_rel = (nm.group(1) or "parent").strip()
+                                    n_right = -int(nm.group(2))
+                                    if n_rel == btn_rel and btn_right + w <= n_right < btn_left:
+                                        warnings.append(
+                                            f"{rel}:{idx}/{j}: выросшая кнопка [{k!r}] (~{est}px от -{btn_right} относительно {btn_rel}) "
+                                            f"может задеть соседний отступ -{n_right}"
+                                        )
+
+            # Короткие текстовые метки (не-GoldButton, не тултипы) заметно длиннее EN/DE
+            ls = line.strip()
+            if not ls.startswith("--") and "AddLine(" not in line and "GameTooltip" not in line and "FLT.Msg" not in line:
+                for m in re.finditer(r'(?:L\["|N")((?:[^"\\]|\\.)*)"', line):
+                    k = m.group(1)
+                    if k in seen_short or len(k) > 18:
+                        continue
+                    r = ru_map.get(k)
+                    d = de_map.get(k)
+                    if r and d:
+                        mx = max(len(k), len(d))
+                        if len(r) - mx >= 6 and len(r) / max(1, mx) >= 1.55:
+                            seen_short.add(k)
+                            short_text_rows.append((len(r) - mx, rel, idx, k, d, r))
 
     # 3. Жёсткие лимиты для тесных фиксированных/ограниченных слотов в ruRU.lua
     tight_limits = {
         "+ List": 10,
         "Craft": 10,
         "craft %s": 12,
+        "Mobs XP": 10,
+        "Chain": 9,
         "%d Favor recipes": 16,
         "How to earn Favor": 18,
         "Gold won": 12,
@@ -163,10 +208,15 @@ def check_ui_layout(ru_map, de_map, verbose=False):
                 f"EN={k!r} ({len(k)}) / DE={d!r} ({len(d)})"
             )
 
-    if verbose and audit_rows:
-        print("\n=== UI-Аудит кнопок GoldButton (RU > заявленной w+12px или > max(EN,DE)+4) ===")
-        for over, rel, idx, w, est, k, d, r in sorted(audit_rows, reverse=True):
-            print(f"  {rel}:{idx} w={w:3d} ~{est:3d}px | EN={k!r} ({len(k)}) | DE={d!r} ({len(d)}) | RU={r!r} ({len(r)})")
+    if verbose:
+        if audit_rows:
+            print("\n=== UI-Аудит кнопок GoldButton (RU > заявленной w+12px или > max(EN,DE)+4) ===")
+            for over, rel, idx, w, est, k, d, r in sorted(audit_rows, reverse=True):
+                print(f"  {rel}:{idx} w={w:3d} ~{est:3d}px | EN={k!r} ({len(k)}) | DE={d!r} ({len(d)}) | RU={r!r} ({len(r)})")
+        if short_text_rows:
+            print("\n=== UI-Аудит коротких текстовых меток (не кнопки; RU >= +6 симв. и >= 1.55x от EN/DE) ===")
+            for diff, rel, idx, k, d, r in sorted(short_text_rows, reverse=True):
+                print(f"  {rel}:{idx} +{diff:2d} | EN={k!r} ({len(k)}) | DE={d!r} ({len(d)}) | RU={r!r} ({len(r)})")
 
 
 ap = argparse.ArgumentParser(add_help=False)

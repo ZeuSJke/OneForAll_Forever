@@ -721,11 +721,11 @@ function FLT.ShowQuestChain(qid)
     if not r then
       r = CreateFrame("Frame", nil, p.child); r:SetSize(410, 40)
       r.card = UI.Card(r, r, 4, {0.28, 0.25, 0.20, 0.90}, {0.055, 0.067, 0.080, 0.90}, "BACKGROUND", 0)
-      r.name = FLT.NewFS(r, nil, "OVERLAY", "GameFontHighlight"); r.name:SetPoint("TOPLEFT", 10, -5); r.name:SetPoint("RIGHT", -74, 0)
-      r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
-      r.sub = FLT.NewFS(r, nil, "OVERLAY", "GameFontDisableSmall"); r.sub:SetPoint("TOPLEFT", 10, -22); r.sub:SetPoint("RIGHT", -74, 0)
-      r.sub:SetJustifyH("LEFT"); r.sub:SetWordWrap(false)
       r.map = UI.GoldButton(r, L["Map"], 56, 20, UI.ASSET_ROOT .. "icon_map", 11); r.map:SetPoint("RIGHT", -8, 0)
+      r.name = FLT.NewFS(r, nil, "OVERLAY", "GameFontHighlight"); r.name:SetPoint("TOPLEFT", 10, -5); r.name:SetPoint("RIGHT", r.map, "LEFT", -6, 0)
+      r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
+      r.sub = FLT.NewFS(r, nil, "OVERLAY", "GameFontDisableSmall"); r.sub:SetPoint("TOPLEFT", 10, -22); r.sub:SetPoint("RIGHT", r.map, "LEFT", -6, 0)
+      r.sub:SetJustifyH("LEFT"); r.sub:SetWordWrap(false)
       r.map:SetScript("OnClick", function(self) if self.loc then FLT:ShowOnMap(self.loc) end end)
       r.map:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L["Quest giver"], 1, 0.82, 0)
@@ -1632,8 +1632,9 @@ function UI.CreateGearPlanner(parent)
     r.sub = newText(r, "GameFontHighlightSmall", nil, DIM); r.sub:SetPoint("TOPLEFT", 44, -22)
     -- Value change against the worn item (green better, red worse)
     r.val = newText(r, "GameFontNormal", 54); r.val:SetJustifyH("RIGHT")
-    -- fixed columns (user 16.10.): star, a 56 px button place (Chain or the map icon, right-aligned), value
-    r.val:SetPoint("RIGHT", r.star, "LEFT", -70, 0)
+    -- reserve at least 56 px or actual localized button width ("Chain") so % never overlaps the button
+    local btnW = math.max(56, math.ceil(r.chain:GetWidth() or 56))
+    r.val:SetPoint("RIGHT", r.star, "LEFT", -8 - btnW - 6, 0)
     r.name:SetPoint("RIGHT", r.val, "LEFT", -4, 0); r.sub:SetPoint("RIGHT", r.val, "LEFT", -4, 0)
     r.sub._ofaNoAnchor = true -- the tooltip goes right after the item name, not after the long source line (user 16.10.)
     r:SetScript("OnEnter", function(self)
@@ -1655,7 +1656,7 @@ function UI.CreateGearPlanner(parent)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     -- the part right of the % (buttons, star) is not the row: no item tooltip popping up on the way to the star
     -- (user 16.10.); the buttons there still work and have their own tooltips
-    r:SetHitRectInsets(0, 100, 0, 0)
+    r:SetHitRectInsets(0, 30 + btnW + 14, 0, 0)
     r:SetScript("OnClick", function(self, button)
       if button == "RightButton" then f.tryOn(self.e.link or self.e.id); return end
       if self.e.link then -- Shift-click links the variant itself

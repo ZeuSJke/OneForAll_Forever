@@ -13,7 +13,7 @@
 | `OneForAll/Locales/ruRU.lua` | тексты интерфейса аддона | перевод MakarSikorskyi для 6.2.4 (PR #66), далее свой перевод и укорочение тесных кнопок |
 | `OneForAll/Locales/Names_ruRU.lua` | названия заданий, NPC, объектов, предметов и цели заданий | генерируется `names.py` из русских текстов клиента в [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3) |
 | `OneForAll/Locales/Locale.lua`, `OneForAll.toc` | «Русский» в списке языков, подключение файлов, `Notes-ruRU` | правки в пару строк |
-| `AHScan.lua`, `UI/Armory.lua`, `UI/CraftList.lua`, `UI/GearPlanner.lua`, `UI/GuildGames.lua`, `UI/ProfessionRecipes.lua`, `UI/Widgets.lua` | патчи вёрстки UI | относительные привязки вместо фиксированных `x`, авто-ширина диалогов подтверждения (`UI.Confirm`, инвайт в `GuildGames`), запрет `SetWidth` после `SetLabel`, слегка расширен `CraftList` (`W = 410`). Подробнее см. `AGENTS.md` |
+| `AHScan.lua`, `UI/Armory.lua`, `UI/CraftList.lua`, `UI/GearPlanner.lua`, `UI/GuildGames.lua`, `UI/ProfessionRecipes.lua`, `UI/RunTracker.lua`, `UI/SkillUpUI.lua`, `UI/Widgets.lua` | патчи вёрстки UI | относительные привязки вместо фиксированных `x` / `-offset`, авто-ширина диалогов (`UI.Confirm`, инвайт `GuildGames`), запрет `SetWidth` после `SetLabel`, авто-сжатие заголовков футера `RunTracker`, расширение `CraftList` (`W = 410`). Подробнее см. `AGENTS.md` |
 
 Чего нет в `ruRU.lua`, аддон показывает по-английски, ошибок от этого не бывает. Русские названия
 работают, только когда в аддоне выбран русский и клиент игры русский.
@@ -32,7 +32,7 @@
 
    *(Если исходный GitHub недоступен и обновление берётся из архива CurseForge, сначала обновляется `main` содержимым архива, затем выполняется `git merge main` в `ru`.)*
 
-   Конфликты могут быть в `FLT.LANGUAGES` в `Locale.lua`, списке файлов `.toc`, `THIRD_PARTY_LICENSES.txt`, `README.md`, а также в 7 UI-файлах с фиксами вёрстки (см. `AGENTS.md`). Нужно сохранять и правки автора, и русские фиксы относительной вёрстки (`fit()`, `SetWidth` до `SetLabel`, авто-ширину диалогов).
+   Конфликты могут быть в `FLT.LANGUAGES` в `Locale.lua`, списке файлов `.toc`, `THIRD_PARTY_LICENSES.txt`, `README.md`, а также в 9 UI-файлах с фиксами вёрстки (см. `AGENTS.md`). Нужно сохранять и правки автора, и русские фиксы относительной вёрстки (`fit()`, `SetWidth` до `SetLabel`, авто-ширину диалогов).
 
 2. Посмотреть, какие строки интерфейса появились. Образцом служит немецкий перевод
    `deDE.lua`: автор обновляет его в каждой версии.
