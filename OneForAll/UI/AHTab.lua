@@ -1,0 +1,714 @@
+local ADDON, FLT = ...
+local UI = FLT.UI
+local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -- (tests without Locales)
+local function N(s) return s end -- marks an English text translated where it is shown (tools/locale/extract.py)
+
+-- "OFA" tab in the auction house (6.7.0-beta11/12, user 01.12.2026: "im Auktionshaus einen eigenen Tab ... OFA ... die quickupgrades
+-- anzeigen, auch fuer andere charactere ... daraus dann auch gleich sachen kaufen"; a short question before buying; Wishlist and
+-- Suggested too; the scan button moves in here; beta12, 11:19: "eine uebersichtliche Darstellung ... komplett neu organisieren, aber im
+-- Blizzard Auktionshaus Stil. So wie auctionator das auch macht" - no character picture, not the planner's layout).
+-- Left the characters (this server and faction) and the views, on top the slot, the highest price and the scan, in the middle a list
+-- like the auction house's own (item, slot, level, upgrade, price), below "Buy" for the picked row. The lists come from the Gear
+-- Planner's own code (f.BuildList in UI/GearPlanner.lua) for the character picked (FLT.Who). Buying: the item is looked up live
+-- (browse by name, then its listings) and shown on a buy page inside the tab like Auctionator's (item, its listings; a click on one asks
+-- in the game's dialog look and buys on "Accept", C_AuctionHouse.PlaceBid - beta18, user 01.12. 12:14: "auctionator kann direkt kaufen").
+-- Should the game block the purchase (beta16/17 it did, "protected function UNKNOWN()"), the item opens on the game's own buy page.
+-- The tab goes into the auction house's tab list behind the others (as Auctionator and TSM do), so the game's own selection shows it.
+-- QoL "ahScan" switches the tab on and off. Lean: built at the first AUCTION_HOUSE_SHOW, events only while the auction house is open.
+
+local AT = {}
+FLT.AHTab = AT
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo -- (the Forever client has only C_Item's, beta12: "still loading")
+local function on() return not (FLT.QoL and FLT.QoL.Get) or FLT.QoL.Get("ahScan") ~= false end
+local function money(c) if FLT.QoL and FLT.QoL.Money then return FLT.QoL.Money(math.floor(c or 0)) end return tostring(c) end
+local function Who() return FLT.Who or {} end
+
+local tab, content, list, child, empty, status, scanBtn, buyBtn, buyText, slotBtn, priceBox, unitBtn, priceLabel, minBox, maxBox
+local rows, navChars, navViews = {}, {}, {}
+local view, slot, picked = "cheap", nil, nil -- the view, the slot (nil = all), the picked row's entry
+local sortKey, sortDown = "delta", true
+local data = {} -- the rows shown
+local hiddenHolder -- the planner frame's place when the Armory has not made it yet
+local lvMin, lvMax -- the level range (beta16); nil = 1 up to the character's level
+
+-- the game's auction house look where its atlases exist, else plain colours
+local function atlas(tex, name, r, g, b, a)
+  local ok, res = false, nil
+  if tex.SetAtlas then ok, res = pcall(tex.SetAtlas, tex, name) end
+  if not ok or res == false then tex:SetColorTexture(r or 1, g or 1, b or 1, a or 0.06) end
+end
+local function txt(parent, template, color)
+  local fs = FLT.NewFS(parent, nil, "OVERLAY", template or "GameFontHighlightSmall")
+  fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+  if color then fs:SetTextColor(color[1], color[2], color[3]) end
+  return fs
+end
+
+local function planner()
+  local f = UI.GearPlannerInstance
+  if not f and UI.GearPlannerInto then
+    hiddenHolder = hiddenHolder or CreateFrame("Frame", nil, UIParent)
+    hiddenHolder:Hide()
+    f = UI.GearPlannerInto(hiddenHolder, 1)
+  end
+  return f
+end
+local function prefs() local f = planner(); return f and f.prefs or {} end
+local function maxCopper() local p = prefs(); return (p.cheapMax or 50) * (p.cheapGold and 10000 or 100) end
+
+-- the price a row can be bought for (nil = no auction price known)
+function AT.PriceOf(e)
+  if not e then return nil end
+  if e.price then return e.price end
+  if e.link then return e.vprice end
+  local AS = FLT.AHScan
+  return AS and AS.Price and AS.Price(e.id) or nil
+end
+
+local function paintStatus()
+  if not status then return end
+  local AS = FLT.AHScan
+  local age = AS and AS.Age and AS.Age()
+  status:SetText(age and string.format(L["Last scan here: %s ago"], AS.FormatAge(age)) or L["No scan here yet."])
+end
+
+-- the list -------------------------------------------------------------------------------------------------------------
+local COLS = { { "name", N"Item", 0 }, { "slot", N"Slot", 96 }, { "lvl", N"Level", 62 }, { "delta", N"Upgrade", 74 }, { "price", N"Price", 118 } } -- RU: lvl 44 -> 62 for "Уровень"
+local function slotOf(e) local s = FLT.GEAR_LOC_SLOTS and (FLT.GEAR_LOC_SLOTS[e.loc] or {})[1]; return s end
+local function slotWord(s) local w = s and FLT.GEAR_SLOT_NAME and FLT.GEAR_SLOT_NAME[s]; return w and (FLT.SlotWord and FLT.SlotWord(w) or L[w]) or "" end
+local function sortData()
+  local function val(e)
+    if sortKey == "name" then return e.name or "" end
+    if sortKey == "slot" then return slotOf(e) or 99 end
+    if sortKey == "lvl" then return e.req or e.lvl or 0 end
+    if sortKey == "price" then return AT.PriceOf(e) or math.huge end
+    return e.delta or -1
+  end
+  table.sort(data, function(a, b)
+    local pa, pb = AT.PriceOf(a) ~= nil, AT.PriceOf(b) ~= nil
+    if pa ~= pb then return pa end -- what is on sale first
+    local va, vb = val(a), val(b)
+    if va == vb then return (a.name or "") < (b.name or "") end
+    if sortDown then return va > vb end
+    return va < vb
+  end)
+end
+local function paintBuy()
+  if not buyBtn then return end
+  local price = picked and AT.PriceOf(picked)
+  buyBtn:SetEnabled(price ~= nil)
+  if picked then
+    local q = picked.q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[picked.q]
+    buyText:SetText((q and q.hex or "|cffffffff") .. (picked.name or "?") .. "|r" .. (price and ("   " .. money(price)) or ""))
+  else buyText:SetText("") end
+end
+local function row(i)
+  local r = rows[i]; if r then return r end
+  r = CreateFrame("Button", nil, child); r:SetHeight(22)
+  r.stripe = r:CreateTexture(nil, "BACKGROUND"); r.stripe:SetAllPoints()
+  r.sel = r:CreateTexture(nil, "BORDER"); r.sel:SetAllPoints(); atlas(r.sel, "auctionhouse-ui-row-select", 1, 0.82, 0.2, 0.18); r.sel:Hide()
+  local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); atlas(hl, "auctionhouse-ui-row-highlight", 1, 1, 1, 0.08); hl:SetBlendMode("ADD")
+  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(18, 18); r.icon:SetPoint("LEFT", 4, 0)
+  r.cells = {}
+  local x = -4
+  for c = #COLS, 2, -1 do
+    local fs = txt(r, "GameFontHighlightSmall"); fs:SetWidth(COLS[c][3] - 6); fs:SetPoint("RIGHT", x, 0)
+    fs:SetJustifyH(c == 2 and "LEFT" or "RIGHT")
+    r.cells[COLS[c][1]] = fs; x = x - COLS[c][3]
+  end
+  r.cells.name = txt(r, "GameFontNormalSmall"); r.cells.name:SetPoint("LEFT", 26, 0); r.cells.name:SetPoint("RIGHT", x - 4, 0)
+  r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r:SetScript("OnClick", function(self)
+    if IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then
+      local _, l = GetItemInfo(self.e.link or self.e.id); if l then HandleModifiedItemClick(l) end; return
+    end
+    picked = self.e; AT.Paint()
+  end)
+  r:SetScript("OnDoubleClick", function(self) picked = self.e; AT.Paint(); if AT.PriceOf(self.e) then AT.Buy(self.e) end end)
+  r:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if not pcall(GameTooltip.SetHyperlink, GameTooltip, self.e.link or ("item:" .. self.e.id)) then GameTooltip:AddLine(self.e.name or "?") end
+    GameTooltip:Show()
+  end)
+  r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  rows[i] = r
+  return r
+end
+function AT.Paint()
+  if not child then return end
+  for _, r in ipairs(rows) do r:Hide() end
+  local w = list:GetWidth(); if w and w > 0 then child:SetWidth(w) end
+  for i, e in ipairs(data) do
+    local r = row(i); r.e = e
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -(i - 1) * 22); r:SetPoint("RIGHT", child, "RIGHT", 0, 0); r:Show()
+    atlas(r.stripe, i % 2 == 1 and "auctionhouse-rowstripe-1" or "auctionhouse-rowstripe-2", 1, 1, 1, i % 2 == 1 and 0.03 or 0.0)
+    r.sel:SetShown(e == picked)
+    r.icon:SetTexture(e.icon or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(e.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    local q = e.q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.q]
+    r.cells.name:SetText(e.name or ((L["Item"]) .. " " .. e.id))
+    if q then r.cells.name:SetTextColor(q.r, q.g, q.b) else r.cells.name:SetTextColor(1, 1, 1) end
+    r.cells.slot:SetText(slotWord(slotOf(e)))
+    local lv = e.req or e.lvl
+    r.cells.lvl:SetText(lv and lv > 0 and tostring(lv) or "")
+    local GV = FLT.GearValue
+    local kind, pct
+    if GV then kind, pct = GV.Change(e.id, e.link) end
+    r.cells.delta:SetText(kind == "up" and ("|cff40ff40+" .. GV.Pct(pct) .. "%|r") or kind == "new" and ("|cff40ff40" .. L["new"] .. "|r")
+      or kind == "down" and ("|cffff5050-" .. GV.Pct(pct) .. "%|r") or "")
+    local price = AT.PriceOf(e)
+    r.cells.price:SetText(price and money(price) or "|cff808080-|r")
+    r:SetAlpha(price and 1 or 0.55)
+  end
+  child:SetHeight(math.max(1, #data * 22))
+  paintBuy()
+end
+
+-- building the list through the Gear Planner's code
+local building = false
+local again, againFull -- a refresh asked while one is built: one more when it is done (beta18)
+function AT.Refresh(full)
+  if not (content and content:IsShown()) then return end
+  if building then again, againFull = true, againFull or full; return end
+  local f = planner()
+  if not (f and f.BuildList) then return end
+  local W = Who()
+  local ul = W.UnitLevel or UnitLevel
+  local lv = ul and ul("player") or 60
+  if minBox and not minBox:HasFocus() then minBox:SetText(tostring(lvMin or 1)) end
+  if maxBox and not maxBox:HasFocus() then maxBox:SetText(tostring(lvMax or lv)) end
+  local o = { tab = view, allSlots = slot == nil, selected = slot, wishAll = true, keepAll = true, max = 300,
+    minLevel = lvMin or 1, maxLevel = lvMax or lv, later = function() AT.Refresh() end, empty = empty, full = full }
+  if view == "cheap" then o.tab = "cheap" end
+  empty:SetText(L["Loading..."]); empty:SetShown(#data == 0)
+  building = true
+  local myBuild = {}; content.build = myBuild
+  if C_Timer then C_Timer.After(30, function() if content.build == myBuild and building then building = false end end) end -- (never stuck)
+  f.BuildList(o, function(out, st, left)
+    building = false
+    if again then local fl = againFull; again, againFull = nil, nil; AT.Refresh(fl); return end
+    if not content:IsShown() then return end
+    wipe(data)
+    if st == "loading" then empty:SetText(string.format(L["Loading items (%d)"], left)); empty:Show(); AT.Paint(); return end
+    for _, e in ipairs(out) do
+      -- Suggested: only what the auction house sells (the rest is in the Armory); the wishlist shows all, what is not on sale greyed
+      if view ~= "suggest" or AT.PriceOf(e) then data[#data + 1] = e end
+    end
+    sortData()
+    local still = false
+    for _, e in ipairs(data) do if e == picked then still = true end end
+    if not still then picked = nil end
+    if #data == 0 then
+      local AS = FLT.AHScan
+      empty:SetText(not (AS and AS.Age and AS.Age()) and L["No scan here yet - click \"Cheap Upgrade Scan\" at the bottom left."]
+        or view == "wish" and L["The wishlist of this character is empty."]
+        or view == "cheap" and string.format(L["No cheap upgrade up to %s for this character."], money(maxCopper()))
+        or L["Nothing of this in the auction house for this character."])
+      empty:Show()
+    else empty:Hide() end
+    AT.Paint()
+  end)
+end
+
+-- the left side: characters and views ------------------------------------------------------------------------------------
+local function navButton(parent, h)
+  local b = CreateFrame("Button", nil, parent); b:SetSize(150, h or 22)
+  b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); atlas(b.bg, "auctionhouse-nav-button", 0.25, 0.20, 0.12, 0.6)
+  b.sel = b:CreateTexture(nil, "BORDER"); b.sel:SetAllPoints(); atlas(b.sel, "auctionhouse-nav-button-select", 1, 0.82, 0.2, 0.25); b.sel:Hide()
+  local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); atlas(hl, "auctionhouse-nav-button-highlight", 1, 1, 1, 0.1); hl:SetBlendMode("ADD")
+  b.text = txt(b, "GameFontNormalSmall"); b.text:SetPoint("LEFT", 10, 0); b.text:SetPoint("RIGHT", -6, 0)
+  return b
+end
+local function paintNav()
+  local W = Who()
+  local cands = W.Candidates and W.Candidates() or {}
+  local y = -20
+  for _, b in ipairs(navChars) do b:Hide() end
+  for i, c in ipairs(cands) do
+    if i > 8 then break end
+    local b = navChars[i]
+    if not b then
+      b = navButton(content.nav, 26)
+      b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(18, 18); b.icon:SetPoint("LEFT", 6, 0)
+      b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 28, 0); b.text:SetPoint("RIGHT", -6, 0)
+      b:SetScript("OnClick", function(self) if W.Set then W.Set(self.key) end; picked = nil; lvMin, lvMax = nil, nil; paintNav(); AT.Refresh() end)
+      navChars[i] = b
+    end
+    b.key = c.key
+    local d = c.d
+    b.icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
+    local tc = type(CLASS_ICON_TCOORDS) == "table" and CLASS_ICON_TCOORDS[d.class]
+    if tc then b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
+    local cc = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[d.class]
+    local name = (type(d.full) == "string" and d.full:gsub("%-.*$", "")) or d.name or "?"
+    b.text:SetText(string.format("|cff%02x%02x%02x%s|r  |cffb0b0b0%d|r", (cc and cc.r or 1) * 255, (cc and cc.g or 1) * 255, (cc and cc.b or 1) * 255, name, d.lv or 1))
+    b.sel:SetShown((W.key == c.key) or (W.key == nil and c.mine))
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 4, y); b:Show(); y = y - 28
+  end
+  content.viewHead:ClearAllPoints(); content.viewHead:SetPoint("TOPLEFT", 8, y - 10); y = y - 30
+  for _, v in ipairs(navViews) do
+    v:ClearAllPoints(); v:SetPoint("TOPLEFT", 4, y); y = y - 24
+    v.sel:SetShown(v.view == view)
+  end
+  local cheap = view == "cheap"
+  priceLabel:SetShown(cheap); priceBox:SetShown(cheap); unitBtn:SetShown(cheap)
+end
+
+-- building the page ---------------------------------------------------------------------------------------------------
+local function build()
+  local ah = AuctionHouseFrame
+  if content or type(ah) ~= "table" then return end
+  content = CreateFrame("Frame", nil, ah); content:Hide()
+  content:SetPoint("TOPLEFT", ah, "TOPLEFT", 4, -24); content:SetPoint("BOTTOMRIGHT", ah, "BOTTOMRIGHT", -4, 4)
+  content:SetFrameLevel((ah:GetFrameLevel() or 1) + 20)
+  content:EnableMouse(true)
+  local bg = content:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); atlas(bg, "auctionhouse-background-index", 0.06, 0.055, 0.05, 1)
+  -- left: characters, then the views
+  local nav = CreateFrame("Frame", nil, content); nav:SetPoint("TOPLEFT", 6, -32); nav:SetPoint("BOTTOMLEFT", 6, 34); nav:SetWidth(160)
+  content.nav = nav
+  local nbg = nav:CreateTexture(nil, "BACKGROUND"); nbg:SetAllPoints(); nbg:SetColorTexture(0, 0, 0, 0.35)
+  local ch = txt(nav, "GameFontNormalSmall", { 1, 0.82, 0 }); ch:SetPoint("TOPLEFT", 8, -5); ch:SetText(L["Characters"])
+  content.viewHead = txt(nav, "GameFontNormalSmall", { 1, 0.82, 0 }); content.viewHead:SetText(L["Show"])
+  for _, v in ipairs({ { "cheap", N"Cheap Upgrades" }, { "suggest", N"Suggested" }, { "wish", N"Wishlist" } }) do
+    local b = navButton(nav, 22); b.view = v[1]; b.text:SetText(L[v[2]])
+    b:SetScript("OnClick", function(self) view = self.view; picked = nil; wipe(data); paintNav(); AT.Refresh() end)
+    navViews[#navViews + 1] = b
+  end
+  -- top: slot, highest price, scan
+  local top = CreateFrame("Frame", nil, content); top:SetPoint("TOPLEFT", nav, "TOPRIGHT", 8, 28); top:SetPoint("TOPRIGHT", -8, -4); top:SetHeight(26)
+  slotBtn = CreateFrame("Button", nil, top, "UIPanelButtonTemplate"); slotBtn:SetSize(116, 22); slotBtn:SetPoint("LEFT", 0, 0)
+  slotBtn:SetText(L["All slots"])
+  slotBtn:SetScript("OnClick", function(self)
+    local opts = { { key = 0, label = L["All slots"] } }
+    for _, s in ipairs({ 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 13, 16, 17, 18 }) do opts[#opts + 1] = { key = s, label = slotWord(s) } end
+    UI.OpenDropDown(self, opts, slot or 0, function(k)
+      slot = (k ~= 0) and k or nil; self:SetText(slot and slotWord(slot) or L["All slots"]); picked = nil; AT.Refresh()
+    end, 160)
+  end)
+  -- the level range (beta16, user 01.12.: "fehlt mir die levelrange"): 1 up to the character's level, "My lvl" back to that
+  local lvLabel = txt(top, "GameFontNormalSmall", { 1, 0.82, 0 }); lvLabel:SetPoint("LEFT", slotBtn, "RIGHT", 10, 0); lvLabel:SetText(L["Level"])
+  local function levelBox(w)
+    local b = CreateFrame("EditBox", nil, top, "InputBoxTemplate"); b:SetSize(w, 20); b:SetAutoFocus(false); b:SetNumeric(true); b:SetMaxLetters(2)
+    b:SetJustifyH("CENTER")
+    local function apply(self)
+      local lo, hi = tonumber(minBox:GetText()), tonumber(maxBox:GetText())
+      if lo and hi and lo > hi then lo, hi = hi, lo end
+      lvMin, lvMax = lo, hi
+      self:ClearFocus(); AT.Refresh()
+    end
+    b:SetScript("OnEnterPressed", apply); b:SetScript("OnEditFocusLost", apply)
+    return b
+  end
+  minBox = levelBox(26); minBox:SetPoint("LEFT", lvLabel, "RIGHT", 8, 0)
+  local dash = txt(top, "GameFontHighlightSmall"); dash:SetPoint("LEFT", minBox, "RIGHT", 2, 0); dash:SetText("-")
+  maxBox = levelBox(26); maxBox:SetPoint("LEFT", dash, "RIGHT", 7, 0)
+  local mine = CreateFrame("Button", nil, top, "UIPanelButtonTemplate"); mine:SetSize(58, 22); mine:SetPoint("LEFT", maxBox, "RIGHT", 4, 0)
+  mine:SetText(L["My lvl"]); mine:SetScript("OnClick", function() lvMin, lvMax = nil, nil; AT.Refresh() end)
+  -- the planner's filter menu: armor and weapon types, sources (beta16, user 01.12.: "der filter fuer ausruestung, waffen etc")
+  local filterBtn = CreateFrame("Button", nil, top, "UIPanelButtonTemplate"); filterBtn:SetSize(70, 22); filterBtn:SetPoint("LEFT", mine, "RIGHT", 8, 0)
+  filterBtn:SetText(L["Filter"])
+  filterBtn:SetScript("OnClick", function(self) local f = planner(); if f and f.OpenFilter then f.OpenFilter(self, function() AT.Refresh() end) end end)
+  -- draws the list anew with every filter (beta16, user 01.12.: "einen aktualisieren button"; beta17: the game's round arrow)
+  local okR, refreshBtn = pcall(CreateFrame, "Button", nil, top, "RefreshButtonTemplate")
+  if not okR or not refreshBtn then refreshBtn = CreateFrame("Button", nil, top, "UIPanelButtonTemplate"); refreshBtn:SetSize(80, 22); refreshBtn:SetText(L["Refresh"]) end
+  refreshBtn:SetPoint("RIGHT", 0, 0)
+  refreshBtn:SetScript("OnClick", function() picked = nil; AT.Refresh(true) end)
+  refreshBtn:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Refresh"]); GameTooltip:Show() end)
+  refreshBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- bottom of the left side: the highest price, the age of the last scan, the Cheap Upgrade Scan (beta17: the top had no room - "die button
+  -- oben passen nicht")
+  local AS = FLT.AHScan
+  scanBtn = AS and AS.MakeButton and AS.MakeButton(nav, true)
+  if scanBtn then scanBtn:SetWidth(148); scanBtn:SetPoint("BOTTOM", 0, 6) end
+  status = txt(nav, "GameFontHighlightSmall", { 0.75, 0.73, 0.68 }); status:SetWidth(146); status:SetWordWrap(true); status:SetJustifyH("CENTER")
+  if scanBtn then status:SetPoint("BOTTOM", scanBtn, "TOP", 0, 6) else status:SetPoint("BOTTOMLEFT", 8, 8) end
+  priceBox = CreateFrame("EditBox", nil, nav, "InputBoxTemplate"); priceBox:SetSize(70, 20); priceBox:SetPoint("BOTTOMLEFT", status, "TOPLEFT", 10, 10)
+  priceBox:SetAutoFocus(false); priceBox:SetNumeric(true); priceBox:SetMaxLetters(5)
+  local function setPrice(self)
+    local v = tonumber(self:GetText()); local p = prefs()
+    if v and v > 0 then p.cheapMax = v end
+    self:SetText(tostring(p.cheapMax or 50)); self:ClearFocus(); AT.Refresh()
+  end
+  priceBox:SetScript("OnEnterPressed", setPrice); priceBox:SetScript("OnEditFocusLost", setPrice)
+  unitBtn = CreateFrame("Button", nil, nav, "UIPanelButtonTemplate"); unitBtn:SetSize(62, 22); unitBtn:SetPoint("LEFT", priceBox, "RIGHT", 4, 0)
+  local function paintUnit() unitBtn:SetText(prefs().cheapGold and L["Gold"] or L["Silver"]); priceBox:SetText(tostring(prefs().cheapMax or 50)) end
+  unitBtn:SetScript("OnClick", function() local p = prefs(); p.cheapGold = not p.cheapGold or nil; paintUnit(); AT.Refresh() end)
+  content.paintUnit = paintUnit
+  priceLabel = txt(nav, "GameFontNormalSmall", { 1, 0.82, 0 }); priceLabel:SetPoint("BOTTOMLEFT", priceBox, "TOPLEFT", -4, 4); priceLabel:SetText(L["Max price"])
+  -- the list with its header
+  local frame = CreateFrame("Frame", nil, content); content.listFrame = frame
+  frame:SetPoint("TOPLEFT", nav, "TOPRIGHT", 8, 0); frame:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -8, 34)
+  local fbg = frame:CreateTexture(nil, "BACKGROUND"); fbg:SetAllPoints(); fbg:SetColorTexture(0, 0, 0, 0.45)
+  local head = CreateFrame("Frame", nil, frame); head:SetPoint("TOPLEFT", 0, 0); head:SetPoint("TOPRIGHT", -20, 0); head:SetHeight(22)
+  local hbg = head:CreateTexture(nil, "BACKGROUND"); hbg:SetAllPoints(); atlas(hbg, "auctionhouse-tableheader", 0.18, 0.15, 0.10, 0.9)
+  local x = 0
+  for c = #COLS, 1, -1 do
+    local col = COLS[c]
+    local hb = CreateFrame("Button", nil, head)
+    if col[3] > 0 then hb:SetPoint("TOPRIGHT", x, 0); hb:SetSize(col[3], 22); x = x - col[3]
+    else hb:SetPoint("TOPLEFT", 0, 0); hb:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", x, 0) end
+    hb.text = txt(hb, "GameFontHighlightSmall"); hb.text:SetPoint("LEFT", 8, 0); hb.text:SetText(L[col[2]])
+    local hhl = hb:CreateTexture(nil, "HIGHLIGHT"); hhl:SetAllPoints(); hhl:SetColorTexture(1, 1, 1, 0.06)
+    hb:SetScript("OnClick", function()
+      if sortKey == col[1] then sortDown = not sortDown else sortKey = col[1]; sortDown = col[1] ~= "name" and col[1] ~= "price" end
+      sortData(); AT.Paint()
+    end)
+  end
+  list = FLT.SkinBlizz and FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")) or CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+  list:SetPoint("TOPLEFT", 0, -24); list:SetPoint("BOTTOMRIGHT", -22, 2)
+  child = CreateFrame("Frame", nil, list); child:SetSize(400, 1); list:SetScrollChild(child)
+  if UI.WheelStep then UI.WheelStep(list, 44) end
+  empty = FLT.NewFS(frame, nil, "OVERLAY", "GameFontDisable"); empty:SetPoint("CENTER", 0, 0); empty:SetWidth(420); empty:SetJustifyH("CENTER")
+  -- below: the picked row and "Buy"
+  buyBtn = CreateFrame("Button", nil, content, "UIPanelButtonTemplate"); buyBtn:SetSize(120, 24); buyBtn:SetPoint("BOTTOMRIGHT", -8, 6)
+  buyBtn:SetText(L["Buy"]); buyBtn:SetEnabled(false)
+  buyBtn:SetScript("OnClick", function() if picked then AT.Buy(picked) end end)
+  buyText = txt(content, "GameFontHighlight"); buyText:SetPoint("RIGHT", buyBtn, "LEFT", -12, 0); buyText:SetJustifyH("RIGHT")
+  local hint = txt(content, "GameFontDisableSmall"); hint:SetPoint("BOTTOMLEFT", 10, 12); content.hint = hint
+  hint:SetText(L["Click a row, then \"Buy\" (or double-click it) to see its listings and buy one."])
+  -- any other tab (Blizzard's or another addon's) closes ours
+  -- shown / hidden by the tab (ours or LibAHTab's): draw when shown, back to the played character when hidden
+  content:SetScript("OnShow", function() FLT.SafeCall("AHTab", AT.OnShown) end)
+  content:SetScript("OnHide", function() FLT.SafeCall("AHTab", AT.OnHidden) end)
+  if AS then AS.onDone = function() paintStatus(); AT.Refresh() end end
+end
+
+-- the tab: into the auction house's tab list, behind the last one (so the game shows it selected like its own)
+-- the tab (beta14, user 01.12.: "immer noch nicht sichtbar. vielleicht schaust du mal bei auctionator rein"): Auctionator and TSM put
+-- their tabs up with the library LibAHTab (its public calls: CreateTab, GetButton, SetSelected) - when it is loaded, ours goes through it
+-- too, so all those tabs select and deselect each other and sit in one row behind the game's tabs (nothing of it is shipped with
+-- OneForAll). Without it, an own tab the same way: behind the game's last tab, the game's page emptied (SetDisplayMode with no
+-- frames), the game's tabs deselected, ours selected.
+local own -- the own tab when there is no LibAHTab
+local function makeTab()
+  local ah = AuctionHouseFrame
+  if tab or not (content and type(ah) == "table") then return end
+  local lib = LibStub and LibStub("LibAHTab-1-0", true)
+  if lib and lib.CreateTab then
+    local ok = pcall(function()
+      if not lib:DoesIDExist("OneForAll") then lib:CreateTab("OneForAll", content, "OFA", "OneForAll") end
+      tab = lib:GetButton("OneForAll")
+    end)
+    if ok and tab then return end
+    tab = nil
+  end
+  local tabs = type(ah.Tabs) == "table" and ah.Tabs or {}
+  local ok, b = pcall(CreateFrame, "Button", "OneForAllAHTab", ah, "AuctionHouseFrameDisplayModeTabTemplate")
+  if not (ok and b) then return end
+  tab, own = b, true
+  tab:SetText("OFA")
+  if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tab, 20, nil, 70) end
+  -- the last tab that is not ours: the template's OnLoad puts the new tab into ah.Tabs itself (6.7.1, "Cannot anchor to itself" -
+  -- no OFA tab for players without Auctionator / TSM)
+  local last
+  for n = #tabs, 1, -1 do if tabs[n] ~= tab then last = tabs[n]; break end end
+  -- the gap of LibAHTab: 3, -14 only on the old Classic clients - WoW Forever is WOW_PROJECT_CAMELOT (6.7.1, user 01.12.: "da stimmt das
+  -- spacing nicht", the tab ran 14 px into "Auctions")
+  local offset = 3
+  if WOW_PROJECT_ID and WOW_PROJECT_MAINLINE and WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE and WOW_PROJECT_ID ~= WOW_PROJECT_CAMELOT then offset = -14 end
+  if last then tab:SetPoint("TOPLEFT", last, "TOPRIGHT", offset, 0) else tab:SetPoint("TOPLEFT", ah, "BOTTOMLEFT", 20, 2) end
+  if PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, tab) end
+  tab:SetScript("OnClick", function(self)
+    if ah.SetDisplayMode then pcall(ah.SetDisplayMode, ah, {}) end -- (the game's page frames hidden)
+    for _, t in ipairs(tabs) do if PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, t) end end
+    if PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, self) end
+    if ah.SetTitle then pcall(ah.SetTitle, ah, "OneForAll") end
+    content:Show()
+  end)
+  -- one of the game's tabs: ours deselected, its page back
+  if ah.SetDisplayMode then
+    hooksecurefunc(ah, "SetDisplayMode", function(_, mode)
+      if type(mode) == "table" and #mode > 0 then
+        content:Hide()
+        if PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, tab) end
+      end
+    end)
+  end
+end
+AT._own = function() return own end -- (tests)
+
+function AT.Show()
+  if not content then return end
+  local lib = not own and LibStub and LibStub("LibAHTab-1-0", true)
+  if lib and tab then pcall(lib.SetSelected, lib, "OneForAll") elseif tab and tab:GetScript("OnClick") then tab:GetScript("OnClick")(tab) else content:Show() end
+end
+function AT.OnShown()
+  if content.paintUnit then content.paintUnit() end
+  paintStatus(); paintNav(); AT.Refresh()
+end
+local function idle() local f = UI.GearPlannerInstance; if f and f.Idle then f.Idle() end end -- (nothing runs on for the tab)
+function AT.OnHidden()
+  picked = nil; building, again, againFull = false, nil, nil
+  idle()
+  if AT.CloseBuy then AT.CloseBuy() end
+  local W = Who(); if W.Set then W.Set(nil) end -- (back to the played character)
+end
+function AT.Hide() if content then content:Hide() end end
+
+-- BUYING ---------------------------------------------------------------------------------------------------------------
+local job -- the item being looked up: { e, name, key, step }
+local bev = CreateFrame("Frame")
+local function stopJob() job = nil; bev:UnregisterAllEvents() end
+local function say(s) if FLT.Msg then FLT.Msg(s) end end
+local SORT
+local function sorts()
+  if not SORT then
+    local E = Enum and Enum.AuctionHouseSortOrder
+    SORT = { { sortOrder = E and E.Price or 0, reverseSort = false } }
+  end
+  return SORT
+end
+-- the game's own buy page for the item: only when the game blocks our purchase
+local function open(r)
+  local ah = AuctionHouseFrame
+  if not (r and ah and ah.SelectBrowseResult) then return end
+  AT.Hide()
+  ah:SelectBrowseResult(r)
+  ah.displayMode = nil -- (as Auctionator does: "prevents bag items breaking in some scenarios")
+end
+
+-- the buy page inside the tab (beta18, like Auctionator's): Back, the item, its listings; a click on one asks, "Accept" buys
+local bv, dlg, buying
+local listings, lrows = {}, {}
+local BCOLS = { { "price", N"Buyout Price", 0 }, { "qty", N"Available", 110 }, { "ilvl", N"Item Level", 110 } }
+local function header(parent, cols)
+  local head = CreateFrame("Frame", nil, parent); head:SetHeight(22)
+  local hbg = head:CreateTexture(nil, "BACKGROUND"); hbg:SetAllPoints(); atlas(hbg, "auctionhouse-tableheader", 0.18, 0.15, 0.10, 0.9)
+  local x = 0
+  for c = #cols, 1, -1 do
+    local col = cols[c]
+    local fs = txt(head, "GameFontHighlightSmall"); fs:SetText(L[col[2]])
+    if col[3] > 0 then fs:SetPoint("RIGHT", x - 8, 0); fs:SetWidth(col[3] - 12); fs:SetJustifyH("RIGHT"); x = x - col[3]
+    else fs:SetPoint("LEFT", 8, 0); fs:SetPoint("RIGHT", x - 8, 0); fs:SetJustifyH("RIGHT") end
+  end
+  return head
+end
+local function search()
+  local A = C_AuctionHouse
+  if not (bv and bv.r and A and A.SendSearchQuery) then return end
+  bv.empty:SetText(L["Loading..."]); bv.empty:Show()
+  pcall(A.SendSearchQuery, bv.r.itemKey, sorts(), true)
+end
+local function readListings()
+  local A = C_AuctionHouse
+  wipe(listings)
+  local key = bv.r.itemKey
+  local n = A.GetNumItemSearchResults and A.GetNumItemSearchResults(key) or 0
+  local lvl = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
+  for i = 1, n do
+    local r = A.GetItemSearchResultInfo(key, i)
+    if type(r) == "table" and r.buyoutAmount and r.buyoutAmount > 0 then
+      r.ilvl = r.itemLink and lvl and lvl(r.itemLink) or nil
+      listings[#listings + 1] = r
+    end
+  end
+  table.sort(listings, function(a, b) return a.buyoutAmount < b.buyoutAmount end)
+end
+local function paintListings()
+  for _, r in ipairs(lrows) do r:Hide() end
+  local w = bv.list:GetWidth(); if w and w > 0 then bv.child:SetWidth(w) end
+  for i, l in ipairs(listings) do
+    local r = lrows[i]
+    if not r then
+      r = CreateFrame("Button", nil, bv.child); r:SetHeight(22)
+      r.stripe = r:CreateTexture(nil, "BACKGROUND"); r.stripe:SetAllPoints()
+      r.mine = r:CreateTexture(nil, "BORDER"); r.mine:SetAllPoints(); atlas(r.mine, "auctionhouse-ui-row-select", 0.3, 0.5, 1, 0.18)
+      local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); atlas(hl, "auctionhouse-ui-row-highlight", 1, 1, 1, 0.08); hl:SetBlendMode("ADD")
+      r.cells = {}
+      local x = -4
+      for c = #BCOLS, 2, -1 do
+        local fs = txt(r, "GameFontHighlightSmall"); fs:SetWidth(BCOLS[c][3] - 12); fs:SetPoint("RIGHT", x - 4, 0); fs:SetJustifyH("RIGHT")
+        r.cells[BCOLS[c][1]] = fs; x = x - BCOLS[c][3]
+      end
+      r.cells.price = txt(r, "GameFontHighlightSmall"); r.cells.price:SetPoint("LEFT", 8, 0); r.cells.price:SetPoint("RIGHT", x - 4, 0)
+      r.cells.price:SetJustifyH("RIGHT")
+      r:SetScript("OnClick", function(self) if self.l and not self.l.containsOwnerItem then AT.Ask(self.l) end end)
+      r:SetScript("OnEnter", function(self)
+        if not (self.l and self.l.itemLink) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); pcall(GameTooltip.SetHyperlink, GameTooltip, self.l.itemLink); GameTooltip:Show()
+      end)
+      r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      lrows[i] = r
+    end
+    r.l = l
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -(i - 1) * 22); r:SetPoint("RIGHT", bv.child, "RIGHT", 0, 0); r:Show()
+    atlas(r.stripe, i % 2 == 1 and "auctionhouse-rowstripe-1" or "auctionhouse-rowstripe-2", 1, 1, 1, i % 2 == 1 and 0.03 or 0.0)
+    r.mine:SetShown(l.containsOwnerItem and true or false)
+    r.cells.price:SetText(money(l.buyoutAmount)); r.cells.qty:SetText(tostring(l.quantity or 1)); r.cells.ilvl:SetText(l.ilvl and tostring(l.ilvl) or "")
+    r:SetAlpha(l.containsOwnerItem and 0.6 or 1)
+  end
+  bv.child:SetHeight(math.max(1, #listings * 22))
+  bv.empty:SetText(L["Nothing on sale."]); bv.empty:SetShown(#listings == 0)
+end
+local function makeBuyView()
+  local host = content.listFrame
+  bv = CreateFrame("Frame", nil, content); bv:SetAllPoints(host); bv:SetFrameLevel((host:GetFrameLevel() or 1) + 10); bv:EnableMouse(true); bv:Hide()
+  local bg = bv:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); atlas(bg, "auctionhouse-background-index", 0.06, 0.055, 0.05, 1)
+  local back = CreateFrame("Button", nil, bv, "UIPanelButtonTemplate"); back:SetSize(100, 22); back:SetPoint("TOPLEFT", 6, -6)
+  back:SetText(L["Back"]); back:SetScript("OnClick", function() AT.CloseBuy() end)
+  bv.icon = bv:CreateTexture(nil, "ARTWORK"); bv.icon:SetSize(36, 36); bv.icon:SetPoint("TOPLEFT", 10, -38)
+  bv.name = txt(bv, "GameFontNormalLarge"); bv.name:SetPoint("LEFT", bv.icon, "RIGHT", 12, 0); bv.name:SetPoint("RIGHT", -60, 0)
+  local okR, rb = pcall(CreateFrame, "Button", nil, bv, "RefreshButtonTemplate")
+  if not okR or not rb then rb = CreateFrame("Button", nil, bv, "UIPanelButtonTemplate"); rb:SetSize(80, 22); rb:SetText(L["Refresh"]) end
+  rb:SetPoint("RIGHT", bv, "TOPRIGHT", -6, -56); rb:SetScript("OnClick", search)
+  local head = header(bv, BCOLS); head:SetPoint("TOPLEFT", 0, -84); head:SetPoint("TOPRIGHT", -20, -84)
+  bv.list = FLT.SkinBlizz and FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, bv, "UIPanelScrollFrameTemplate")) or CreateFrame("ScrollFrame", nil, bv, "UIPanelScrollFrameTemplate")
+  bv.list:SetPoint("TOPLEFT", 0, -108); bv.list:SetPoint("BOTTOMRIGHT", -22, 2)
+  bv.child = CreateFrame("Frame", nil, bv.list); bv.child:SetSize(400, 1); bv.list:SetScrollChild(bv.child)
+  if UI.WheelStep then UI.WheelStep(bv.list, 44) end
+  bv.empty = FLT.NewFS(bv, nil, "OVERLAY", "GameFontDisable"); bv.empty:SetPoint("CENTER", 0, -30)
+  -- its listings: while the page is open
+  bv:SetScript("OnEvent", function(_, _, key)
+    if type(key) == "table" and bv.r and key.itemID ~= bv.r.itemKey.itemID then return end
+    readListings(); paintListings()
+  end)
+  bv:SetScript("OnShow", function(self) self:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED"); pcall(self.RegisterEvent, self, "ITEM_SEARCH_RESULTS_ADDED") end)
+  bv:SetScript("OnHide", function(self) self:UnregisterAllEvents(); if dlg then dlg:Hide() end end)
+end
+-- the question in the game's dialog look (beta18, user 01.12. 12:04: "das bild zum kauf bestaetigen bitte hier auch in blizzard UI halten")
+local function makeDialog()
+  dlg = CreateFrame("Frame", nil, bv); dlg:SetSize(380, 150); dlg:SetPoint("CENTER", bv, "CENTER", 0, -10)
+  dlg:SetFrameStrata("DIALOG"); dlg:EnableMouse(true); dlg:Hide()
+  local bg = dlg:CreateTexture(nil, "BACKGROUND"); bg:SetPoint("TOPLEFT", 6, -8); bg:SetPoint("BOTTOMRIGHT", -6, 8); bg:SetColorTexture(0, 0, 0, 0.85)
+  local ok, ns = pcall(CreateFrame, "Frame", nil, dlg, "NineSlicePanelTemplate")
+  if ok and ns then
+    ns:SetAllPoints()
+    if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then pcall(NineSliceUtil.ApplyLayoutByName, ns, "Dialog") end
+  end
+  dlg.text = txt(dlg, "GameFontHighlightLarge"); dlg.text:SetPoint("TOP", 0, -22); dlg.text:SetJustifyH("CENTER")
+  dlg.icon = dlg:CreateTexture(nil, "ARTWORK"); dlg.icon:SetSize(36, 36); dlg.icon:SetPoint("TOPLEFT", 70, -50)
+  dlg.name = txt(dlg, "GameFontNormal"); dlg.name:SetPoint("LEFT", dlg.icon, "RIGHT", 10, 0); dlg.name:SetPoint("RIGHT", -20, 0)
+  local yes = CreateFrame("Button", nil, dlg, "UIPanelButtonTemplate"); yes:SetSize(120, 22); yes:SetPoint("BOTTOMRIGHT", dlg, "BOTTOM", -4, 20)
+  yes:SetText(L["Accept"])
+  local no = CreateFrame("Button", nil, dlg, "UIPanelButtonTemplate"); no:SetSize(120, 22); no:SetPoint("BOTTOMLEFT", dlg, "BOTTOM", 4, 20)
+  no:SetText(L["Cancel"]); no:SetScript("OnClick", function() dlg:Hide() end)
+  -- the purchase: straight on this click, as Auctionator's dialog does it
+  yes:SetScript("OnClick", function()
+    local l = dlg.l
+    if l then
+      buying = bv.r
+      C_AuctionHouse.PlaceBid(l.auctionID, l.buyoutAmount)
+      buying = nil
+    end
+    dlg:Hide()
+    if C_Timer then C_Timer.After(1, function() if bv and bv:IsShown() then search() end end) end
+  end)
+end
+function AT.Ask(l)
+  if not dlg then makeDialog() end
+  dlg.l = l
+  dlg.text:SetText(string.format(L["Paying %s for one item"], money(l.buyoutAmount)))
+  dlg.icon:SetTexture(bv.icon:GetTexture()); dlg.name:SetText(bv.name:GetText() or "")
+  dlg:Show(); if dlg.Raise then dlg:Raise() end
+end
+local function showBuy(r, e, nm)
+  if not bv then makeBuyView() end
+  bv.r = r
+  local _, link, q, _, _, _, _, _, _, icon = GetItemInfo(e.link or e.id)
+  local c = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+  bv.icon:SetTexture(icon or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(e.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
+  bv.name:SetText((c and c.hex or "|cffffffff") .. (nm or e.name or "?") .. "|r")
+  wipe(listings); paintListings()
+  for _, w in ipairs({ buyBtn, buyText, content.hint }) do w:Hide() end
+  bv:Show(); search()
+end
+function AT.CloseBuy()
+  if not bv or not bv:IsShown() then return end
+  bv:Hide(); bv.r = nil
+  for _, w in ipairs({ buyBtn, buyText, content.hint }) do w:Show() end
+end
+-- the game blocked the purchase: its own buy page for that item, the player buys there with the game's Buyout button
+local blockEv = CreateFrame("Frame")
+blockEv:RegisterEvent("ADDON_ACTION_BLOCKED")
+blockEv:SetScript("OnEvent", function(_, _, addon)
+  if addon ~= ADDON or not buying then return end
+  local r = buying; buying = nil
+  say(L["The game did not let OneForAll buy this - it is opened on the auction house's Buy page, buy it there."])
+  if C_Timer then C_Timer.After(0, function() AT.CloseBuy(); FLT.SafeCall("AHTab", open, r) end) end
+end)
+local function pickKey()
+  local A = C_AuctionHouse
+  local res = A.GetBrowseResults and A.GetBrowseResults() or {}
+  local e = job.e
+  for _, r in ipairs(res) do
+    local k = r.itemKey
+    if k and k.itemID == e.id then
+      if not e.link then return r end
+      local info = A.GetItemKeyInfo and A.GetItemKeyInfo(k) -- a bonus variant: the key whose name is the variant's
+      if info and info.itemName == job.name then return r end
+    end
+  end
+end
+local function browse()
+  local A = C_AuctionHouse
+  job.step = "browse"
+  local ok, err = pcall(A.SendBrowseQuery, { searchString = job.name, sorts = sorts(), filters = {}, itemClassFilters = {} })
+  if not ok then stopJob(); say(tostring(err)) end
+end
+bev:SetScript("OnEvent", function(_, event, a1)
+  if not job then return end
+  local A = C_AuctionHouse
+  if event == "GET_ITEM_INFO_RECEIVED" then
+    if job.step ~= "name" then return end
+    job.name = GetItemInfo(job.e.link or job.e.id)
+    if job.name then say(string.format(L["Looking up %s in the auction house..."], job.name)); browse() end
+  elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or event == "ITEM_KEY_ITEM_INFO_RECEIVED" then
+    if job.step ~= "browse" then return end
+    local r = pickKey()
+    if not r then
+      if event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" and not job.e.link then
+        say(string.format(L["%s is not on sale any more."], job.e.name or ("item " .. job.e.id))); stopJob()
+      end
+      return
+    end
+    local e, nm = job.e, job.name
+    stopJob()
+    showBuy(r, e, nm)
+  end
+end)
+function AT.Buy(e)
+  local A = C_AuctionHouse
+  if not (A and A.SendBrowseQuery and A.SendSearchQuery and A.PlaceBid and AuctionHouseFrame and AuctionHouseFrame:IsShown()) then
+    say(L["Open the auction house to buy."]); return
+  end
+  stopJob()
+  job = { e = e, name = GetItemInfo(e.link or e.id) or e.name, step = "name" }
+  bev:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  bev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+  pcall(bev.RegisterEvent, bev, "ITEM_KEY_ITEM_INFO_RECEIVED")
+  if job.name then say(string.format(L["Looking up %s in the auction house..."], job.name)); browse()
+  elseif C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, e.id) end -- the name first, then on
+  local my = job
+  if C_Timer then C_Timer.After(10, function()
+    if job == my then stopJob(); say(L["The auction house did not answer - try again in a moment."]) end
+  end) end
+end
+
+-- events --------------------------------------------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("AUCTION_HOUSE_SHOW")
+ev:RegisterEvent("AUCTION_HOUSE_CLOSED")
+local redrawDue = false
+ev:SetScript("OnEvent", function(_, e, id, success)
+  if e == "AUCTION_HOUSE_SHOW" then
+    if not on() then if tab then tab:Hide() end return end
+    FLT.SafeCall("AHTab", build)
+    -- the tab one frame later, after Auctionator / TSM added theirs on this same event (so ours is the last); 1 s before
+    -- (6.7.0, user 01.12. 17:31: "ja bitte kuerzer")
+    if C_Timer then C_Timer.After(0, function() FLT.SafeCall("AHTab", makeTab); if tab then tab:Show() end end) else makeTab() end
+    if tab then tab:Show() end
+    paintStatus()
+    ev:RegisterEvent("GET_ITEM_INFO_RECEIVED"); ev:RegisterEvent("BAG_UPDATE_DELAYED")
+  elseif e == "AUCTION_HOUSE_CLOSED" then
+    ev:UnregisterEvent("GET_ITEM_INFO_RECEIVED"); ev:UnregisterEvent("BAG_UPDATE_DELAYED")
+    stopJob()
+    if content and content:IsShown() then AT.Hide() end
+    idle()
+  elseif content and content:IsShown() then
+    if e == "GET_ITEM_INFO_RECEIVED" and (success == false or (FLT.GearPlannerWants and not FLT.GearPlannerWants(id))) then return end
+    if redrawDue or building or (bv and bv:IsShown()) then return end -- (not under the buy page either, beta19)
+    redrawDue = true
+    local function redraw() redrawDue = false; paintStatus(); AT.Refresh() end
+    if C_Timer then C_Timer.After(1.5, function() FLT.SafeCall("AHTab", redraw) end) else redraw() end
+  end
+end)
+AT._build, AT._makeTab = build, makeTab -- (tests)

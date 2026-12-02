@@ -289,7 +289,8 @@ local function buildPatterns()
   for _, r in ipairs(REPLIES) do
     local fmt = _G[r.key]
     if type(fmt) == "string" then
-      local pat = "^" .. fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
+      local pat = FLT.FormatToPattern and FLT.FormatToPattern(fmt) -- also positional "%1$s" (6.4.1)
+        or ("^" .. fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)") .. "$")
       replyPatterns[#replyPatterns + 1] = { pattern = pat, info = r }
     end
   end

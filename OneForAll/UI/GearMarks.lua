@@ -6,7 +6,7 @@ local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -
 -- Gear marks (5.6.5, user 18.10.): small signs from the Gear Planner on the game's own frames.
 -- - Loot roll window (Need / Greed): a gold star on the item when it is on the wishlist, a green arrow up when it
 --   is an upgrade (no % - the tooltip has it; one star / arrow only, so the window does not look crowded).
--- - Bags: a green arrow up on items that are an upgrade you can wear now (the game's bags and Baganator).
+-- - Bags: a green arrow up on items that are an upgrade you can wear now (the game's bags, Baganator and Bagnon).
 -- - Quest rewards: a green arrow on upgrades among the rewards / choices (5.6.6); a gold coin on the choice with the
 --   best sell price (6.0.3, switch questSellCoin).
 -- Both follow the Quality of Life switch "Gear Value" (on by default, user 16.10.).
@@ -22,7 +22,9 @@ local ASSET = (FLT.UI and FLT.UI.ASSET_ROOT) or "Interface\\AddOns\\OneForAll\\A
 local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
-local function on() return FLT.QoL and FLT.QoL.Get("gearValue") and FLT.GearValue end
+-- 6.7.0-beta6 (user 01.12.: "die items in den taschen sollten nicht mit einem pfeil versehen werden, ausschliesslich im gearplanner"): no
+-- marks while the Gear Planner plans for another character (FLT.Who) - they would be for him
+local function on() return FLT.QoL and FLT.QoL.Get("gearValue") and FLT.GearValue and not (FLT.Who and FLT.Who.Active and FLT.Who.Active()) end
 
 local function itemID(link) return link and tonumber(link:match("item:(%d+)")) end
 
@@ -194,6 +196,28 @@ local function hookBaganator()
   end, { corner = "top_left", priority = 1 })
 end
 
+-- Bagnon (6.5.0, user 30.11.: "da funktionieren die pfeile nicht in der übersicht"): its item buttons are its own class
+-- (Bagnon.Item, shared core BagBrother); every button runs :UpdateUpgradeIcon() on each update, on gear changes and again
+-- while item data is missing - our arrow goes on right after it, the same arrow as in the game's bags. Only a run-time
+-- hook on the other addon's class (nothing of Bagnon is shipped). Items of other characters / a closed bank (cached) get none.
+local bagnonSeen = setmetatable({}, { __mode = "k" }) -- buttons marked so far, for GM.Refresh
+local function markBagnon(b)
+  if type(b) ~= "table" or not b.CreateTexture then return end
+  bagnonSeen[b] = true
+  local info, up, lighter = b.info, false, false
+  if on() and type(info) == "table" and info.itemID and not (b.IsCached and b:IsCached()) then
+    up, lighter = isUpgrade(info.itemID, true, FLT.Str(info.hyperlink))
+  end
+  if up or b.ofaUp then upMark(b, 15, "TOPLEFT", 1, -1, up, lighter) end
+end
+local bagnon
+local function hookBagnon()
+  local item = type(Bagnon) == "table" and type(Bagnon.Item) == "table" and Bagnon.Item
+  if bagnon or not (item and type(item.UpdateUpgradeIcon) == "function") then return end
+  bagnon = true
+  hooksecurefunc(item, "UpdateUpgradeIcon", markBagnon)
+end
+
 -- the game re-uses item buttons for other bags: mark again whenever a bag frame updates
 local pending
 -- Quest rewards (user 18.10.): a green arrow on reward and choice items that are an upgrade, in the quest giver's
@@ -293,6 +317,7 @@ ev:SetScript("OnEvent", function(self, event)
       f:HookScript("OnShow", markBag)
     end
     hookBaganator()
+    hookBagnon()
     if QuestInfo_Display then hooksecurefunc("QuestInfo_Display", markQuest) end
     -- worn gear or item data changed: the visible bags again (debounced)
     self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED"); self:RegisterEvent("GET_ITEM_INFO_RECEIVED")
@@ -307,6 +332,7 @@ end)
 -- other weights (spec picked in the Gear Planner): bags and Baganator again
 function GM.Refresh()
   GM.RefreshBags()
+  for b in pairs(bagnonSeen) do if b:IsVisible() then markBagnon(b) end end
   if baganator and baganator.RequestItemButtonsRefresh then pcall(baganator.RequestItemButtonsRefresh) end
 end
 if FLT.QoL and FLT.QoL.On then FLT.QoL.On("arrowTiers", function() GM.Refresh() end) end
@@ -315,8 +341,9 @@ if FLT.QoL and FLT.QoL.On then FLT.QoL.On("arrowTiers", function() GM.Refresh() 
 local TEST_ID = 999999
 -- an example: a wishlist item, else an upgrade from the planner's data, else the worn chest
 local function exampleItem()
-  if type(OneForAllCharDB) == "table" and OneForAllCharDB.wishlist then
-    for id in pairs(OneForAllCharDB.wishlist) do return id end
+  local wl = (FLT.Wishlist and FLT.Wishlist()) or (type(OneForAllCharDB) == "table" and OneForAllCharDB.wishlist) -- (6.7.0-beta5: FLT.Wishlist)
+  if wl then
+    for id in pairs(wl) do return id end
   end
   local idx = FLT.GearIndex and FLT.GearIndex() or {}
   for i = 1, math.min(#idx, 3000) do

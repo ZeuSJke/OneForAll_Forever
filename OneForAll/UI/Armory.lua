@@ -69,7 +69,10 @@ local RANK_COLOR = { [3] = {0.85, 0.85, 0.85}, [4] = {0.30, 0.85, 0.30}, [5] = {
 local function _words() return N"Cloth", N"Leather", N"Mail", N"Plate", N"Sword", N"Mace", N"Fist Weapon", N"Dagger", N"Axe", N"Shield",
   N"Polearm", N"Staff", N"Bow", N"Crossbow", N"Gun", N"Head", N"Neck", N"Shoulder", N"Back", N"Chest", N"Wrist", N"Hands", N"Waist",
   N"Legs", N"Feet", N"Finger", N"Trinket", N"Main Hand", N"One-Hand", N"Two-Hand", N"Off Hand", N"Ranged", N"Tabard",
-  N"Held In Off-hand", N"Recipe", N"Item", N"Back (slot)" end
+  N"Held In Off-hand", N"Recipe", N"Item", N"Back (slot)",
+  -- the versions of Dungeon Set 2 (6.7.0-beta22)
+  N"Balance", N"Restoration", N"Feral DPS", N"Feral Tank", N"Melee DPS", N"Protection", N"Retribution", N"Holy", N"Healer",
+  N"Shadow", N"Elemental", N"Enhancement DPS" end
 local KINDS = { { key = "all", label = N"All" }, { key = "gear", label = N"Gear" }, { key = "recipe", label = N"Recipes" }, { key = "other", label = N"Other" } }
 
 -- Saved choices (per character): class filter, hide unreleased sets, item kind.
@@ -212,11 +215,17 @@ local function clientSet(s)
   setLoc[s.id] = c
   return c
 end
-local function setName(s) local c = clientSet(s); return c and c.n or s.n end
+-- a set with versions (Dungeon Set 2 has one per spec in WoW Forever, 6.7.0-beta22) carries its version behind the name
+local function setName(s)
+  local c = clientSet(s); local n = c and c.n or s.n
+  return s.var and (n .. " (" .. L[s.var] .. ")") or n
+end
 -- source texts from the data: "Crafted: Tailoring" / "Quest: ..." translated, "Dungeon - Boss" as it is (for now)
 local function sourceText(src)
   local prof = src:match("^Crafted: (.+)$")
   if prof then return string.format(L["Crafted: %s"], L[prof]) end
+  local pvp = src:match("^PvP: (.+)$") -- (6.7.0-beta22: the PvP sets are in WoW Forever; the tab's label)
+  if pvp then return string.format(L["PvP: %s"], L[pvp]) end
   local q = src:match("^Quest: (.+)$")
   return q and string.format(L["Quest: %s"], q) or src
 end
@@ -1112,15 +1121,20 @@ local function createArmoryPanel(parent)
   views.gear = gear
   local questView = createQuestView(body)
   views.quests = questView
+  -- 6.7.0: every character of the account (UI/Characters.lua)
+  local charView = UI.CreateCharView and UI.CreateCharView(body)
+  views.chars = charView
 
   -- NAVIGATION ---------------------------------------------------------------
   show = function(key)
     current = key
     hideViews(); setNav(key)
-    filterBar:SetShown(key ~= "rep" and key ~= "gear" and key ~= "quests")
+    local own = key == "rep" or key == "gear" or key == "quests" or key == "chars" -- views without the class / set bars
+    filterBar:SetShown(not own)
     if key == "gear" then gear:Show(); gear:Refresh()
     elseif key == "rep" then repView:ClearAllPoints(); repView:SetAllPoints(); repView:Show(); refreshRep()
     elseif key == "quests" then questView:Show(); questView:Refresh()
+    elseif key == "chars" then charView:Show(); charView:Refresh()
     else
       local tabs = TABS[key] ~= nil
       tabBar:SetShown(tabs)
@@ -1134,7 +1148,7 @@ local function createArmoryPanel(parent)
         setView:Show(); refreshSets()
       end
     end
-    if key == "gear" or key == "rep" or key == "quests" then tabBar:Hide() end
+    if own then tabBar:Hide() end
   end
   local navY = navTop
   local function navButton(key, label, icon)
@@ -1145,6 +1159,10 @@ local function createArmoryPanel(parent)
   end
   local function divider() navY = UI.NavSeparator(nav, navY) end
   navButton("gear", L["Gear Planner"], "Interface\\Icons\\INV_Misc_Note_05")
+  if charView then
+    local b = navButton("chars", L["Characters"], "Interface\\Icons\\INV_Misc_Head_Human_01")
+    local m = UI.NewMark(b, string.format(L["New in OneForAll %s."], "6.7.0")); m:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+  end
   divider()
   for _, g in ipairs(GROUPS) do navButton(g.key, L[g.label], g.icon) end
   divider()
@@ -1165,7 +1183,7 @@ local function createArmoryPanel(parent)
     lastRedraw = GetTime and GetTime() or 0
     local changed, itemsOnly = gearChanged, not otherEvent; gearChanged, otherEvent = false, false
     if not panel:IsVisible() then return end
-    if current == "rep" or (current == "pvp" and pvpRep) then refreshRep(true) elseif current == "quests" then questView:Refresh(true) elseif current == "gear" then gear:Refresh(changed, itemsOnly) elseif current then refreshSets(true) end
+    if current == "rep" or (current == "pvp" and pvpRep) then refreshRep(true) elseif current == "quests" then questView:Refresh(true) elseif current == "chars" then charView:Refresh(true) elseif current == "gear" then gear:Refresh(changed, itemsOnly) elseif current then refreshSets(true) end
   end
   local ev = CreateFrame("Frame", nil, panel)
   ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")

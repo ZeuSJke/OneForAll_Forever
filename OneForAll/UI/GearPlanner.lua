@@ -4,6 +4,43 @@ local UI = FLT.UI
 local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -- (tests without Locales)
 local function N(s) return s end -- marks an English text translated where it is shown (tools/locale/extract.py)
 local SW = FLT.SlotWord or function(w) return w and L[w] end -- slot words ("Back" is not the button "Back")
+-- 6.7.0-beta5: planning for another character (Characters.lua, FLT.Who): while a portrait under the character is picked, these read
+-- his saved data (class, level, faction, race, gear) instead of the game's - same names and arguments as the game's functions
+local Who = FLT.Who or {}
+local function realFn(name) return Who[name] or function(...) local fn = _G[name]; if fn then return fn(...) end end end
+local UnitClass, UnitLevel, UnitFactionGroup, UnitRace, UnitName = realFn("UnitClass"), realFn("UnitLevel"), realFn("UnitFactionGroup"),
+  realFn("UnitRace"), realFn("UnitName")
+local GetInventoryItemLink, GetInventoryItemID = realFn("GetInventoryItemLink"), realFn("GetInventoryItemID")
+local GetInventoryItemTexture, GetInventoryItemQuality = realFn("GetInventoryItemTexture"), realFn("GetInventoryItemQuality")
+local function planAlt() return Who.Active and Who.Active() or false end
+-- a character's face (beta6, user 01.12.: "cool waere das portrait und im portrait unten links bild in bild das klassen icon"): the
+-- played one's live portrait, another one's race / gender picture of the game (Characters.lua keeps race and sex), else the class
+-- emblem; returns true when it is a face (then the class emblem goes small into the corner)
+local FACE_RACES = { Human = true, Dwarf = true, NightElf = true, Gnome = true, Orc = true, Scourge = true, Tauren = true, Troll = true }
+local function classEmblem(tex, cls)
+  tex:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
+  local tc = type(CLASS_ICON_TCOORDS) == "table" and cls and CLASS_ICON_TCOORDS[cls]
+  if tc then local dx, dy = (tc[2] - tc[1]) * 0.06, (tc[4] - tc[3]) * 0.06; tex:SetTexCoord(tc[1] + dx, tc[2] - dx, tc[3] + dy, tc[4] - dy) end
+end
+-- the class emblem small in a portrait's corner, framed, on its own frame above the portrait's hover glow (beta7, user 01.12.: "braeuchte
+-- auch einen rahmen ... beim drueber hovern komisch")
+local function makeBadge(parent, size)
+  local f = CreateFrame("Frame", nil, parent); f:SetSize(size, size)
+  f:SetFrameLevel((parent:GetFrameLevel() or 1) + 3)
+  UI.Card(f, f, 3, {0.80, 0.62, 0.28, 1}, {0.03, 0.03, 0.04, 1}, "BACKGROUND", 0)
+  f.icon = f:CreateTexture(nil, "ARTWORK"); f.icon:SetPoint("TOPLEFT", 2, -2); f.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+  return f
+end
+local function setFace(tex, d, mine)
+  if mine and SetPortraitTexture then tex:SetTexCoord(0, 1, 0, 1); SetPortraitTexture(tex, "player"); return true end
+  local rf, sex = d and d.raceFile, d and d.sex
+  if rf and FACE_RACES[rf] and (sex == 2 or sex == 3) then
+    tex:SetTexCoord(0, 1, 0, 1); tex:SetTexture("Interface\\CharacterFrame\\TemporaryPortrait-" .. (sex == 3 and "Female" or "Male") .. "-" .. rf)
+    return true
+  end
+  classEmblem(tex, d and d.class)
+  return false
+end
 local unpack = unpack or table.unpack
 
 -- Gear Planner (Armory, first view since 5.6.3): character panel with the equipped items on the left,
@@ -110,6 +147,8 @@ local BIS_SPEC_ALIAS = { ["Feral Combat"] = "Feral DPS" }
 local BIS_SLOTS = { { "head", 1 }, { "neck", 2 }, { "shoulder", 3 }, { "back", 15 }, { "chest", 5 }, { "wrist", 9 }, { "hands", 10 },
   { "waist", 6 }, { "legs", 7 }, { "feet", 8 }, { "finger1", 11, "finger2" }, { "trinket1", 13, "trinket2" }, { "weapon", 16 },
   { "offhand", 17 }, { "ranged", 18 } }
+local BIS_OF_SLOT = { [12] = 11, [14] = 13 } -- the second ring / trinket slot shows the ring / trinket list (6.7.0-beta26)
+for _, sl in ipairs(BIS_SLOTS) do BIS_OF_SLOT[sl[2]] = sl[2] end
 local BIS_PER_SLOT = 6 -- the BiS pick(s) and the first alternatives (lean: the site has 10 per slot)
 local RELIC = { PALADIN = 7, DRUID = 8, SHAMAN = 9 }
 local WEAPONS = { -- weapon subclass IDs
@@ -144,6 +183,7 @@ end
 
 -- for GearValue.lua: slots per equip location, and whether the player's class can use an item
 FLT.GEAR_LOC_SLOTS = LOC_SLOTS
+FLT.GEAR_SLOT_NAME = SLOT_NAME -- (English slot words, shown with FLT.SlotWord; the auction house OFA tab, beta12)
 local probe = {}
 function FLT.GearCanUse(loc, cid, sub)
   local _, cls = UnitClass("player")
@@ -278,6 +318,7 @@ end
 -- the chain up to a quest, first step first; a step = list of quest IDs (more than one = any of them)
 -- race variants of class quests (same quest in several cities): only those of your race, when there are any
 local raceBit
+FLT._resetRaceBit = function() raceBit = nil end -- (another character planned for, beta5)
 function FLT.QuestForMyRace(q)
   if not (q and q.races and q.races > 0) then return true end
   if raceBit == nil then
@@ -407,14 +448,17 @@ local function buildIndex()
   end
   -- sets: only the ones you can get now (st 1); "source not known yet" (st 2, new Forever raid sets) and "not in Forever yet"
   -- (st 0) are not suggested (6.2.12, Discord Dannie 18.11.)
+  -- only your own faction's sets and reputations (6.4.1, Discord jadyn_karn: The Defilers and League of Arathor both suggested)
+  local myRepSide = UnitFactionGroup and SIDE[UnitFactionGroup("player")]
+  -- PvP sets (obtainable since 6.7.0-beta22) are not suggested either: they need a PvP rank (the BiS List marks them)
   for _, s in ipairs(FLT.ARMORY_SETS or {}) do
-    if s.st == 1 then
+    if s.st == 1 and s.g ~= "pvp" and not (s.side and s.side ~= "" and myRepSide and s.side ~= myRepSide) then
       for _, it in ipairs(s.i or {}) do add(it[1], it[2], it[4], (type(it[6]) == "table" and it[6][1]) or s.n, s.lv) end
     end
   end
   local RANK = { [4] = L["Friendly"], [5] = L["Honored"], [6] = L["Revered"], [7] = L["Exalted"] }
   for _, f in ipairs(FLT.ARMORY_REPUTATION or {}) do
-    if f.st ~= 0 then
+    if f.st ~= 0 and not (f.side and f.side ~= "" and myRepSide and f.side ~= myRepSide) then
       for _, it in ipairs(f.i or {}) do
         if it[7] == "gear" then add(it[1], it[2], it[4], f.n .. (RANK[it[6]] and (" (" .. RANK[it[6]] .. ")") or ""), nil) end
       end
@@ -523,7 +567,8 @@ end
 -- the character has the profession skill an item needs (saved by the profession scan, UI/ProfessionRecipes.lua)
 local function skillOK(e)
   if not e.skProf then return true end
-  local p = type(OneForAllCharDB) == "table" and type(OneForAllCharDB.professions) == "table" and OneForAllCharDB.professions[e.skProf]
+  local profs = Who.Professions and Who.Professions() or (type(OneForAllCharDB) == "table" and OneForAllCharDB.professions)
+  local p = type(profs) == "table" and profs[e.skProf]
   return p and (p.skill or 0) >= (e.skRank or 0) or false
 end
 
@@ -549,6 +594,9 @@ function PW.loadDone()
   PW.loading, PW.loadToken = nil, nil
   if loadFrame then loadFrame:UnregisterAllEvents() end
   if PW.data then FLT.SafeCall("GearPlanner", PW.data) end
+  -- the auction house's OFA tab waited for them too (beta15: it stayed on "Loading items")
+  local extra = PW.extra; PW.extra = nil
+  if extra then FLT.SafeCall("GearPlanner", extra) end
 end
 function PW.load(cand, unsure, failed)
   local isCached = C_Item and C_Item.IsItemDataCachedByID
@@ -602,20 +650,28 @@ end
 -- yields when the frame's time is used up; a request while a pass runs starts one more pass when it is done. Without
 -- debugprofilestop (tests) everything runs at once.
 local PASS_MS = 5
+-- 6.7.0-beta18 (user 01.12. 12:14, the OFA tab stayed on "Loading..." at 50 gold): a request while a pass runs is queued (each body
+-- once, in order) - before, the RUNNING body ran again and a different one (the auction house's list) was dropped, its answer never came
 function PW.run(body)
-  if PW.co then PW.again = true; return end
+  if PW.co then
+    local q = PW.queue or {}; PW.queue = q
+    for _, b in ipairs(q) do if b == body then return end end
+    q[#q + 1] = body; return
+  end
   local co = coroutine.create(body)
-  PW.co = co
+  PW.co, PW.cancel = co, nil
   local function resume()
+    if PW.cancel then PW.co, PW.queue, PW.cancel = nil, nil, nil; return end -- (f.Idle: nobody waits for it any more)
     PW.t0, PW.n = debugprofilestop and debugprofilestop(), 0
     local ok, err = coroutine.resume(co)
-    if not ok then PW.co, PW.again = nil, nil; error(debug and debug.traceback and debug.traceback(co, tostring(err)) or err, 0) end
+    if not ok then PW.co, PW.queue = nil, nil; error(debug and debug.traceback and debug.traceback(co, tostring(err)) or err, 0) end
     if coroutine.status(co) ~= "dead" then
       if C_Timer and C_Timer.After then C_Timer.After(0, function() FLT.SafeCall("GearPlanner", resume) end); return end
       PW.t0 = nil; return resume() -- no timer: the rest at once
     end
     PW.co = nil
-    if PW.again then PW.again = nil; PW.run(body) end
+    local q = PW.queue
+    if q and q[1] then PW.run(table.remove(q, 1)) end
   end
   resume()
 end
@@ -633,11 +689,16 @@ local function reqLevel(e)
 end
 
 -- Wishlist (per character) ----------------------------------------------------------
+-- 6.7.0-beta5 (user 01.12.: "wishlist muss auch pro character funktionieren, also wenn ich umschalte"): kept with the account's
+-- character data (Characters.lua, C.Wishlist) - the list of the character the planner plans for
 local function wishlist()
+  local w = FLT.Chars and FLT.Chars.Wishlist and FLT.Chars.Wishlist()
+  if w then return w end
   if type(OneForAllCharDB) ~= "table" then return {} end
   OneForAllCharDB.wishlist = OneForAllCharDB.wishlist or {}
   return OneForAllCharDB.wishlist
 end
+FLT.Wishlist = wishlist
 function FLT.IsOnWishlist(id) return id and wishlist()[id] and true or false end
 function FLT.ToggleWishlist(id)
   if not id then return false end
@@ -761,8 +822,23 @@ function FLT.ShowQuestChain(qid)
 end
 
 -- The view --------------------------------------------------------------------------
+-- 6.7.0-beta11: ONE planner frame, shown in the Armory and in the auction house's OFA tab (UI/AHTab.lua) - moved to where it is shown
+-- (f.home = the Armory's place; scale 0.9 in the auction house)
+function UI.GearPlannerInto(parent, scale)
+  local f = UI.GearPlannerInstance
+  if not f then f = UI.CreateGearPlanner(parent); f.home = nil end
+  if f:GetParent() ~= parent then f:SetParent(parent) end
+  f:ClearAllPoints(); f:SetAllPoints(); f:SetScale(scale or 1)
+  f:SetFrameLevel((parent:GetFrameLevel() or 1) + 1) -- (above the OFA tab's solid background; its parts follow)
+  return f
+end
 function UI.CreateGearPlanner(parent)
+  if UI.GearPlannerInstance then
+    local g = UI.GearPlannerInstance; g.home = parent
+    return UI.GearPlannerInto(parent, 1)
+  end
   local f = CreateFrame("Frame", nil, parent); f:SetAllPoints(); f:Hide()
+  UI.GearPlannerInstance, f.home = f, parent
   local prefs = (type(OneForAllCharDB) == "table") and OneForAllCharDB or {}
   local selected = 1 -- inventory slot
   local allSlots, suggestAllBtn -- "All slots" on Suggested (6.2.3)
@@ -808,23 +884,43 @@ function UI.CreateGearPlanner(parent)
     GameTooltip:Show()
   end)
   specBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- "Use Pawn" in the top right corner, only with Pawn installed (6.5.0-beta24, user 29.11.: "Use Pawn as Active Spec ... das von pawn"):
+  -- the specs take the weights of Pawn's scale with the same name
+  -- small, bottom right above "Reset" (beta26, user 29.11.: "vielleicht unten rechts, da ist noch genug platz"; beta25 above the head slot)
+  local pawnCb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, left, "UICheckButtonTemplate"))
+  pawnCb:SetSize(14, 14); pawnCb:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -12, 38); pawnCb:Hide()
+  pawnCb.label = newText(pawnCb, "GameFontNormalSmall"); pawnCb.label:SetPoint("RIGHT", pawnCb, "LEFT", -1, 0); pawnCb.label:SetText("Pawn")
+  pawnCb:SetHitRectInsets(-30, 0, 0, 0) -- (the label counts as the switch too)
+  pawnCb:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L["Use Pawn"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Your specs take the weights of Pawn's scale with the same name (e.g. \"Hunter: Beast Mastery\") - here, in tooltips, bags and loot rolls. A change in Pawn counts at once. A spec without such a scale keeps OneForAll's weights."], 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  pawnCb:SetScript("OnLeave", function() GameTooltip:Hide() end)
   local refreshSlots -- forward
   local function afterWeights() refreshSlots(); f.paintSlots(); refreshList() end
+  pawnCb:SetScript("OnClick", function(self) if FLT.GearValue and FLT.GearValue.HasPawn and FLT.GearValue.HasPawn() then FLT.GearValue.SetUsePawn(self:GetChecked()); afterWeights() end end)
   specBtn:SetScript("OnClick", function(self)
     local GV = FLT.GearValue; if not GV then return end
     local specs, pick, auto = GV.Specs()
     local opts = { { key = 0, label = L["Active spec"] .. (auto and specs[auto] and ("  |cffb0b0b0(" .. L[specs[auto].name] .. ")|r") or "") } }
     for i, sp in ipairs(specs) do opts[#opts + 1] = { key = i, label = L[sp.name] } end
-    -- own weights (5.7.3, Discord sparkledooks, user 27.10.)
-    opts[#opts + 1] = { key = "custom", label = L["Custom weights"] }
-    opts[#opts + 1] = { key = "edit", label = "|cffd9a63a" .. L["Edit custom weights..."] .. "|r" }
-    UI.OpenDropDown(self, opts, pick or 0, function(k)
+    -- own weights (5.7.3, Discord sparkledooks, user 27.10.); several named profiles since 6.5.0-beta17
+    local profiles, cur = GV.Profiles()
+    for i, pr in ipairs(profiles) do opts[#opts + 1] = { key = "p" .. i, label = pr.name } end
+    -- the scales shown in Pawn, read live from Pawn (6.5.0-beta22)
+    for _, sc in ipairs(GV.PawnScales and GV.PawnScales() or {}) do opts[#opts + 1] = { key = sc.key, label = "Pawn: " .. sc.name } end
+    -- no own weights (all deleted, beta25): "Add custom weights..." makes one and opens the editor
+    opts[#opts + 1] = { key = "edit", label = "|cffd9a63a" .. (cur > 0 and L["Edit custom weights..."] or L["Add custom weights..."]) .. "|r" }
+    UI.OpenDropDown(self, opts, pick == "custom" and ("p" .. cur) or pick or 0, function(k)
       if k == "edit" then
-        GV.SetSpec("custom"); afterWeights()
+        if cur > 0 then GV.SetSpec("custom") else GV.NewProfile() end
+        afterWeights()
         if UI.ShowWeightEditor then UI.ShowWeightEditor(afterWeights) end
         return
       end
-      GV.SetSpec(k ~= 0 and k or nil)
+      local pn = type(k) == "string" and tonumber(k:match("^p(%d+)$"))
+      if pn then GV.SelectProfile(pn) else GV.SetSpec(k ~= 0 and k or nil) end
       afterWeights()
     end, 220)
   end)
@@ -855,7 +951,30 @@ function UI.CreateGearPlanner(parent)
   model:SetPoint("TOPLEFT", 58, -40); model:SetPoint("BOTTOMRIGHT", -58, 60)
   -- mouse wheel zooms, dragging turns the character; the OnUpdate only runs while the button is held
   local zoom = 0
+  -- another character planned for: no model (the game shows only the one played) - his class emblem instead (beta5)
+  -- on an own frame: it is lifted above the race picture with the other parts of the panel (beta6: the emblem was hidden behind it)
+  local altBox = CreateFrame("Frame", nil, left); altBox:SetSize(200, 150); altBox:SetPoint("CENTER", 0, 10); altBox:Hide()
+  local altIcon = altBox:CreateTexture(nil, "ARTWORK"); altIcon:SetSize(96, 96); altIcon:SetPoint("TOP")
+  local altRing = altBox:CreateTexture(nil, "OVERLAY"); altRing:SetAllPoints(altIcon); FLT.SetTex(altRing, UI.ASSET_ROOT .. "talent_frame")
+  altRing:SetVertexColor(FLT.SkinC(1, 0.84, 0.36, 1))
+  local altBadge = makeBadge(altBox, 34); altBadge:SetPoint("BOTTOMLEFT", altIcon, "BOTTOMLEFT", -6, -6)
+  local altNote = FLT.NewFS(altBox, nil, "OVERLAY", "GameFontHighlightSmall"); altNote:SetPoint("TOP", altIcon, "BOTTOM", 0, -12)
+  altNote:SetWidth(200); altNote:SetJustifyH("CENTER"); altNote:SetTextColor(FLT.TextC(0.75, 0.73, 0.68))
   local function loadModel()
+    local d = Who.Data and Who.Data()
+    -- the model is only made see-through (beta6: shown again after being hidden it stayed empty)
+    altBox:SetShown(d ~= nil)
+    if d then
+      -- beta10 (user 01.12.: "geht es wirklich gar nicht das richtige modell zu laden? sonst ... profilbild"): the game keeps no other
+      -- character's look, and the Forever client cannot change a model's race / sex (beta7: no SetCustomRace, beta8: bare race models
+      -- without skin, beta9: own body) - his face with the class emblem
+      model:SetAlpha(0); model:EnableMouse(false)
+      local face = setFace(altIcon, d, false)
+      altBadge:SetShown(face); if face then classEmblem(altBadge.icon, d.class) end
+      altNote:SetText(L["Gear as of the last login of this character."])
+      return
+    end
+    model:SetAlpha(1); model:EnableMouse(true)
     if model.SetUnit then pcall(model.SetUnit, model, "player") end
     zoom = 0; if model.SetPortraitZoom then model:SetPortraitZoom(0) end
     if model.SetFacing then model:SetFacing(0) end
@@ -893,10 +1012,13 @@ function UI.CreateGearPlanner(parent)
     if b.grey then b:SetAlpha(0.45) end
     b:SetScript("OnClick", function(self)
       if IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then
-        local link = GetInventoryItemLink("player", self.slot); if link then HandleModifiedItemClick(link) end; return
+        local link = GetInventoryItemLink("player", self.slot)
+        if link and planAlt() and GetItemInfo then link = select(2, GetItemInfo(link)) end -- (saved item string -> a full link)
+        if link then HandleModifiedItemClick(link) end; return
       end
       if self.grey then return end
       selected = self.slot; enchMode = false; search = ""; prefs.wishAll = nil; prefs.suggestAll = nil -- a slot click shows that slot again
+      if f.bisView then f.bisView.slot = BIS_OF_SLOT[self.slot] end -- the BiS List too (6.7.0-beta26, user 01.12.: "auf handschu klicken, dann werden nur handschuhe angezeigt")
       if f.searchBox then f.searchBox:SetText("") end
       f.paintSlots()
       refreshList()
@@ -904,7 +1026,9 @@ function UI.CreateGearPlanner(parent)
     b:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip.ofaNoCompare = true -- your own gear: no comparison tooltip (UI/DungeonHelpers.lua, user 31.10.)
-      if not GameTooltip:SetInventoryItem("player", self.slot) then GameTooltip:SetText(SW(SLOT_NAME[self.slot]) or "") end
+      local altLink = planAlt() and GetInventoryItemLink("player", self.slot)
+      if altLink then GameTooltip:SetHyperlink(altLink)
+      elseif planAlt() or not GameTooltip:SetInventoryItem("player", self.slot) then GameTooltip:SetText(SW(SLOT_NAME[self.slot]) or "") end
       GameTooltip:Show()
       if type(ShoppingTooltip1) == "table" then ShoppingTooltip1:Hide() end
       if type(ShoppingTooltip2) == "table" then ShoppingTooltip2:Hide() end
@@ -970,7 +1094,9 @@ function UI.CreateGearPlanner(parent)
     -- the spec the Value is for (talent tree with the most points)
     local spec = FLT.GearValue and FLT.GearValue.SpecName()
     who:SetText(name .. "  |cffb0b0b0" .. string.format(L["Level %s"], lvl) .. (spec and "  " .. FLT.DOT or "") .. "|r")
-    specBtn.text:SetText(spec and L[spec] or ""); specBtn:SetShown(spec ~= nil)
+    local GVx = FLT.GearValue
+    specBtn.text:SetText(spec and ((GVx.DisplayName and GVx.DisplayName() or L[spec]) .. (GVx.FromPawn and GVx.FromPawn() and "  |cff8fd16a(Pawn)|r" or "")) or ""); specBtn:SetShown(spec ~= nil)
+    pawnCb:SetShown(GVx and GVx.HasPawn and GVx.HasPawn() or false); pawnCb:SetChecked(GVx and GVx.UsePawn and GVx.UsePawn() or false)
     specBtn:SetWidth((specBtn.text:GetStringWidth() or 60) + 18)
     -- centre name + spec together
     head:SetWidth((who:GetStringWidth() or 100) + 2 + specBtn:GetWidth())
@@ -1010,6 +1136,72 @@ function UI.CreateGearPlanner(parent)
       if c ~= bgClip and (c:GetFrameLevel() or 0) < lv then c:SetFrameLevel(lv) end
     end
   end
+
+  -- PORTRAITS of the own characters under the character (6.7.0-beta5, user 01.12.: "unter dem character bild ... portraits von den
+  -- eigenen characteren ... ausgewaehlt ist immer der aktuell gespielte ... einfach umschalten"; "nur die eigene fraktion"): a click plans
+  -- for that character (FLT.Who) - his gear, class, level, spec, wishlist. Only characters of this server and faction that logged in with
+  -- 6.7.0 (Characters.lua has their data). Below the panel when the window is tall enough, else just above the weapons.
+  local strip = CreateFrame("Frame", nil, f); strip:SetSize(350, 44); strip:Hide()
+  local ports, paintStrip, compact = {}, nil, false
+  local function placeStrip()
+    strip:ClearAllPoints()
+    -- at the base window height there is no room below the panel: smaller, between the slot columns over the character's feet
+    -- (above the weapons' enchant fields)
+    compact = (f:GetHeight() or 0) < 481 + 50
+    -- left-aligned with the panel's picture (beta6, user 01.12.: "linksbuendig machen mit dem Bild")
+    if not compact then strip:SetPoint("TOPLEFT", left, "BOTTOMLEFT", 0, -6)
+    else strip:SetPoint("BOTTOMLEFT", left, "BOTTOMLEFT", 56, 78) end
+    strip:SetFrameLevel((left:GetFrameLevel() or 1) + 12)
+  end
+  f:HookScript("OnSizeChanged", placeStrip)
+  local function port(i)
+    local b = ports[i]; if b then return b end
+    b = CreateFrame("Button", nil, strip); b:SetSize(40, 40)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 3, -3); b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    b.ring = b:CreateTexture(nil, "OVERLAY"); b.ring:SetAllPoints(); FLT.SetTex(b.ring, UI.ASSET_ROOT .. "talent_frame")
+    b.badge = makeBadge(b, 18); b.badge:SetPoint("BOTTOMLEFT", -4, -4)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); FLT.SetTex(hl, UI.ASSET_ROOT .. "talent_frame"); hl:SetAllPoints(); hl:SetBlendMode("ADD")
+    hl:SetVertexColor(FLT.SkinC(1, 0.86, 0.40, 0.85))
+    b:SetScript("OnClick", function(self) if Who.Set then Who.Set(self.key) end end)
+    b:SetScript("OnEnter", function(self)
+      local d = self.d or {}
+      local cc = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[d.class]
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:AddLine(type(d.full) == "string" and d.full:gsub("%-.*$", "") or d.name or "?", cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1)
+      GameTooltip:AddLine(string.format(L["Level %d"], d.lv or 1) .. "  " .. ((type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[d.class]) or d.class or ""), 1, 1, 1)
+      GameTooltip:AddLine(self.mine and L["The character you are playing."] or L["Click: plan for this character - gear, upgrades, Cheap Upgrades and wishlist."], 0.8, 0.8, 0.8, true)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ports[i] = b
+    return b
+  end
+  paintStrip = function()
+    for _, b in ipairs(ports) do b:Hide() end
+    local list = Who.Candidates and Who.Candidates() or {}
+    if #list < 2 then strip:Hide(); return end -- only the played character: nothing to switch to
+    placeStrip(); strip:Show()
+    local size, step, x0 = compact and 34 or 40, compact and 39 or 48, compact and 0 or 6
+    local n = math.min(#list, compact and 6 or 7)
+    for i = 1, n do
+      local c, b = list[i], port(i)
+      b.key, b.d, b.mine = c.key, c.d, c.mine
+      b:SetSize(size, size); b.badge:SetSize(compact and 16 or 18, compact and 16 or 18)
+      b:ClearAllPoints(); b:SetPoint("LEFT", x0 + (i - 1) * step, 0); b:Show()
+      local face = setFace(b.icon, c.d, c.mine)
+      b.badge:SetShown(face); if face then classEmblem(b.badge.icon, c.d.class) end
+      local on = (Who.key == c.key) or (Who.key == nil and c.mine)
+      b.icon:SetAlpha(on and 1 or 0.6); FLT.Desat(b.icon, not on); FLT.Desat(b.badge.icon, not on)
+      if on then b.ring:SetVertexColor(FLT.SkinC(1, 0.84, 0.36, 1)) else b.ring:SetVertexColor(FLT.SkinC(0.55, 0.42, 0.22, 1)) end
+    end
+  end
+  Who.onChange = function()
+    if FLT._resetRaceBit then FLT._resetRaceBit() end
+    if not f:IsVisible() then return end -- (closing the planner: it draws again when it opens)
+    loadModel(); refreshSlots(); paintStrip(); refreshList()
+  end
+  -- the planner always starts with the played character, and goes back to him when it closes
+  f:HookScript("OnHide", function() if Who.Set then Who.Set(nil) end end)
 
   -- RIGHT: tabs, search, list ------------------------------------------------------
   local right = CreateFrame("Frame", nil, f); right:SetPoint("TOPLEFT", 358, 0); right:SetPoint("BOTTOMRIGHT")
@@ -1066,9 +1258,11 @@ function UI.CreateGearPlanner(parent)
     { key = "world", label = N"World drops" } } -- 6.2.14-beta5
   local SOURCE_SHORT = { boe = N"BoE", quest = N"Quests", dungeon = N"Dungeons", raid = N"Raids", crafted = N"Crafted", world = N"World" }
   -- armor type filter (6.2.3, user 10.11.): in the same menu, the armor types the class can wear; by default the ones
-  -- it can wear now (mail / plate from level 40), the next one can be picked before. prefs.gearArmor = { pick = { [sub]
+  -- it can wear now (mail / plate from level 40), the next one can be picked before. armorPrefs().gearArmor = { pick = { [sub]
   -- = true }, b40 = level >= 40 when picked }; dropped when level 40 is crossed (then the new defaults apply), nil = defaults.
   local ARMOR_NAMES = { N"Cloth", N"Leather", N"Mail", N"Plate" }
+  -- another character planned for keeps his own armor choice (beta5; the played character's stays untouched)
+  local function armorPrefs() return planAlt() and Who.DB() or prefs end
   local function armorLimits()
     local cls = f.class or select(2, UnitClass("player"))
     local maxA = ARMOR_MAX[cls] or 1
@@ -1079,10 +1273,10 @@ function UI.CreateGearPlanner(parent)
   local armorDefault = {}
   local function armorPick()
     local maxA, defA = armorLimits()
-    local g = prefs.gearArmor
+    local g = armorPrefs().gearArmor
     local b40 = (UnitLevel and UnitLevel("player") or 60) >= 40
     if type(g) == "table" and type(g.pick) == "table" and g.b40 == b40 then return g.pick, false end
-    prefs.gearArmor = nil
+    armorPrefs().gearArmor = nil
     wipe(armorDefault); for s = 1, defA do armorDefault[s] = true end
     return armorDefault, true
   end
@@ -1095,7 +1289,7 @@ function UI.CreateGearPlanner(parent)
     if not next(pick) then return end -- at least one type stays
     local same = true
     for i = 1, maxA do if (pick[i] or false) ~= (i <= defA) then same = false end end
-    prefs.gearArmor = (not same) and { pick = pick, b40 = (UnitLevel and UnitLevel("player") or 60) >= 40 } or nil
+    armorPrefs().gearArmor = (not same) and { pick = pick, b40 = (UnitLevel and UnitLevel("player") or 60) >= 40 } or nil
   end
   local function armorOK(e)
     if e.cid ~= 4 or e.loc == "INVTYPE_CLOAK" or not e.sub or e.sub < 1 or e.sub > 4 then return true end
@@ -1215,14 +1409,16 @@ function UI.CreateGearPlanner(parent)
     paintSource(); refreshList()
   end
   srcBtn:SetScript("OnClick", function(self) UI.OpenCascadeMenu(self, buildFilter, pickFilter, 180) end)
+  -- the same filter menu (armor / weapon types, sources) for the auction house's OFA tab (beta16); after() redraws its list
+  function f.OpenFilter(owner, after) UI.OpenCascadeMenu(owner, buildFilter, function(k) pickFilter(k); if after then after() end end, 180) end
   paintSource()
   -- your professions (crafted items: Bind on Pickup only from your own, user 31.10.)
   local myProfs = {}
   local function readProfessions()
     wipe(myProfs)
-    local p = type(OneForAllCharDB) == "table" and OneForAllCharDB.professions
+    local p = Who.Professions and Who.Professions() or (type(OneForAllCharDB) == "table" and OneForAllCharDB.professions)
     if type(p) == "table" then for name in pairs(p) do myProfs[name] = true end end
-    if GetNumSkillLines and GetSkillLineInfo then
+    if GetNumSkillLines and GetSkillLineInfo and not planAlt() then
       for i = 1, tonumber(GetNumSkillLines()) or 0 do
         local name = GetSkillLineInfo(i)
         name = FLT.ProfKey and FLT.ProfKey(name) or name -- in the client's language (6.2.0)
@@ -1434,7 +1630,8 @@ function UI.CreateGearPlanner(parent)
 
   -- "BiS List" (6.2.13-beta22): a crest per class, under it the specs of that class (like the class trainer window); your class
   -- and spec are picked at first. bisView = { class, spec } of this session; the list is "Pre Raid" for now (more later).
-  local bisView, bisCache = {}, {}
+  local bisView, bisCache = {}, {} -- bisView.slot: the slot the BiS List shows (nil = all, 6.7.0-beta26)
+  f.bisView = bisView
   local CLASS_TEX = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
   local function crest(parent, size, x, y)
     local b = CreateFrame("Button", nil, parent); b:SetSize(size, size); b:SetPoint("TOPLEFT", x, y)
@@ -1483,6 +1680,21 @@ function UI.CreateGearPlanner(parent)
     GameTooltip:Show()
   end)
   bisSrc:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- the slot the BiS List shows (6.7.0-beta26, user 01.12.: "einen button der 'Handschuhe' anzeigt ... wieder 'All' oder einen anderen slot
+  -- auswaehlen"); a click on a slot of the character picks it too
+  local bisSlotBtn = UI.GoldButton(right, L["All slots"], 112, 22, nil, 11); bisSlotBtn:SetPoint("TOPRIGHT", -32, -46)
+  do local arrow = bisSlotBtn:CreateTexture(nil, "OVERLAY"); arrow:SetSize(12, 12)
+    FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron"); arrow:SetTexCoord(0, 0.5, 0, 1)
+    bisSlotBtn.icon, bisSlotBtn.iconRight, bisSlotBtn.iconGap = arrow, true, 8 end
+  bisSlotBtn:SetScript("OnClick", function(self)
+    local opts = { { key = 0, label = L["All slots"] } }
+    for _, sl in ipairs(BIS_SLOTS) do opts[#opts + 1] = { key = sl[2], label = SW(SLOT_NAME[sl[2]]) or sl[1] } end
+    UI.OpenDropDown(self, opts, bisView.slot or 0, function(k)
+      bisView.slot = (k ~= 0) and k or nil
+      if bisView.slot then selected = bisView.slot; if f.paintSlots then f.paintSlots() end end
+      sf:SetVerticalScroll(0); refreshList()
+    end, 150)
+  end)
   -- the list entries of a class and spec (made once each): our item entry (sources, maps) under a small wrapper with the slot
   -- group and the BiS mark, so nothing of the shared entry changes
   -- the pieces of the Armory's PvP sets (Data/Armory.lua g="pvp"): marked "PvP" in the list (6.2.14-beta4, user 21.11.:
@@ -1532,7 +1744,8 @@ function UI.CreateGearPlanner(parent)
   -- shows the class / spec pickers (and hides the controls of the other tabs) - returns the spec shown
   local function showBis(on)
     for _, b in pairs(bisClassBtns) do b:SetShown(on) end
-    bisTitle:SetShown(on); bisSrc:SetShown(on)
+    bisTitle:SetShown(on); bisSrc:SetShown(on); bisSlotBtn:SetShown(on)
+    if on then bisSlotBtn:SetLabel(bisView.slot and (SW(SLOT_NAME[bisView.slot]) or "") or L["All slots"]) end
     box:SetShown(not on); title:SetShown(not on)
     if not on then for _, b in ipairs(bisSpecBtns) do b:Hide() end clear:SetShown(search ~= ""); return nil end
     clear:Hide(); srcBtn:Hide(); suggestAllBtn:Hide(); showRange(false); clearBtn:Hide(); allSlotsBtn:Hide()
@@ -1813,72 +2026,49 @@ function UI.CreateGearPlanner(parent)
   end
 
   local list = {} -- reused
-  local function refreshBody()
-    if not f:IsShown() then return end
+  -- the item list of a view, without drawing (6.7.0-beta12: also for the auction house's OFA tab, UI/AHTab.lua - f.BuildList):
+  -- o = { tab = "suggest" | "cheap" | "wish", search = text, selected = slot, allSlots = bool, wishAll = bool, minLevel, maxLevel
+  -- (default: the level boxes), later = function to call when worn items still load }; fills out, returns "loading", n while the client
+  -- loads many items first. Runs inside PW.run (PW.step yields).
+  local function collect(o, out)
     readProfessions()
-    srcBtn:SetShown(not (enchMode and search == ""))
-    -- the "All slots" button is only on Suggested; the title starts after it there
-    local sa = not enchMode and tab ~= "wish" and search == ""
-    showPrice(tab == "cheap"); showScanInfo(tab == "cheap")
-    local saX = 12 + (suggestAllBtn:GetWidth() or 70) + 8
-    suggestAllBtn:SetShown(sa); title:ClearAllPoints(); title:SetPoint("TOPLEFT", sa and saX or 16, -48); title:SetWidth(sa and math.max(100, 240 - saX) or 170)
-    local bis = tab == "bis"
-    if not bis then showBis(false) end
-    -- the enchant list waits for any item (no list of its own); the item lists fill "wanted" anew on every pass
-    wipe(PW.ids); PW.all = enchMode and search == "" and not bis
-    if PW.all then refreshEnchants(); return end
-    for _, r in ipairs(erows) do r:Hide() end
     local idx, ids = FLT.GearIndex()
     local cls = f.class
     local minLevel, maxLevel = range()
+    minLevel, maxLevel = o.minLevel or minLevel, o.maxLevel or maxLevel
     if maxLevel >= MAX_LEVEL then maxLevel = 999 end
-    paintRange()
-    local bisSpec = bis and showBis(true)
-    local w = sf:GetWidth(); if w and w > 0 then child:SetWidth(w) end
-    wipe(list)
-    local slotName = SW(SLOT_NAME[selected]) or ""
-    -- "All slots" on Suggested (6.2.3, user 08.11. / 10.11.): the 3 best upgrades of every slot
-    allSlots = tab ~= "wish" and search == "" and prefs.suggestAll and true or false
-    suggestAllBtn:SetActive(allSlots)
-    local function fits(e) for _, s in ipairs(LOC_SLOTS[e.loc] or {}) do if s == selected then return true end end return false end
-    local function offhandOK(e) return allSlots or selected ~= 17 or e.loc ~= "INVTYPE_WEAPON" or DUAL_WIELD[cls] end
-    if bis then
-      allSlots = false
-      for _, e in ipairs(bisEntries(bisView.class, bisSpec, ids)) do list[#list + 1] = e; reqLevel(e) end
-    elseif search ~= "" then
-      title:SetText(L["Search: all slots"])
+    local otab, osel, oall, osearch = o.tab, o.selected, o.allSlots, o.search or ""
+    local function fits(e) for _, sl in ipairs(LOC_SLOTS[e.loc] or {}) do if sl == osel then return true end end return false end
+    local function offhandOK(e) return oall or osel ~= 17 or e.loc ~= "INVTYPE_WEAPON" or DUAL_WIELD[cls] end
+    if osearch ~= "" then
       for _, e in ipairs(idx) do
-        if (e.name or ""):lower():find(search, 1, true) and sourceOK(e) then list[#list + 1] = e; if #list >= 100 then break end end
+        if (e.name or ""):lower():find(osearch, 1, true) and sourceOK(e) then out[#out + 1] = e; if #out >= 100 then break end end
       end
-      table.sort(list, function(a, b) return (a.name or "") < (b.name or "") end)
-    elseif tab == "wish" then
-      -- "All slots" (user 03.11.): the whole wishlist, in the order of the slots, else the selected slot
-      local all = prefs.wishAll and true or false
-      title:SetText(string.format(L["Wishlist: %s"], all and L["all slots"] or slotName))
+      table.sort(out, function(a, b) return (a.name or "") < (b.name or "") end)
+    elseif otab == "wish" then
       for id in pairs(wishlist()) do
         local e = type(id) == "number" and ids[id]
         if not e and type(id) == "number" then -- an item that is not in our data: build a small entry
           local _, _, _, loc, icon, cid, sub = GetItemInfoInstant(id)
           if loc and LOC_SLOTS[loc] then e = { id = id, loc = loc, icon = icon, cid = cid, sub = sub }; ids[id] = e end
         end
-        if e and (all or fits(e)) and sourceOK(e) then list[#list + 1] = e end
+        if e and (o.wishAll or fits(e)) and sourceOK(e) then out[#out + 1] = e end
       end
-      for _, e in ipairs(list) do reqLevel(e) end
-      table.sort(list, function(a, b)
-        if all then
+      for _, e in ipairs(out) do reqLevel(e) end
+      table.sort(out, function(a, b)
+        if o.wishAll then
           local sa, sb = SLOT_INDEX[(LOC_SLOTS[a.loc] or {})[1]] or 99, SLOT_INDEX[(LOC_SLOTS[b.loc] or {})[1]] or 99
           if sa ~= sb then return sa < sb end
         end
         return (a.req or a.lvl or 0) > (b.req or b.lvl or 0)
       end)
     else
-      title:SetText(allSlots and L["All slots"] or slotName) -- without "Suggested:" so the sources fit (user 31.10.); the full text is on mouseover
       -- items the client does not have yet are loaded by PW.load (6.2.14, before: 120 per pass, 6.2.10); items the server does
       -- not know (a failed load) are left out
       local isCached, failed = C_Item and C_Item.IsItemDataCachedByID, FLT.ItemLoadFailed
       -- "Cheap Upgrades": Bind on Equip gear with a known auction price (Auctionator) up to the highest price; the source filter
       -- does not apply there (they are all from the auction house), the armor / weapon type filters do
-      local cheap, SU, AS = tab == "cheap", FLT.SkillUp, FLT.AHScan
+      local cheap, SU, AS = otab == "cheap", FLT.SkillUp, FLT.AHScan
       local maxCopper = cheapCopper()
       local pool = cheap and cheapIndex() or idx
       -- prices: the Cheap Upgrade Scan when it is less than 3 days old (then an item missing in it is not on sale), else Auctionator's
@@ -1887,16 +2077,16 @@ function UI.CreateGearPlanner(parent)
       -- 6.2.14 (user 22.11. 22:38, still small hiccups with "All slots"): the filters that need no item data (slot, class, armor /
       -- weapon type, source, price, level of our data, skill) run only on a full pass (a click, other gear, bags, a new scan); a
       -- pass because item data arrived (or the 2 s follow-up) goes only through the items that passed them last time, plus the
-      -- ones the source filter could not judge yet (their bind type was not loaded)
-      local sig = table.concat({ tab, selected, tostring(allSlots), tostring(cls), minLevel, maxLevel, maxCopper or 0,
-        tostring(ours), AS and AS.gen or 0, #pool }, ":")
+      -- ones the source filter could not judge yet (their bind type was not loaded). The character planned for counts too (beta12).
+      local sig = table.concat({ otab, osel or 0, tostring(oall), tostring(cls), minLevel, maxLevel, maxCopper or 0,
+        tostring(ours), AS and AS.gen or 0, #pool, tostring(Who.key) }, ":")
       local full = PW.full or PW.sig ~= sig or not PW.cand
       PW.full = false
       if full then
         PW.sig = sig; PW.cand = PW.cand and wipe(PW.cand) or {}; PW.unsure = PW.unsure and wipe(PW.unsure) or {}
         for _, e in ipairs(pool) do
           PW.step()
-          local base = (allSlots or fits(e)) and offhandOK(e) and usable(e, cls, 60) and armorOK(e) and weaponOK(e)
+          local base = (oall or fits(e)) and offhandOK(e) and usable(e, cls, 60) and armorOK(e) and weaponOK(e)
             and (e.lvl or 0) <= maxLevel and ((not cheap and not e.skProf) or skillOK(e))
           local ok = base and (cheap or sourceOK(e))
           if ok and cheap then
@@ -1916,16 +2106,10 @@ function UI.CreateGearPlanner(parent)
           if sourceOK(e) then PW.cand[#PW.cand + 1] = e
           elseif isCached and not isCached(e.id) then n = n + 1; u[n] = e end
         end
-        for i = #u, n + 1, -1 do u[i] = nil end
+        for k = #u, n + 1, -1 do u[k] = nil end
       end
       local left = PW.load(PW.cand, PW.unsure, failed)
-      if left then -- many items without data: "Loading items (n)", one pass when they are there (PW.loadDone)
-        for _, r in ipairs(rows) do r:Hide() end
-        for _, h in ipairs(heads) do h:Hide() end
-        child:SetHeight(1)
-        PW.empty = empty; empty:SetText(string.format(L["Loading items (%d)"], left)); empty:Show()
-        return
-      end
+      if left then return "loading", left end -- many items without data: one pass when they are there (PW.loadDone)
       for _, e in ipairs(PW.cand) do
         PW.step()
         -- a crafted item turned out Bind on Pickup from a profession we lack (its data came later): out
@@ -1936,7 +2120,7 @@ function UI.CreateGearPlanner(parent)
           if e.qreq and e.qreq > lv then lv = e.qreq end -- quest rewards: not before the quest can be taken
           -- no required level (0) counts as level 1, else the low items fell out of a "1 - x" range (6.0.2, user 31.10.)
           if lv <= maxLevel and math.max(lv, 1) >= minLevel then
-            list[#list + 1] = e
+            out[#out + 1] = e
             if best and e.link then
               local key = e.id .. ":" .. (GetItemInfo(e.link) or e.link)
               if not best[key] or e.price < best[key].price then best[key] = e end
@@ -1946,10 +2130,10 @@ function UI.CreateGearPlanner(parent)
       end
       if best and next(best) then
         local n = 0
-        for _, e in ipairs(list) do
-          if not e.link or best[e.id .. ":" .. (GetItemInfo(e.link) or e.link)] == e then n = n + 1; list[n] = e end
+        for _, e in ipairs(out) do
+          if not e.link or best[e.id .. ":" .. (GetItemInfo(e.link) or e.link)] == e then n = n + 1; out[n] = e end
         end
-        for i = #list, n + 1, -1 do list[i] = nil end
+        for k = #out, n + 1, -1 do out[k] = nil end
       end
       -- biggest Value gain first (items without data yet after them), then closest to the level limit,
       -- item level and quality
@@ -1959,7 +2143,7 @@ function UI.CreateGearPlanner(parent)
       if GV then
         if judgedGen ~= GV.gen then wipe(judged); judgedGen = GV.gen end
         local n, later = 0, false
-        for _, e in ipairs(list) do
+        for _, e in ipairs(out) do
           PW.step()
           local jk = e.link or e.id -- a bonus variant has its own Value
           local j = judged[jk]
@@ -1976,16 +2160,19 @@ function UI.CreateGearPlanner(parent)
             -- and kept until gear or spec changed - Timbermaw tunic missing, only Hand of Justice for a trinket)
             if j ~= nil then judged[jk] = j end
           end
-          if j then e.delta = j; n = n + 1; list[n] = e end
+          if j then e.delta = j; n = n + 1; out[n] = e
+          -- librams, idols and totems (6.4.1, Discord zerotokraken: "no Librams for any level range"): their effects are no
+          -- plain stats, so they have no Value - listed anyway (after the upgrades, by level)
+          elseif e.cid == 4 and e.sub and e.sub >= 7 and e.sub <= 9 and (j == false or GetItemInfo(e.id)) then e.delta = nil; n = n + 1; out[n] = e end
         end
-        for i = #list, n + 1, -1 do list[i] = nil end
-        right.laterTries = later and (right.laterTries or 0) + 1 or 0 -- at most 5 more passes (lean)
-        if later and right.laterTries <= 5 and not nextPass and C_Timer and C_Timer.After then
+        for k = #out, n + 1, -1 do out[k] = nil end
+        o.laterTries = later and (o.laterTries or 0) + 1 or 0 -- at most 5 more passes (lean)
+        if later and o.laterTries <= 5 and o.later and not nextPass and C_Timer and C_Timer.After then
           nextPass = true
-          C_Timer.After(2, function() nextPass = nil; if right:IsVisible() then FLT.SafeCall("GearPlanner", PW.data) end end)
+          C_Timer.After(2, function() nextPass = nil; FLT.SafeCall("GearPlanner", o.later) end)
         end
       end
-      table.sort(list, function(a, b)
+      table.sort(out, function(a, b)
         if a.delta and b.delta then if a.delta ~= b.delta then return a.delta > b.delta end
         elseif a.delta or b.delta then return a.delta ~= nil end
         local la, lb = a.req or a.lvl or 0, b.req or b.lvl or 0
@@ -1993,21 +2180,65 @@ function UI.CreateGearPlanner(parent)
         if (a.ilvl or 0) ~= (b.ilvl or 0) then return (a.ilvl or 0) > (b.ilvl or 0) end
         return (a.q or 0) > (b.q or 0)
       end)
-      if allSlots then
+      if oall and not o.keepAll then
         -- grouped by the item's first slot (rings / trinkets / one-handers once), the 3 best per slot, slots in order
         local perSlot, n = {}, 0
-        for _, e in ipairs(list) do
-          local s = (LOC_SLOTS[e.loc] or {})[1]
-          if s and (perSlot[s] or 0) < 3 then perSlot[s] = (perSlot[s] or 0) + 1; n = n + 1; list[n] = e end
+        for _, e in ipairs(out) do
+          local sl = (LOC_SLOTS[e.loc] or {})[1]
+          if sl and (perSlot[sl] or 0) < 3 then perSlot[sl] = (perSlot[sl] or 0) + 1; n = n + 1; out[n] = e end
         end
-        for i = #list, n + 1, -1 do list[i] = nil end
-        table.sort(list, function(a, b)
+        for k = #out, n + 1, -1 do out[k] = nil end
+        table.sort(out, function(a, b)
           local sa, sb = SLOT_INDEX[(LOC_SLOTS[a.loc] or {})[1]] or 99, SLOT_INDEX[(LOC_SLOTS[b.loc] or {})[1]] or 99
           if sa ~= sb then return sa < sb end
           return (a.delta or -1) > (b.delta or -1)
         end)
       end
-      for i = #list, 61, -1 do list[i] = nil end
+      for k = #out, (o.max or 60) + 1, -1 do out[k] = nil end
+    end
+  end
+  local mainView = { later = function() if right:IsVisible() then PW.data() end end }
+  local function refreshBody()
+    if not f:IsShown() then return end
+    srcBtn:SetShown(not (enchMode and search == ""))
+    -- the "All slots" button is only on Suggested; the title starts after it there
+    local sa = not enchMode and tab ~= "wish" and search == ""
+    showPrice(tab == "cheap"); showScanInfo(tab == "cheap")
+    local saX = 12 + (suggestAllBtn:GetWidth() or 70) + 8
+    suggestAllBtn:SetShown(sa); title:ClearAllPoints(); title:SetPoint("TOPLEFT", sa and saX or 16, -48); title:SetWidth(sa and math.max(100, 240 - saX) or 170)
+    local bis = tab == "bis"
+    if not bis then showBis(false) end
+    -- the enchant list waits for any item (no list of its own); the item lists fill "wanted" anew on every pass
+    wipe(PW.ids); PW.all = enchMode and search == "" and not bis
+    if PW.all then refreshEnchants(); return end
+    for _, r in ipairs(erows) do r:Hide() end
+    paintRange()
+    local bisSpec = bis and showBis(true)
+    local w = sf:GetWidth(); if w and w > 0 then child:SetWidth(w) end
+    wipe(list)
+    local slotName = SW(SLOT_NAME[selected]) or ""
+    -- "All slots" on Suggested (6.2.3, user 08.11. / 10.11.): the 3 best upgrades of every slot
+    allSlots = tab ~= "wish" and search == "" and prefs.suggestAll and true or false
+    suggestAllBtn:SetActive(allSlots)
+    if bis then
+      allSlots = false
+      readProfessions()
+      for _, e in ipairs(bisEntries(bisView.class, bisSpec, FLT.GearIndex and select(2, FLT.GearIndex()))) do
+        if not bisView.slot or e.bisSlot == bisView.slot then list[#list + 1] = e; reqLevel(e) end
+      end
+    else
+      if search ~= "" then title:SetText(L["Search: all slots"])
+      elseif tab == "wish" then title:SetText(string.format(L["Wishlist: %s"], prefs.wishAll and L["all slots"] or slotName))
+      else title:SetText(allSlots and L["All slots"] or slotName) end -- without "Suggested:" so the sources fit (user 31.10.); the full text is on mouseover
+      mainView.tab, mainView.search, mainView.selected, mainView.allSlots, mainView.wishAll = tab, search, selected, allSlots, prefs.wishAll and true or false
+      local st, left = collect(mainView, list)
+      if st == "loading" then -- many items without data: "Loading items (n)", one pass when they are there (PW.loadDone)
+        for _, r in ipairs(rows) do r:Hide() end
+        for _, h in ipairs(heads) do h:Hide() end
+        child:SetHeight(1)
+        PW.empty = empty; empty:SetText(string.format(L["Loading items (%d)"], left)); empty:Show()
+        return
+      end
     end
     local short = shortNames()
     titleHover.head = (search == "" and tab ~= "wish") and string.format(L[tab == "cheap" and N"Cheap Upgrades: %s" or N"Suggested: %s"], allSlots and L["all slots"] or slotName) or title:GetText()
@@ -2076,7 +2307,7 @@ function UI.CreateGearPlanner(parent)
     elseif #list == 0 and tab == "cheap" and search == "" then
       local SU = FLT.SkillUp
       local AS = FLT.AHScan
-      empty:SetText(not (SU and SU.HasAuctionator and SU.HasAuctionator()) and not (AS and AS.Data()) and L["Needs auction house prices: click \"Cheap Upgrade Scan\" in the auction house (or use Auctionator)."]
+      empty:SetText(not (SU and SU.HasAHPrices and SU.HasAHPrices()) and not (AS and AS.Data()) and L["Needs auction house prices: click \"Cheap Upgrade Scan\" in the auction house (or use Auctionator / TSM)."]
         or string.format(L["No cheap upgrade up to %s for this in your level range.\nClick \"Cheap Upgrade Scan\" in the auction house for fresh prices, or raise the highest price."], money(cheapCopper())))
       empty:Show()
     elseif #list == 0 then
@@ -2087,17 +2318,45 @@ function UI.CreateGearPlanner(parent)
     else empty:Hide() end
   end
 
-  refreshList = function() PW.full = true; PW.run(refreshBody) end -- a click / filter change: everything again
-  PW.data = function() PW.run(refreshBody) end -- item data arrived: only the items that passed the filters
+  -- only while the planner is on screen (beta20, user 01.12. 13:18: "nur solange das fenster offen ist ... das ist WICHTIG"): the hidden
+  -- planner the auction house's OFA tab uses (a filter click, item data arriving) never draws its own list; OnShow draws everything
+  refreshList = function() if not f:IsVisible() then return end PW.full = true; PW.run(refreshBody) end -- a click / filter change: everything again
+  PW.data = function() if not f:IsVisible() then return end PW.run(refreshBody) end -- item data arrived: only the items that passed the filters
 
   -- Refresh: list redraws (item data arriving, bags); the model only when the gear changed
   -- itemsOnly (6.2.14): only item data arrived since the last redraw - no full pass
+  -- for the auction house's OFA tab (beta12): a view's list without the planner drawing it - cb(list, "loading", n | nil);
+  -- o as collect() takes it. Runs in steps like the planner's own passes.
+  f.prefs = prefs
+  -- the auction house closed / its OFA tab hidden: a pass of its list still running, queued ones and items being loaded are dropped
+  -- (only when the planner itself is not on screen)
+  function f.Idle()
+    if f:IsVisible() then return end
+    PW.extra, PW.queue = nil, nil
+    if PW.co then PW.cancel = true end
+    if PW.loading then PW.loading, PW.loadToken = nil, nil; if loadFrame then loadFrame:UnregisterAllEvents() end end
+  end
+  function f.BuildList(o, cb)
+    if o.full then PW.full = true end -- (the AH tab's refresh button, beta16: every filter again)
+    -- only the items this list still lacks data for are "wanted" (beta19, user 01.12. 13:07: micro stutters in the auction house with
+    -- All slots up to 10 gold - the hidden planner never ran refreshList, so PW.all stayed true and every item the game loaded anywhere
+    -- (tooltips, other auction addons) redrew the whole list every 1.5 s)
+    wipe(PW.ids); PW.all = false
+    PW.run(function()
+      refreshSlots()
+      local out = {}
+      local st, left = collect(o, out)
+      if st == "loading" then PW.extra, PW.empty = o.later, o.empty or PW.empty end -- (one more pass when they are there; its count shown)
+      cb(out, st, left)
+    end)
+  end
+  function f.SelectTab(k) local b = tabs[k]; if b and b:GetScript("OnClick") then b:GetScript("OnClick")(b) end end
   function f:Refresh(gearChanged, itemsOnly)
     refreshSlots()
     if gearChanged then loadModel() end
     if itemsOnly and not gearChanged then PW.data() else refreshList() end
   end
-  f:SetScript("OnShow", function() loadModel(); refreshSlots(); refreshList() end)
+  f:SetScript("OnShow", function() loadModel(); refreshSlots(); paintStrip(); refreshList() end)
   return f
 end
 
@@ -2124,7 +2383,7 @@ function UI.ShowWeightEditor(onChange)
   local GV = FLT.GearValue; if not GV then return end
   if not editor then
     local f = CreateFrame("Frame", "OneForAllWeightEditor", UIParent)
-    f:SetSize(560, 640); f:SetPoint("CENTER", 0, 30); f:SetFrameStrata("FULLSCREEN_DIALOG") -- 6.2.13: 39 stats in 2 columns
+    f:SetSize(600, 640); f:SetPoint("CENTER", 0, 30); f:SetFrameStrata("FULLSCREEN_DIALOG") -- 6.2.13: 39 stats in 2 columns
     f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetClampedToScreen(true)
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllWeightEditor") end
@@ -2132,13 +2391,45 @@ function UI.ShowWeightEditor(onChange)
     local close = UI.CloseButton(f); close:SetPoint("TOPRIGHT", -12, -12)
     local t = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormalLarge"); t:SetPoint("TOPLEFT", 18, -16); t:SetText(L["Custom weights"])
     t:SetTextColor(1, 0.82, 0.20)
-    local d = FLT.NewFS(f, nil, "OVERLAY", "GameFontDisableSmall"); d:SetPoint("TOPLEFT", 18, -38); d:SetWidth(520); d:SetJustifyH("LEFT")
+    -- the profile: its name (Enter renames it) and the list to switch, add or delete one (6.5.0-beta17, user 29.11.)
+    local nb = FLT.SkinBlizz(CreateFrame("EditBox", nil, f, "InputBoxTemplate")); f.nameBox = nb
+    nb:SetSize(190, 20); nb:SetPoint("TOPLEFT", 200, -14); nb:SetAutoFocus(false); nb:SetMaxLetters(40)
+    local function rename(self)
+      local _, cur = GV.Profiles(); GV.RenameProfile(cur, self:GetText()); self:SetText(GV.ProfileName())
+      if f.onChange then f.onChange() end
+    end
+    nb:SetScript("OnEnterPressed", function(self) rename(self); self:ClearFocus() end)
+    nb:SetScript("OnEditFocusLost", rename)
+    nb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    nb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(L["Profile name"]); GameTooltip:AddLine(L["Type a name and press Enter."], 1, 1, 1, true); GameTooltip:Show() end)
+    nb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local pb = UI.GoldButton(f, L["Profiles"], 110, 22, nil, 12); pb:SetPoint("LEFT", nb, "RIGHT", 10, 0)
+    pb:SetScript("OnClick", function(self)
+      local list, cur = GV.Profiles()
+      local opts = {}
+      for i, pr in ipairs(list) do opts[#opts + 1] = { key = i, label = pr.name } end
+      opts[#opts + 1] = { key = "new", label = "|cffd9a63a+ " .. L["New profile"] .. "|r" }
+      if cur > 0 then opts[#opts + 1] = { key = "del", label = "|cffff6040" .. L["Delete this profile"] .. "|r" } end
+      UI.OpenDropDown(self, opts, cur, function(k)
+        if k == "new" then GV.NewProfile(); f.fill(); nb:SetFocus(); nb:HighlightText()
+        elseif k == "del" then
+          UI.Confirm(string.format(L["Delete the profile \"%s\"?"], GV.ProfileName()), function()
+            local _, c = GV.Profiles(); GV.DeleteProfile(c)
+            local _, now = GV.Profiles(); if now == 0 then f:Hide() else f.fill() end -- (the last one gone: nothing left to edit)
+            if f.onChange then f.onChange() end
+          end)
+          return
+        else GV.SelectProfile(k); f.fill() end
+        if f.onChange then f.onChange() end
+      end, 200)
+    end)
+    local d = FLT.NewFS(f, nil, "OVERLAY", "GameFontDisableSmall"); d:SetPoint("TOPLEFT", 18, -40); d:SetWidth(560); d:SetJustifyH("LEFT")
     d:SetText(L["Value per point of each stat for this character (hit, crit, dodge ... per 1 %). 0 or empty = the stat does not count. Used while \"Custom weights\" is picked."]
       .. " " .. L["Weapon speed: per second; a negative value = faster weapons are better."])
     f.boxes = {}
     for i, st in ipairs(WEIGHT_STATS) do
       local col, rowN = (i - 1) % 2, math.floor((i - 1) / 2)
-      local x, y = 18 + col * 270, -82 - rowN * 25
+      local x, y = 18 + col * 290, -82 - rowN * 25
       local l = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); l:SetPoint("TOPLEFT", x, y - 4); l:SetText(L[st[2]])
       local eb = FLT.SkinBlizz(CreateFrame("EditBox", nil, f, "InputBoxTemplate"))
       eb:SetSize(60, 20); eb:SetPoint("TOPLEFT", x + 190, y); eb:SetAutoFocus(false); eb:SetMaxLetters(7)
@@ -2156,8 +2447,24 @@ function UI.ShowWeightEditor(onChange)
     f.fill = function()
       local c = GV.CustomWeights()
       for k, eb in pairs(f.boxes) do local v = c[k]; eb:SetText(v and tostring(v) or "") end
+      nb:SetText(GV.ProfileName()); nb:SetCursorPosition(0)
     end
-    local copy = UI.GoldButton(f, L["Copy from a spec"], 170, 24, nil, 12); copy:SetPoint("BOTTOMLEFT", 16, 14)
+    local copy = UI.GoldButton(f, L["Copy from a spec"], 150, 24, nil, 12); copy:SetPoint("BOTTOMLEFT", 16, 14)
+    -- Pawn scale tags in and out (user 29.11.); an import becomes a new profile with the scale's name
+    local pin = UI.GoldButton(f, L["Import from Pawn"], 140, 24, nil, 12); pin:SetPoint("LEFT", copy, "RIGHT", 8, 0)
+    pin:SetScript("OnClick", function()
+      UI.ShowTextBox(L["Import from Pawn"], L["Paste a Pawn scale (in Pawn: Export, then Ctrl+C) - it becomes a new profile with its name."], "", function(text)
+        local name, w, unknown = GV.PawnParse(text)
+        if type(w) ~= "table" then return w end
+        GV.NewProfile(name, w); f.fill()
+        if f.onChange then f.onChange() end
+        if #unknown > 0 and FLT.Msg then FLT.Msg(L["Not taken over from Pawn:"] .. " " .. table.concat(unknown, ", ")) end
+      end, L["Import"])
+    end)
+    local pout = UI.GoldButton(f, L["Export to Pawn"], 130, 24, nil, 12); pout:SetPoint("LEFT", pin, "RIGHT", 8, 0)
+    pout:SetScript("OnClick", function()
+      UI.ShowTextBox(L["Export to Pawn"], L["Copy this (Ctrl+C) and import it in Pawn."], GV.PawnExport())
+    end)
     copy:SetScript("OnClick", function(self)
       local specs = GV.Specs()
       local opts = { { key = 0, label = L["Active spec"] } }
@@ -2167,7 +2474,7 @@ function UI.ShowWeightEditor(onChange)
         if f.onChange then f.onChange() end
       end, 170)
     end)
-    local done = UI.GoldButton(f, L["Done"], 110, 24, nil, 12); done:SetPoint("BOTTOMRIGHT", -16, 14)
+    local done = UI.GoldButton(f, L["Done"], 100, 24, nil, 12); done:SetPoint("BOTTOMRIGHT", -16, 14)
     done:SetScript("OnClick", function() f:Hide() end)
     editor = f
   end

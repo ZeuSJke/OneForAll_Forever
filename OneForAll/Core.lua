@@ -462,6 +462,9 @@ SlashCmdList.ONEFORALL = function(cmd)
       if st.lastErr then msg("Last message the game refused: result " .. st.lastErr .. " (7 = channel refused, 3/8 = throttled).") end
       if st.refused then msg("The game refuses the channel for this character right now (low level?).") end
     end
+  elseif cmd == "dpos" then -- position on the dungeon map (6.4.0-beta7, test): what the locator sees
+    local DL = FLT.DungeonLocator
+    if DL and DL.Status then for _, line in ipairs(DL.Status()) do print("|cff33ccffOneForAll|r " .. line) end end
   elseif cmd == "dmap" then -- the dungeon map as on M (outside a dungeon: the first one with a map), for testing
     if FLT.ToggleDungeonMap then FLT.ToggleDungeonMap(true) end
   elseif cmd == "profscan" then

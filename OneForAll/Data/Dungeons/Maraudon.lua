@@ -169,6 +169,7 @@ FLT.DUNGEON_REGISTRY["Maraudon"] = {
         {
             level = 49,
             id = 93404,
+            requires = 35, -- 6.6.0-beta2: Dungeon Journal 2.1.3 (QuestieDB has none)
             liveXPFallback = 11100,
             name = "Rot and Regret",
             faction = "Both",

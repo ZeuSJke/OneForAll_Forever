@@ -66,6 +66,7 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
         {
             level = 58,
             id = 92069,
+            requires = 45, -- 6.6.0-beta2: Dungeon Journal 2.1.3 (QuestieDB has none)
             liveXPFallback = 12400,
             name = "Claws That Rend, Tusks that Gore",
             faction = "Both",
@@ -84,6 +85,7 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
         {
             level = 55,
             id = 92070,
+            requires = 47, -- 6.6.0-beta2: Dungeon Journal 2.1.3 (QuestieDB has none)
             liveXPFallback = 11300,
             name = "A Lost Memento",
             faction = "Both",
@@ -277,10 +279,19 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
         {
             name = "Sabella No-Eyes",
             npcID = 269151,
-            optional = true,
+            rare = true, -- a rare spawn (6.6.0-beta2, Dungeon Journal 2.1.3; was "optional")
             loot = {
                 {280083, "Truesight Rifle", "Ranged, Gun", 3}, -- Dungeon Journal (user 25.11.2026)
                 {280084, "Furbolg Rib Protector", "Chest, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
+            },
+        },
+        {
+            name = "Mopes",
+            npcID = 247412,
+            rare = true, -- a rare spawn (6.6.0-beta3, Dungeon Journal 2.1.8)
+            loot = {
+                {280082, "Staff of Sorrow", "Two-Hand, Staff", 3}, -- Dungeon Journal (user 30.11.2026)
+                {280081, "Sad-Sack Sandals", "Feet, Cloth", 3}, -- Dungeon Journal (user 30.11.2026)
             },
         },
     },

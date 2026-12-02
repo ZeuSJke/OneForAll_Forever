@@ -267,6 +267,11 @@ FLT.DUNGEON_REGISTRY["City of Dalaran"] = {
     -- trash: blue bind-on-equip drops of the dungeon's enemies - Wowhead Forever, one item ID block per new dungeon
     -- (several confirmed by "Dropped by" a mob of this dungeon), 13.11.2026
     trashLoot = {
+        -- the Violet Sorcerer's Vestments pieces from the trash mobs (QuestieDB Forever: Mana Echo, Saturated Remnant, Fragmented
+        -- Sentry ...; 6.7.0-beta23, user 01.12.: "jetzt ist eine gute gelegenheit")
+        {286987, "Violet Sorcerer's Sandals", "Feet, Cloth", 3},
+        {286988, "Violet Sorcerer's Leggings", "Legs, Cloth", 3},
+        {286989, "Violet Sorcerer's Wraps", "Hands, Cloth", 3},
         {286990, "Arcane Remnant Leggings", "Legs, Leather", 3},
         {286991, "Roused Nature Footwraps", "Feet, Leather", 3},
         {286992, "Construct's Grips", "Hands, Mail", 3}, -- Dropped by: Fragmented Sentry

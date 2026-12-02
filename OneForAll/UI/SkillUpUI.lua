@@ -359,7 +359,9 @@ local function refreshGuide()
   end
   local ahClosed = true
   if #plan.ah > 0 then
-    local items = { { text = SU.HasAuctionator() and L["Open the auction house, send the shopping list to Auctionator and buy everything on it."] or L["Open the auction house and buy:"], grey = true } }
+    local tgt = SU.ShoppingTarget() -- 6.4.0: Auctionator or TSM
+    local items = { { text = tgt == "auctionator" and L["Open the auction house, send the shopping list to Auctionator and buy everything on it."]
+      or (tgt == "tsm" and L["Open the auction house, copy the search for TSM and buy everything on it."] or L["Open the auction house and buy:"]), grey = true } }
     for _, sh in ipairs(plan.ah) do
       local m = plan.mats[sh.id]
       local want = m and (m.need - m.craft) or sh.n
@@ -372,7 +374,9 @@ local function refreshGuide()
   -- scan, Auctionator finds them), so it shows with either
   local farmOpen = false
   for _, sh in ipairs(plan.other or {}) do if haveBuy(sh.id) < sh.n then farmOpen = true; break end end
-  gsend:SetShown(SU.HasAuctionator() and (not ahClosed or farmOpen))
+  local tgt = SU.ShoppingTarget()
+  gsend:SetShown(tgt and (not ahClosed or farmOpen) and true or false)
+  if tgt then gsend:SetLabel(tgt == "tsm" and L["Copy for TSM"] or L["Send to Auctionator"]) end
   -- vendors
   if #plan.vendor > 0 then
     local items = { { text = L["Trade supplies vendors sell these (in every big city):"], grey = true } }
@@ -386,7 +390,8 @@ local function refreshGuide()
     section("vendor", L["Vendors"], items)
   end
   if #plan.other > 0 then
-    local items = { { text = L["No price known: not on the auction house (scan it with Auctionator) and no vendor sells it."], grey = true } }
+    local items = { { text = SU.HasAuctionator() and L["No price known: not on the auction house (scan it with Auctionator) and no vendor sells it."]
+      or L["No price known: not on the auction house and no vendor sells it."], grey = true } }
     for _, sh in ipairs(plan.other) do items[#items + 1] = { item = sh.id, text = itemName(sh.id), right = sh.n .. "x", done = haveBuy(sh.id) >= sh.n, indent = 1 } end
     section("other", L["Farm or find"], items)
   end
@@ -530,9 +535,10 @@ local function createGuide()
     local list = {}
     for _, sh in ipairs(gplan and gplan.ah or {}) do list[#list + 1] = sh end
     for _, sh in ipairs(gplan and gplan.other or {}) do local h = haveBuy(sh.id); if h < sh.n then list[#list + 1] = { id = sh.id, n = sh.n - h } end end
-    SU.SendToAuctionator({ ah = list }, nil, function(ok, missing)
+    SU.SendShopping({ ah = list }, "OneForAll Skill-Up", function(ok, missing, kind)
       if not FLT.Msg then return end
-      FLT.Msg(ok and L["Shopping list \"OneForAll Skill-Up\" is in Auctionator (Shopping tab)."] or L["Auctionator did not take the list (open the auction house once, then try again)."])
+      if kind == "tsm" then if not ok then FLT.Msg(L["The TSM search could not be made yet (item data still loading) - try again."]) end
+      else FLT.Msg(ok and L["Shopping list \"OneForAll Skill-Up\" is in Auctionator (Shopping tab)."] or L["Auctionator did not take the list (open the auction house once, then try again)."]) end
       if ok and missing > 0 then FLT.Msg(string.format(L["%d materials could not be added yet (item data still loading) - send the list again."], missing)) end
     end)
   end)
@@ -765,6 +771,24 @@ function UI.CreateSkillUpPage(parent)
     GameTooltip:Show()
   end)
   recalc:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- 6.5.0: the recipes left out with a right-click, allowed again with one click (shown only while there are some)
+  local unskip = UI.GoldButton(f, "", 150, 24, nil, 12); unskip:SetPoint("RIGHT", recalc, "LEFT", -8, 0); unskip:Hide()
+  unskip:SetScript("OnClick", function() if prof then SU.ClearSkipped(prof); if calc then calc(true) end end end)
+  unskip:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine(L["Left out"], GOLD[1], GOLD[2], GOLD[3])
+    for s in pairs(prof and SU.Skipped(prof) or {}) do
+      local r; for _, x in ipairs(FLT.PROFESSION_RECIPES and FLT.PROFESSION_RECIPES[prof] or {}) do if x.s == s then r = x; break end end
+      GameTooltip:AddLine(r and recipeName(r) or tostring(s), 1, 1, 1)
+    end
+    GameTooltip:AddLine(L["Click: use these recipes again."], 0.5, 0.5, 0.5)
+    GameTooltip:Show()
+  end)
+  unskip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local function showUnskip()
+    local n = prof and SU.SkippedCount(prof) or 0
+    unskip:SetShown(n > 0)
+    if n > 0 then unskip:SetLabel(string.format(L["Left out: %d"], n)) end
+  end
   local cols = { { x = 0, w = 80, text = L["Skill"] }, { x = 80, w = 360, text = L["Recipe"] }, { x = 440, w = 90, text = L["Crafts"] },
     { x = 530, w = 130, text = L["Cost"] }, { x = 660, w = 160, text = L["Learn"] } }
   UI.ColumnHeader(f, cols, 820, -250) -- 6.2.13 (Discord archdruidbris): under the price note at -234, not over it
@@ -778,19 +802,29 @@ function UI.CreateSkillUpPage(parent)
     pused = pused + 1
     local b = prow[pused]
     if not b then
-      b = CreateFrame("Button", nil, child); b:SetHeight(28); UI.QuietRow(b)
+      b = CreateFrame("Button", nil, child); b:SetHeight(28); UI.QuietRow(b); b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
       b.skill = FLT.NewFS(b, nil, "OVERLAY", "GameFontHighlight"); b.skill:SetPoint("LEFT", 12, 0)
       b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(20, 20); b.icon:SetPoint("LEFT", 88, 0)
       b.name = FLT.NewFS(b, nil, "OVERLAY", "GameFontHighlight"); b.name:SetPoint("LEFT", 114, 0); b.name:SetWidth(320); b.name:SetJustifyH("LEFT"); b.name:SetWordWrap(false)
       b.crafts = FLT.NewFS(b, nil, "OVERLAY", "GameFontHighlight"); b.crafts:SetPoint("LEFT", 448, 0); b.crafts:SetWidth(80); b.crafts:SetJustifyH("LEFT")
       b.cost = FLT.NewFS(b, nil, "OVERLAY", "GameFontHighlightSmall"); b.cost:SetPoint("LEFT", 538, 0); b.cost:SetWidth(120); b.cost:SetJustifyH("LEFT")
       b.note = FLT.NewFS(b, nil, "OVERLAY", "GameFontDisableSmall"); b.note:SetPoint("LEFT", 668, 0); b.note:SetWidth(130); b.note:SetJustifyH("LEFT"); b.note:SetWordWrap(false)
-      b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      -- 6.5.0-beta7 (user 29.11.: "ein X das nur erscheint beim drueber hovern vorne links"): leaves the recipe out like a right-click
+      local x = CreateFrame("Button", nil, b); x:SetSize(12, 12); x:SetPoint("LEFT", 0, 0); x:Hide(); b.x = x
+      local xt = x:CreateTexture(nil, "ARTWORK"); xt:SetAllPoints(); FLT.SetTex(xt, UI.ASSET_ROOT .. "icon_close"); xt:SetVertexColor(1, 0.35, 0.3)
+      local xh = x:CreateTexture(nil, "HIGHLIGHT"); xh:SetAllPoints(); FLT.SetTex(xh, UI.ASSET_ROOT .. "icon_close"); xh:SetBlendMode("ADD")
+      x:SetScript("OnClick", function() local st = b.step; if st and prof then SU.SetSkipped(prof, st.r.s, true); if calc then calc(true) end end end)
+      x:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Don't use this recipe"], GOLD[1], GOLD[2], GOLD[3])
+        GameTooltip:AddLine(L["The plan is worked out again without it. \"Left out\" next to Recalculate brings it back."], 1, 1, 1, true); GameTooltip:Show()
+      end)
+      x:SetScript("OnLeave", function(self) GameTooltip:Hide(); if not b:IsMouseOver() then self:Hide() end end)
+      b:SetScript("OnLeave", function(self) GameTooltip:Hide(); if not self.x:IsMouseOver() then self.x:Hide() end end)
       prow[pused] = b
     end
     -- rows are reused; the "Materials" head and its rows move icon and name to the left edge
     b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", 88, 0); b.name:ClearAllPoints(); b.name:SetPoint("LEFT", 114, 0); b.name:SetWidth(320)
-    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, y); b:SetPoint("RIGHT", child, "RIGHT", 0, 0); b:Show()
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, y); b:SetPoint("RIGHT", child, "RIGHT", 0, 0); b:Show(); b.x:Hide()
     return b
   end
   local function stepTooltip(self)
@@ -810,6 +844,7 @@ function UI.CreateSkillUpPage(parent)
     end
     if st.resale then GameTooltip:AddLine(" "); GameTooltip:AddLine(string.format(L["Resale value at the auction house: about %s (not counted)"], money(st.resale)), 0.7, 0.7, 0.7, true) end
     GameTooltip:AddLine(L["Click: open the recipe in All recipes."], 0.5, 0.5, 0.5)
+    GameTooltip:AddLine(L["Right-click: don't use this recipe (the plan is worked out again)."], 0.5, 0.5, 0.5)
     GameTooltip:Show()
   end
   local premain = {}
@@ -820,8 +855,12 @@ function UI.CreateSkillUpPage(parent)
     skillFS:SetText(string.format(L["Your skill: %s"], (p.skill or "?") .. (p.maxSkill and ("/" .. p.maxSkill) or "")))
     -- status: where prices come from
     local st
-    if SU.HasAuctionator() then st = L["Prices: Auctionator (scan the auction house with it for fresh prices), vendors and trainers."]
-    else st = "|cffffb040" .. L["Auctionator is not installed: only vendor prices and rough estimates for everything else."] .. "|r" end
+    -- 6.4.0: TSM as well as Auctionator
+    local atr, tsm = SU.HasAuctionator(), SU.HasTSM and SU.HasTSM()
+    if atr and tsm then st = L["Prices: Auctionator and TSM (which one: Quality of Life > Auction prices from), vendors and trainers."]
+    elseif atr then st = L["Prices: Auctionator (scan the auction house with it for fresh prices), vendors and trainers."]
+    elseif tsm then st = L["Prices: TSM (its desktop app brings new prices), vendors and trainers."]
+    else st = "|cffffb040" .. L["Neither Auctionator nor TSM is installed: only vendor prices and rough estimates for everything else."] .. "|r" end
     status:SetText(st)
     scanFS:SetText(SU.ScanText())
     setProgress(p.skill or 0, tonumber(box:GetText()) or sdb().target[prof] or 300)
@@ -867,9 +906,11 @@ function UI.CreateSkillUpPage(parent)
         b.cost:SetText(money(step.cost))
         local kind = step.learn == "trainer" and L["Trainer"] or (step.learn == "vendor" and L["Vendor"] or (step.learn == "ah" and L["Auction house"] or (step.learn == "bag" and L["Bags"] or "")))
         b.note:SetText(kind)
-        b:SetScript("OnEnter", stepTooltip)
-        b:SetScript("OnClick", function(self)
-          if self.step and FLT.ShowRecipeInProfessions then FLT.ShowRecipeInProfessions(prof, self.step.r.s) end
+        b:SetScript("OnEnter", function(self) self.x:Show(); stepTooltip(self) end)
+        b:SetScript("OnClick", function(self, button)
+          if not self.step then return end
+          if button == "RightButton" then SU.SetSkipped(prof, self.step.r.s, true); if calc then calc(true) end; return end
+          if FLT.ShowRecipeInProfessions then FLT.ShowRecipeInProfessions(prof, self.step.r.s) end
         end)
       end
       y = y - 30
@@ -917,6 +958,7 @@ function UI.CreateSkillUpPage(parent)
   end
   calc = function(fresh)
     if not prof then return end
+    showUnskip()
     if FLT.ReadSkillLines then FLT.ReadSkillLines() end
     local p = state(prof)
     local to = tonumber(box:GetText())

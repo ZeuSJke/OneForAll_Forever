@@ -303,7 +303,6 @@ local function createProfessionPanel(parent)
   favKnown:SetPoint("LEFT",favSlot,"RIGHT",14,0)
   local favKnownText=FLT.NewFS(recipeView,nil,"OVERLAY","GameFontHighlightSmall"); favKnownText:SetPoint("LEFT",favKnown,"RIGHT",2,0)
   favKnownText:SetText(L["Hide known"])
-  if UI.NewMark then local m=UI.NewMark(recipeView,string.format(L["New in OneForAll %s."],"6.3.0")); m:SetPoint("LEFT",favSearch,"LEFT",-14,0) end -- TODO.md "Neu-Markierungen"
   local rhead=UI.ColumnHeader(recipeView,{{x=6,w=500,text=L["Recipe"]},{x=532,w=80,text=L["Skill"]},{x=622,w=140,text=L["Cost"]}},780,-94)
   rhead:ClearAllPoints(); rhead:SetPoint("TOPLEFT",0,-94)
 
@@ -945,7 +944,6 @@ local function createProfessionPanel(parent)
     end)
     subButtons[spec[1]]=b
   end
-  if UI.NewMark then local m=UI.NewMark(subButtons.trainers,string.format(L["New in OneForAll %s."],"6.3.0")); m:SetPoint("CENTER",subButtons.trainers,"TOPRIGHT",-2,-2) end -- TODO.md "Neu-Markierungen"
   -- 6.2.14 (Discord miti86 21.11., French): one after the other, a smaller text when the row is wider than the window
   UI.ButtonRow(subnav, subRow, subW, 6, 0, -2, { 13, 12, 11 })
   -- 6.2.6: the Skill-Up Helper (UI/SkillUpUI.lua, logic SkillUp.lua) - new in this version (TODO.md "Neu-Markierungen")
@@ -1105,7 +1103,6 @@ local function createProfessionPanel(parent)
       favorSub[spec[1]]=b
     end
     favorSub.calc:SetShown(UI.CreateFavorCalc and FLT.FavorCalc and true or false)
-    if UI.NewMark then local m=UI.NewMark(favorSub.calc,string.format(L["New in OneForAll %s."],"6.3.0")); m:SetPoint("CENTER",favorSub.calc,"TOPRIGHT",-2,-2) end -- TODO.md "Neu-Markierungen"
   end
 
   showCamping=function()
@@ -1149,15 +1146,12 @@ local function createProfessionPanel(parent)
     b:SetScript("OnClick",function() showProfession(profession) end)
     navButtons[profession]=b
     -- new in 6.2.18 (TODO.md "Neu-Markierungen")
-    if GATHER[profession] and UI.NewMark then local m=UI.NewMark(b,string.format(L["New in OneForAll %s."],"6.3.0")); m:SetPoint("RIGHT",b,"LEFT",-1,0) end
   end
   separator()
   local campingButton=entry(L["Camping Buffs"],"Interface\\Icons\\Spell_Fire_Fire")
   campingButton:SetScript("OnClick",showCamping); navButtons.camping=campingButton
   -- ht8: one line like the other entries, your Merchant's Favor as the count on the right (like the QoL counts)
   local favorButton=entry(L["Merchant's Favor"],"Interface\\Icons\\INV_Misc_Coin_02")
-  -- 6.3.0: the Calculator and the new recipe lists are behind this entry (user 27.11.: "vor merchants favor fehlt ein Ausrufezeichen")
-  if UI.NewMark then local m=UI.NewMark(favorButton,string.format(L["New in OneForAll %s."],"6.3.0")); m:SetPoint("RIGHT",favorButton,"LEFT",-1,0) end -- TODO.md "Neu-Markierungen"
   local nEntries=#navList+3 -- + Overview, Camping Buffs, Merchant's Favor
   local lastStep
   local function layoutNav()

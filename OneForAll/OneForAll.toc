@@ -4,7 +4,7 @@
 ## Notes-ruRU: Помощник для WoW Forever: подземелья, задания, добыча, комплекты и награды за репутацию, книги библиотеки, профессии, таланты, питомцы охотника и полезные мелочи. Русский перевод.
 ## Author: Smoergi
 ## X-License: GPL-3.0-or-later
-## Version: 6.3.0
+## Version: 6.7.1
 ## IconTexture: Interface\AddOns\OneForAll\Assets\minimap_icon
 ## OptionalDeps: Baganator
 ## SavedVariables: OneForAllDB, ForeverCompanionDB, ForeverLibraryTrackerDB
@@ -97,6 +97,10 @@ Data\ProfessionTools.lua
 Data\Armory.lua
 Data\DungeonMaps.lua
 Data\DungeonMapExtras.lua
+Data\DungeonMapNPCs.lua
+Data\DungeonRoutes.lua
+Data\DungeonAnchors.lua
+DungeonLocator.lua
 Data\DungeonLoadscreens.lua
 Data\MapLandmarks.lua
 Data\SkyborneSpots.lua
@@ -116,6 +120,7 @@ Data\Disenchant.lua
 Data\Enchants.lua
 DungeonData.lua
 Core.lua
+Characters.lua
 QoL.lua
 Flights.lua
 QuestMarks.lua
@@ -149,9 +154,11 @@ UI\NodeGlow.lua
 UI\ProfessionGuild.lua
 UI\Professions.lua
 UI\GearPlanner.lua
+UI\Characters.lua
 UI\GearValue.lua
 UI\GearMarks.lua
 UI\Armory.lua
+UI\AHTab.lua
 UI\QuestShare.lua
 UI\RunTracker.lua
 UI\LootRolls.lua

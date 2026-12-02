@@ -119,16 +119,35 @@ local function scanGroup()
     if type(nm) == "string" and nm ~= "" and type(cls) == "string" then t[nm] = cls end
   end
 end
+-- 6.4.0-beta3 (user 27.11.: the class colours did not work): the roll lines carry the full Forever name "First Surname"
+-- ("Driorken Duzu"), UnitName only the first name ("Driorken") - so a name with a surname also matches a group member by its first
+-- word, when exactly one member has it (Forever characters share first names: "Smoergi Temp" next to our "Smoergi"). Our own rolls
+-- come as "You" (= our first name) or as our full name (OneForAllCharDB.fullName).
+local function firstWord(n) return n:match("^(%S+)") end
 local function classOf(name)
   if type(name) ~= "string" then return nil end
-  if name == me() then return select(2, UnitClass("player")) end
+  local myFull = type(OneForAllCharDB) == "table" and OneForAllCharDB.fullName
+  if name == me() or (myFull and name == myFull) then return select(2, UnitClass("player")) end
+  local first = firstWord(name)
+  local sur = first and first ~= name
   local raid = IsInRaid and IsInRaid()
+  local hit, hits = nil, 0
   for i = 1, (GetNumGroupMembers and GetNumGroupMembers()) or 0 do
     local u = raid and ("raid" .. i) or ("party" .. i)
     local ok, n = pcall(UnitName, u); n = ok and plain(n)
-    if n == name then local okC, _, cls = pcall(UnitClass, u); cls = okC and plain(cls); if cls then classStore()[name] = cls; return cls end end
+    if n and (n == name or (sur and n == first)) and not (raid and UnitIsUnit and UnitIsUnit(u, "player")) then
+      local okC, _, cls = pcall(UnitClass, u); cls = okC and plain(cls)
+      if cls then
+        if n == name then hit, hits = cls, 1; break end
+        hit, hits = cls, hits + 1
+      end
+    end
   end
-  return classStore()[name]
+  local t = classStore()
+  if hits == 1 then t[name] = hit; return hit end
+  if hits > 1 then return t[name] end -- two members with that first name: only what we knew of the full name
+  -- names hidden inside the dungeon: what was noted before (by the full name, else by the first name from the group list)
+  return t[name] or (sur and t[first]) or nil
 end
 LR.ClassOf = classOf
 do
@@ -142,6 +161,11 @@ end
 local function fillClass(p) if p and not p.c then p.c = classOf(p.n) end return p end
 local function player(e, name) for _, p in ipairs(e.p) do if p.n == name then return p end end end
 local function isOpen(e) return not e.done and now() - (e.t or 0) < STALE end
+-- shown unfolded: while rolling and 10 s after the result (6.6.0-beta14, user 30.11.: "waere cool wenn das fenster nach dem roll endergebnis
+-- noch 10 sekunden zu sehen waer. jetzt klappt es direkt ein"); a click on the line still decides
+local SHOW_AFTER = 10
+local function unfolded(e) return isOpen(e) or (e.done and e.doneAt and now() - e.doneAt < SHOW_AFTER) and true or false end
+LR._unfolded = unfolded -- tests
 -- the item's entry: the newest still open one of that item that has no such line from this player yet, or a new one
 local function entryFor(c, id, link, name, want)
   c.rolls = c.rolls or {}
@@ -185,6 +209,12 @@ local function changed(c, new, e)
   armHide() -- with a roll still running it only looks again in a few seconds
 end
 
+-- the result stays unfolded SHOW_AFTER seconds: one redraw after that (only when the list is open)
+local function foldLater()
+  if C_Timer and C_Timer.After then
+    C_Timer.After(SHOW_AFTER + 0.5, function() if panel and panel:IsShown() and refresh then refresh() end end)
+  end
+end
 -- a loot chat line in a dungeon (from UI/RunTracker.lua): true when it was a roll line
 function LR.OnChat(c, text)
   text = plain(text)
@@ -192,17 +222,17 @@ function LR.OnChat(c, text)
   local kind, choice, name, link, id, roll = parse(text)
   if not kind then return false end
   if kind == "pass" then
-    local e, new = entryFor(c, id, link, nil, "end"); e.done = true; e.winner = nil
-    changed(c, new, e); return true
+    local e, new = entryFor(c, id, link, nil, "end"); e.done = true; e.winner = nil; e.doneAt = now()
+    changed(c, new, e); foldLater(); return true
   end
   name = realName(name)
   if kind == "won" then
     local e, new = entryFor(c, id, link, name, "end")
-    e.done, e.winner = true, name
+    e.done, e.winner, e.doneAt = true, name, now()
     local p = player(e, name); if not p then p = { n = name, c = classOf(name) }; e.p[#e.p + 1] = p end
     if roll then p.r = roll end
     if choice then p.k = choice end
-    changed(c, new, e); return true
+    changed(c, new, e); foldLater(); return true
   end
   local e, new = entryFor(c, id, link, name, kind)
   local p = player(e, name)
@@ -246,7 +276,7 @@ end
 local function itemName(e)
   local name = type(e.link) == "string" and e.link:match("%[(.-)%]")
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-  local _, _, q = GetInfo and GetInfo(e.id)
+  local q = GetInfo and select(3, GetInfo(e.id)) -- (select: "and" keeps only the first value)
   if not q and C_Item and C_Item.GetItemQualityByID then q = C_Item.GetItemQualityByID(e.id) end
   return name or ("item " .. e.id), q
 end
@@ -306,7 +336,7 @@ refresh = function()
     r.e = e
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetWidth(w); r:SetHeight(ROW_H); y = y + ROW_H + 2
     r.bg:SetColorTexture(1, 1, 1, 0.045)
-    local open = expanded[e]; if open == nil then open = isOpen(e) end
+    local open = expanded[e]; if open == nil then open = unfolded(e) end
     r.plus:SetText(#e.p > 0 and (open and "-" or "+") or "")
     r.icon:SetTexture((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(e.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
     local name, q = itemName(e)

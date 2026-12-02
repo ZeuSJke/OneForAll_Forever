@@ -164,10 +164,24 @@ local function presetsFor(classID)
   end
   return store[classID]
 end
+-- the point order (6.5.0, Discord gold.k 16 votes + 3 more posts: "which points and which order ... Level 10, Level 11"): every
+-- left click adds the talent to st.order, a right click takes its last point out again; kept with the preset
 local function copyInto(dst, src)
   wipe(dst.ranks); wipe(dst.entries)
   for k,v in pairs(src.ranks or {}) do dst.ranks[k]=v end
   for k,v in pairs(src.entries or {}) do dst.entries[k]=v end
+  dst.order=dst.order or {}; wipe(dst.order)
+  for i,v in ipairs(src.order or {}) do dst.order[i]=v end
+end
+-- the order as it stands: each talent at most as often as its rank, in click order; points without one (older plans, imports)
+-- are not in it
+local function pointOrder(st)
+  local out,seen={},{}
+  for _,nodeID in ipairs(st.order or {}) do
+    local n=(seen[nodeID] or 0)+1
+    if n<=(st.ranks[nodeID] or 0) then seen[nodeID]=n; out[#out+1]={nodeID=nodeID,rank=n} end
+  end
+  return out
 end
 local function samePlan(a, b)
   for k,v in pairs(a.ranks) do if (b.ranks[k] or 0)~=v then return false end end
@@ -633,7 +647,7 @@ function FLT:CreateTalentPlannerPanel(parent)
   reset:SetScript("OnClick",function()
     local i=presetIndex(); local class=classByID(selectedClass)
     UI.Confirm(string.format(L["Reset %sPreset %d|r for %s?\nAll talent points of this preset are removed."],FLT.SkinHex("ffd200"),i,className(class)),function()
-      local st=stateFor(selectedClass); wipe(st.ranks); wipe(st.entries)
+      local st=stateFor(selectedClass); wipe(st.ranks); wipe(st.entries); if st.order then wipe(st.order) end
       copyInto(presetsFor(selectedClass)[i],st); panel:RefreshTalentPlanner()
     end,L["Reset"])
   end)
@@ -680,6 +694,7 @@ function FLT:CreateTalentPlannerPanel(parent)
       statusText:SetText(string.format(L["Build imported for %s - Save Preset keeps it."],className(class)))
     end)
   end)
+  local fillOrder -- the point order strip under the trees (below, with the footer)
   local function updatePresetButtons()
     local i=presetIndex()
     for k,b in ipairs(presetButtons) do b:SetActive(k==i) end
@@ -715,6 +730,57 @@ function FLT:CreateTalentPlannerPanel(parent)
   clickHint:SetPoint("RIGHT",-6,0); clickHint:SetJustifyH("RIGHT"); clickHint:SetText(L["Left click + / right click -"])
   -- ht8: the preset actions moved back into the side list; "Unsaved changes" stays here, under the trees
   unsaved:SetParent(footer); unsaved:ClearAllPoints(); unsaved:SetPoint("LEFT", footer, "LEFT", 6, 0)
+  -- the point order as a row of small talent icons under the trees, level 10 first (6.5.0-beta3, user 29.11.: "die order sollte
+  -- einfach unter den talenttrees als kleine symbole angezeigt werden" - the list window of beta1 did not work in practice).
+  -- 51 points (level 10-60) x 14 = 714 px, right-aligned so "Unsaved changes" keeps the left end; tooltip = level, talent, rank
+  local ORD_STEP, ORD_MAX = 14, 51
+  local ordIcons, ordMore = {}, nil
+  local ordEmpty=FLT.NewFS(footer, nil,"OVERLAY","GameFontDisableSmall"); ordEmpty:SetPoint("LEFT",footer,"LEFT",130,0); ordEmpty:SetPoint("RIGHT",clickHint,"LEFT",-12,0)
+  ordEmpty:SetJustifyH("LEFT"); ordEmpty:SetText(L["Click the talents in the order you want to spend the points - their icons line up here."])
+  local function ordTip(self)
+    GameTooltip:SetOwner(self,"ANCHOR_TOP")
+    if self.level then
+      GameTooltip:AddLine(string.format(L["Level %d"],self.level),1,0.82,0)
+      GameTooltip:AddLine(string.format("%s  %d/%d",self.tname or "?",self.rank or 1,self.maxRank or 1),1,1,1)
+      GameTooltip:AddLine(L["Which talent to take at which level, in the order you clicked the talents. Saved with the preset."],0.7,0.7,0.7,true)
+    else
+      GameTooltip:AddLine(L["Point order"],1,0.82,0)
+      GameTooltip:AddLine(string.format(L["%d points without an order (planned before or imported) - remove and add them again to place them."],self.missing or 0),1,1,1,true)
+    end
+    GameTooltip:Show()
+  end
+  local function ordIcon(i)
+    local b=ordIcons[i]
+    if b then return b end
+    b=CreateFrame("Frame",nil,footer); b:SetSize(ORD_STEP-1,ORD_STEP-1); b:EnableMouse(true)
+    b:SetPoint("RIGHT",footer,"RIGHT",-(ORD_MAX-i)*ORD_STEP-2,0)
+    local bg=b:CreateTexture(nil,"BACKGROUND"); bg:SetPoint("TOPLEFT",-1,1); bg:SetPoint("BOTTOMRIGHT",1,-1); bg:SetColorTexture(0,0,0,0.85)
+    b.icon=b:CreateTexture(nil,"ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.08,0.92,0.08,0.92)
+    b:SetScript("OnEnter",ordTip); b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    ordIcons[i]=b
+    return b
+  end
+  fillOrder=function()
+    local st=stateFor(selectedClass); local list=pointOrder(st)
+    local n=math.min(#list,ORD_MAX)
+    for i=1,n do
+      local e=list[i]; local m=currentMeta[e.nodeID]; local b=ordIcon(i)
+      b.level, b.tname, b.rank, b.maxRank = 9+i, m and m.name, e.rank, m and m.maxRanks or 1
+      FLT.SetTex(b.icon, m and m.icon or "Interface\\Icons\\INV_Misc_QuestionMark"); b:Show()
+    end
+    for i=n+1,#ordIcons do ordIcons[i]:Hide() end
+    local missing=spent(st)-#list
+    if missing>0 and n<ORD_MAX then
+      if not ordMore then
+        ordMore=CreateFrame("Frame",nil,footer); ordMore:SetSize(26,14); ordMore:EnableMouse(true)
+        ordMore.text=FLT.NewFS(ordMore,nil,"OVERLAY","GameFontDisableSmall"); ordMore.text:SetPoint("LEFT")
+        ordMore:SetScript("OnEnter",ordTip); ordMore:SetScript("OnLeave",function() GameTooltip:Hide() end)
+      end
+      ordMore.missing=missing; ordMore.text:SetText("+"..missing)
+      ordMore:ClearAllPoints(); ordMore:SetPoint("LEFT",footer,"RIGHT",-(ORD_MAX-n)*ORD_STEP+2,0); ordMore:Show()
+    elseif ordMore then ordMore:Hide() end
+    ordEmpty:SetShown(n==0 and missing<=0); clickHint:SetShown(n==0)
+  end
 
   local function ensureNodeButton(index)
     if nodeButtons[index] then return nodeButtons[index] end
@@ -952,7 +1018,7 @@ function FLT:CreateTalentPlannerPanel(parent)
       -- the reference ranks win (6.2.7, Discord 13.11.: the client's "Improved Serpent Sting" node says 5 ranks, the talent in
       -- the game - Improved Stings - has 3); the client's only for talents our data does not know
       b.name=name; b.entryID=entryID; b.spellID=sid; b.maxRanks=(not p.clientOnly and p.maxRanks) or ni.maxRanks or p.maxRanks or 1
-      currentMeta[n.id]={id=n.id,tree=p.tree,row=p.row,col=p.col,node=n,button=b,maxRanks=b.maxRanks,name=name,entryID=entryID,key=p.key,req=p.req,clientOnly=p.clientOnly}
+      currentMeta[n.id]={id=n.id,tree=p.tree,row=p.row,col=p.col,node=n,button=b,maxRanks=b.maxRanks,name=name,icon=icon,entryID=entryID,key=p.key,req=p.req,clientOnly=p.clientOnly}
       perTree[p.tree]=perTree[p.tree]+(st.ranks[n.id] or 0)
       FLT.SetTex(b.icon, icon)
       b:ClearAllPoints(); b:SetParent(treePanels[p.tree]); b:SetPoint("TOPLEFT",gridLeft(p.tree,p.col),-GRID_Y0-(p.row-1)*GRID_Y_STEP); b:Show()
@@ -989,6 +1055,7 @@ function FLT:CreateTalentPlannerPanel(parent)
           local ok,reason=requirementsMet(m,pstate)
           if not ok then statusText:SetText(reason or L["Requirements not yet met"]); return end
           pstate.ranks[nodeID]=old+1; pstate.entries[nodeID]=self.entryID
+          pstate.order=pstate.order or {}; pstate.order[#pstate.order+1]=nodeID
         elseif mouse=="RightButton" then
           if old<=0 then return end
           pstate.ranks[nodeID]=(old-1)>0 and (old-1) or nil
@@ -997,6 +1064,7 @@ function FLT:CreateTalentPlannerPanel(parent)
             statusText:SetText(L["Remove dependent/lower-row talent points first."])
             return
           end
+          for i=#(pstate.order or {}),1,-1 do if pstate.order[i]==nodeID then table.remove(pstate.order,i); break end end
         end
         panel:RefreshTalentPlanner() -- re-applies the preview loadout
       end)
@@ -1062,6 +1130,7 @@ function FLT:CreateTalentPlannerPanel(parent)
     layoutHeaderStats()
     refreshPreview()
     updatePresetButtons()
+    if fillOrder then fillOrder() end
   end
   panel:SetScript("OnShow",function()
     ensureLoaded()

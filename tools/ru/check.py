@@ -90,6 +90,7 @@ def check_ui_layout(ru_map, de_map, verbose=False):
         ("UI/SkillUpUI.lua", 'ghint:SetPoint("RIGHT", gsend, "LEFT"', "SkillUp guide: подсказка слева от Send to Auctionator"),
         ("UI/RunTracker.lua", "local limit = math.max(20, cw - 10)", "RunTracker footer: заголовок колонки ограничен шириной cw"),
         ("AHScan.lua", "btn:SetLabel(t)", "AHScan: кнопка пересчитывает размер через SetLabel"),
+        ("UI/AHTab.lua", '{ "lvl", N"Level", 62 }', "AHTab COLS: колонка Уровень расширена (62 px вместо 44 px)"),
     ]
     for rel, needle, desc in invariants:
         p = ADDON / rel
@@ -187,10 +188,18 @@ def check_ui_layout(ru_map, de_map, verbose=False):
         "Weapon DPS (ranged, wand)": 28,
         "Weapon speed (main hand)": 26,
         "Weapon speed (off hand)": 26,
-        "Use auction prices (Auctionator)": 32,
+        "Use auction prices (Auctionator / TSM)": 32,
         "Add loot value to gold": 28,
         "Hide green items in loot rolls": 29,
         "Hide loot-roll button": 26,
+        "Upgrade": 10,
+        "Item Level": 14,
+        "Filter": 10,
+        "Refresh": 12,
+        "Forget": 10,
+        "Import from Pawn": 16,
+        "Export to Pawn": 16,
+        "Copy for TSM": 20,
     }
     for k, max_len in tight_limits.items():
         val = ru_map.get(k)
