@@ -338,6 +338,7 @@ FLT.DUNGEON_REGISTRY["The Temple of Atal'Hakkar"] = {
         {
             name = "Avatar of Hakkar",
             npcID = 8443,
+            optional = true, -- summoned at the altar with the Filled Egg of Hakkar (6.6.0-beta3, Dungeon Journal 2.1.8)
             displayID = 8053,
             loot = {
                 {12462, "Embrace of the Wind Serpent", "Chest, Cloth", 4},

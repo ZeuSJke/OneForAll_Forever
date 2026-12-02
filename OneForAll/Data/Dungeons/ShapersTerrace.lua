@@ -178,7 +178,10 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
             npcID = 261993,
             displayID = 143129,
             rare = true,
-            loot = {},
+            loot = {
+                {280027, "Crownroar Chestplate", "Chest, Plate", 3}, -- Dungeon Journal (user 25.11.2026)
+                {280026, "Albinofur Grips", "Hands, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
+            },
         },
         {
             name = "Snowtalon",

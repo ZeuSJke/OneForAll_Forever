@@ -277,7 +277,7 @@ FLT.ENCHANT_OPTIONS = {
   { e = 246, n = "Enchant Bracer - Minor Intellect", p = "Enchanting", s = 1248458, req = 70, c = 4, t = 512, m = 30 },
   { e = 248, n = "Enchant Bracer - Minor Strength", p = "Enchanting", s = 7782, req = 80, c = 4, t = 512, m = 31 },
   { e = 246, n = "Enchant Chest - Lesser Intellect", p = "Enchanting", s = 7776, req = 80, c = 4, t = 1048608, m = 31 },
-  { e = 783, n = "Enchant Cloak - Minor Protection", p = "Enchanting", s = 7771, req = 90, c = 4, t = 65536, m = 31 },
+  { e = 783, n = "Enchant Cloak - Minor Protection", p = "Enchanting", s = 7771, req = 70, c = 4, t = 65536, m = 31 },
   { e = 8208, n = "Enchant Bracer - Minor Healing Power", p = "Enchanting", s = 1248459, req = 90, c = 4, t = 512, m = 31 },
   { e = 249, n = "Enchant Weapon - Minor Beastslayer", p = "Enchanting", s = 7786, req = 90, c = 2, t = 0, m = 189939 },
   { e = 723, n = "Enchant 2H Weapon - Lesser Intellect", p = "Enchanting", s = 7793, req = 100, c = 2, t = 0, m = 1378 },

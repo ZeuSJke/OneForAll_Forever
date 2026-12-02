@@ -990,8 +990,63 @@ local function addSpellbookButton()
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- a small button in the spellbook's title bar, top left next to the portrait: the game's Click Casting window (6.5.0, Discord
+  -- pjizzle / bearlyseen: "a button in the spellbook to open the Click Casting window" - otherwise Options > Keybindings > Click
+  -- Casting). beta2 (user 29.11.: "oben links in den Kopfbereich setzen, ca. 25% Groesse"): half a tab wide and high, not a tab
+  local title = type(psf.TitleContainer) == "table" and psf.TitleContainer or nil
+  local cc = CreateFrame("Button", nil, psf); cc:SetSize(17, 17)
+  cc:SetFrameLevel(math.max(psf:GetFrameLevel() or 1, title and title.GetFrameLevel and title:GetFrameLevel() or 1) + 5)
+  if title then cc:SetPoint("LEFT", title, "LEFT", 4, 0) else cc:SetPoint("TOPLEFT", psf, "TOPLEFT", 62, -3) end
+  local cbg = cc:CreateTexture(nil, "BACKGROUND"); cbg:SetPoint("TOPLEFT", -1, 1); cbg:SetPoint("BOTTOMRIGHT", 1, -1)
+  cbg:SetColorTexture(0, 0, 0, 0.85)
+  local cic = cc:CreateTexture(nil, "ARTWORK"); cic:SetAllPoints()
+  cic:SetTexture("Interface\\Icons\\Ability_Hunter_Pathfinding"); cic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  local chl = cc:CreateTexture(nil, "HIGHLIGHT"); chl:SetAllPoints(); chl:SetColorTexture(1, 0.86, 0.4, 0.25)
+  cc:SetScript("OnClick", function()
+    local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
+    if load then pcall(load, "Blizzard_ClickBindingUI") end
+    local cbf = _G.ClickBindingFrame
+    if type(cbf) ~= "table" then if type(ToggleClickBindingFrame) == "function" then pcall(ToggleClickBindingFrame) end; return end
+    if cbf:IsShown() then cbf:Hide(); return end
+    -- beta4 (user 29.11.: "das zauberbuch springt weg und wird groesser"): the game's toggle opens it as a UI panel, and the panel
+    -- layout pushed and rescaled the spellbook. Shown directly instead, left of the spellbook (a place it was dragged to wins,
+    -- QoL "Move Blizzard windows"); Escape closes it (UISpecialFrames). Should its own OnShow still move the spellbook, the
+    -- spellbook's place and size are put back.
+    local fight = InCombatLockdown and InCombatLockdown()
+    local pts, sc = {}, psf:GetScale()
+    for i = 1, psf:GetNumPoints() do pts[i] = { psf:GetPoint(i) } end
+    if not psf.ofaCCSpecial and UISpecialFrames then psf.ofaCCSpecial = true; table.insert(UISpecialFrames, "ClickBindingFrame") end
+    if not fight or not cbf:IsProtected() then
+      cbf:ClearAllPoints()
+      local left = psf:GetLeft() or 0
+      if left * psf:GetEffectiveScale() < ((cbf:GetWidth() or 400) + 10) * cbf:GetEffectiveScale() then
+        cbf:SetPoint("TOPLEFT", psf, "TOPRIGHT", 6, 0) -- no room on the left: right of the spellbook
+      else cbf:SetPoint("TOPRIGHT", psf, "TOPLEFT", -6, 0) end
+      cbf:Show()
+    end
+    local function back()
+      if (InCombatLockdown and InCombatLockdown() and psf:IsProtected()) or #pts == 0 then return end
+      local p1 = { psf:GetPoint(1) }
+      if math.abs(psf:GetScale() - sc) > 0.001 or p1[1] ~= pts[1][1] or p1[2] ~= pts[1][2] or p1[4] ~= pts[1][4] or p1[5] ~= pts[1][5] then
+        psf:SetScale(sc); psf:ClearAllPoints()
+        for _, p in ipairs(pts) do psf:SetPoint(p[1], p[2], p[3], p[4], p[5]) end
+      end
+    end
+    back(); if C_Timer and C_Timer.After then C_Timer.After(0, back) end
+  end)
+  cc:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L["Click Casting"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Opens the game's Click Casting window: spells on mouse clicks on unit frames."], 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  cc:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- shown only where the game has Click Casting
+  local hasCC = (C_ClickBindings ~= nil)
   -- Quality of Life switch "spellbookTrainer" (on by default, user 22.10.)
-  local function shown() b:SetShown(not (FLT.QoL and FLT.QoL.Get) or FLT.QoL.Get("spellbookTrainer") and true or false) end
+  local function shown()
+    local on = not (FLT.QoL and FLT.QoL.Get) or FLT.QoL.Get("spellbookTrainer") and true or false
+    b:SetShown(on); cc:SetShown(on and hasCC)
+  end
   sbf:HookScript("OnShow", shown); shown()
   psf.ofaTrainerButton = b
   return true

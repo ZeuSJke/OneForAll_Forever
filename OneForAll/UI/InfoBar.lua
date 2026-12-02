@@ -269,6 +269,81 @@ add({ key = "books", label = N"Library Books", icon = "Interface\\Icons\\INV_Mis
   end,
   click = function() togglePanel("books") end })
 
+-- Profession cooldowns (6.5.0, Discord elbarto / hamelrs: "see the cooldown of your saltshaker, arcanite bar, mooncloth ...",
+-- "on all characters"): when a character crafts a recipe with days between crafts (FLT.CRAFT_COOLDOWN), or logs in, the time it
+-- is ready again is kept (OneForAllDB.profCD[character] = { [group] = ready (epoch), ... }); the bar shows how many are ready.
+-- The transmutes share one cooldown and are shown as one.
+local TRANSMUTE = { [11479] = true, [11480] = true, [17187] = true, [17559] = true, [17560] = true, [17561] = true, [17562] = true,
+  [17563] = true, [17564] = true, [17565] = true, [17566] = true }
+local function cdGroup(spell) return TRANSMUTE[spell] and "transmute" or spell end
+local function cdDB()
+  if type(OneForAllDB) ~= "table" then return nil end
+  OneForAllDB.profCD = OneForAllDB.profCD or {}
+  return OneForAllDB.profCD
+end
+local function noteCooldowns()
+  local d, key = cdDB(), FLT.CharKey and FLT.CharKey()
+  if not (d and key and FLT.CRAFT_COOLDOWN) then return end
+  local mine, now, up = {}, time(), GetTime and GetTime() or 0
+  for spell in pairs(FLT.CRAFT_COOLDOWN) do
+    if IsPlayerSpell and call(IsPlayerSpell, spell) then
+      local start, dur = call(GetSpellCooldown, spell)
+      if C_Spell and C_Spell.GetSpellCooldown and not start then
+        local info = call(C_Spell.GetSpellCooldown, spell); if type(info) == "table" then start, dur = info.startTime, info.duration end
+      end
+      local ready = (start and dur and start > 0 and dur > 2) and math.floor(now + (start + dur - up)) or now
+      local g = cdGroup(spell)
+      if not mine[g] or ready > mine[g] then mine[g] = ready end
+    end
+  end
+  local cls = UnitClass and select(2, UnitClass("player")) -- (select: "_, cls = f and f()" would keep only one value)
+  if next(mine) then d[key] = { cds = mine, name = UnitName and UnitName("player"), class = cls, realm = GetRealmName and GetRealmName() } else d[key] = nil end
+end
+IB._noteCooldowns = noteCooldowns -- tests
+do
+  local f = CreateFrame("Frame")
+  f:RegisterEvent("PLAYER_LOGIN")
+  pcall(f.RegisterUnitEvent or f.RegisterEvent, f, "UNIT_SPELLCAST_SUCCEEDED", "player")
+  f:SetScript("OnEvent", function(_, event, _, _, spell)
+    if event == "PLAYER_LOGIN" then if C_Timer then C_Timer.After(5, noteCooldowns) end return end
+    if FLT.CRAFT_COOLDOWN and FLT.CRAFT_COOLDOWN[spell] and C_Timer then C_Timer.After(1, noteCooldowns) end
+  end)
+end
+local function cdName(g)
+  if g == "transmute" then return L["Transmute"] end
+  local n = (C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, g)) or (GetSpellInfo and call(GetSpellInfo, g))
+  return n or tostring(g)
+end
+local function cdLeft(ready) return math.max(0, (ready or 0) - time()) end
+local function cdTime(sec)
+  if sec <= 0 then return "|cff40ff60" .. L["Ready"] .. "|r" end
+  if sec >= 86400 then return fmt("%dd %dh", floor(sec / 86400), floor(sec % 86400 / 3600)) end
+  return fmt("%dh %02dm", floor(sec / 3600), floor(sec % 3600 / 60))
+end
+add({ key = "profcd", label = N"Profession cooldowns", icon = "Interface\\Icons\\INV_Fabric_Moonrag_01", tick = true,
+  text = function()
+    local ready, all = 0, 0
+    for _, c in pairs(cdDB() or {}) do
+      for _, r in pairs(type(c) == "table" and c.cds or {}) do all = all + 1; if cdLeft(r) <= 0 then ready = ready + 1 end end
+    end
+    if all == 0 then return grey("-") end
+    return fmt("%s%d|r/%d", ready > 0 and "|cff40ff60" or "|cffffffff", ready, all)
+  end,
+  tip = function(tt)
+    local rows = {}
+    for _, c in pairs(cdDB() or {}) do
+      if type(c) == "table" then
+        for g, r in pairs(c.cds or {}) do rows[#rows + 1] = { c, g, cdLeft(r) } end
+      end
+    end
+    if #rows == 0 then tt:AddLine(L["No profession cooldowns yet - they are noted when a character crafts one or logs in."], 1, 1, 1, true); return end
+    table.sort(rows, function(a, b) if a[3] ~= b[3] then return a[3] < b[3] end return tostring(a[1].name) < tostring(b[1].name) end)
+    for _, x in ipairs(rows) do
+      local cc = RAID_CLASS_COLORS and x[1].class and RAID_CLASS_COLORS[x[1].class]
+      tt:AddDoubleLine((x[1].name or "?") .. "  " .. grey(cdName(x[2])), cdTime(x[3]), cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1, 1, 1, 1)
+    end
+  end })
+
 local HEARTH = 6948
 local function hearthLeft()
   local start, dur = call(C_Container and C_Container.GetItemCooldown or GetItemCooldown, HEARTH)
@@ -427,7 +502,7 @@ add({ key = "mail", label = N"New mail", icon = "Interface\\Icons\\INV_Letter_01
   end })
 
 add({ key = "spec", label = N"Spec for the Value", icon = "Interface\\Icons\\INV_Misc_Gear_01", events = { "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE" },
-  text = function() local s = FLT.GearValue and call(FLT.GearValue.SpecName); return s and L[s] or grey("-") end,
+  text = function() local GV = FLT.GearValue; local s = GV and call(GV.DisplayName or GV.SpecName); return s and (GV.DisplayName and s or L[s]) or grey("-") end,
   tip = function(tt) tt:AddLine(L["The stat weights of this spec are used for the upgrades here, in tooltips, bags and loot rolls. \"Active spec\" follows your talents. \"Edit custom weights...\" sets your own weights."], 0.8, 0.8, 0.8, true) end,
   -- pick the spec right here (user 08.11.), the same list as in the Gear Planner
   click = function(c)
@@ -436,9 +511,12 @@ add({ key = "spec", label = N"Spec for the Value", icon = "Interface\\Icons\\INV
     local specs, pick, auto = GV.Specs()
     local opts = { { key = 0, label = L["Active spec"] .. (auto and specs[auto] and ("  |cffb0b0b0(" .. L[specs[auto].name] .. ")|r") or "") } }
     for i, sp in ipairs(specs) do opts[#opts + 1] = { key = i, label = L[sp.name] } end
-    opts[#opts + 1] = { key = "custom", label = L["Custom weights"] }
-    UI.OpenDropDown(c, opts, pick or 0, function(k)
-      GV.SetSpec(k ~= 0 and k or nil)
+    local profiles, cur = GV.Profiles() -- the own weight profiles by name (6.5.0-beta17)
+    for i, pr in ipairs(profiles) do opts[#opts + 1] = { key = "p" .. i, label = pr.name } end
+    for _, sc in ipairs(GV.PawnScales and GV.PawnScales() or {}) do opts[#opts + 1] = { key = sc.key, label = "Pawn: " .. sc.name } end
+    UI.OpenDropDown(c, opts, pick == "custom" and ("p" .. cur) or pick or 0, function(k)
+      local pn = type(k) == "string" and tonumber(k:match("^p(%d+)$"))
+      if pn then GV.SelectProfile(pn) else GV.SetSpec(k ~= 0 and k or nil) end
       if IB.Refresh then IB.Refresh("spec") end
     end, 220)
   end })
@@ -457,6 +535,14 @@ add({ key = "games", label = N"Guild Games", icon = "Interface\\Buttons\\UI-Grou
 -- zugriff"; menu "Addon tabs" with its own list to the right). Keys "tab:<panel key>"; made from UI.panels on first use.
 local TAB_GLYPH = { settings = 7, armory = 0, dungeons = 1, professions = 2, qol = 3, talents = 4, books = 5, pets = 6 } -- Assets/tab_icons (MainFrame.lua)
 local TABS = {}
+-- the Professions tab's tooltip: your professions in green with skill / current cap, e.g. "Herbalism  158 / 225" (6.6.0-beta12, user
+-- 30.11.: "die eigenen professions in gruen ... also die aktuell max. erlernbare stufe"); read from the client when hovered
+local function profTip(tt)
+  for _, r in ipairs(FLT.MyProfessions and FLT.MyProfessions() or {}) do -- (Characters.lua)
+    tt:AddDoubleLine(r[1], (r[3] and r[3] > 0) and (r[2] .. " / " .. r[3]) or tostring(r[2]), 0.3, 1, 0.3, 0.3, 1, 0.3)
+  end
+end
+IB._profTip = profTip -- (tests)
 local function tabElements()
   if #TABS > 0 or not (UI and UI.panels) then return TABS end
   for _, spec in ipairs(UI.panels) do
@@ -466,6 +552,7 @@ local function tabElements()
       icon = gi and (UI.ASSET_ROOT .. "tab_icons") or spec.icon or "Interface\\Icons\\INV_Misc_QuestionMark",
       coords = gi and { (gi % 4) * 0.25, (gi % 4) * 0.25 + 0.25, math.floor(gi / 4) * 0.5, math.floor(gi / 4) * 0.5 + 0.5 },
       text = function() return L[spec.label] end,
+      tip = pk == "professions" and profTip or nil,
       click = function() togglePanel(pk) end }
     TABS[#TABS + 1] = key
   end

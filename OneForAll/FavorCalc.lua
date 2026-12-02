@@ -1,4 +1,5 @@
 local _, FLT = ...
+local GetItemCount = GetItemCount or (C_Item and C_Item.GetItemCount) -- (the Forever client has only C_Item.GetItemCount)
 
 -- Merchant's Favor calculator (6.2.18-beta16, user 27.11.2026: "einen gewuenschten Favor Wert eintragen ... anhand eines scans
 -- ermittelt was der guenstigste weg dahin ist"): which Waylaid Crates (Data/FavorCrates.lua) to buy and fill with which bundle so
@@ -12,12 +13,15 @@ local FC = {}
 FLT.FavorCalc = FC
 local MAX_FAVOR = 6000 -- the dearest reward (Reins of the Pack Kodo) costs 6000
 
--- price source per item: our listings, or Auctionator's single price (unlimited), or nil
-local function auctionatorPrice(id)
+-- price source per item: our listings, or one price per item (unlimited) from Auctionator or TSM (6.4.0: SkillUp.lua
+-- SU.AHPriceSrc, which of them as set in Quality of Life), or nil; returns price, "auctionator" / "tsm"
+local function singlePrice(id)
+  local SU = FLT.SkillUp
+  if SU and SU.AHPriceSrc then return SU.AHPriceSrc(id) end
   local api = type(Auctionator) == "table" and Auctionator.API and Auctionator.API.v1
   if not (api and api.GetAuctionPriceByItemID) then return nil end
   local ok, p = pcall(api.GetAuctionPriceByItemID, "OneForAll", id)
-  return ok and type(p) == "number" and p > 0 and p or nil
+  return ok and type(p) == "number" and p > 0 and p or nil, "auctionator"
 end
 
 -- the cost of the next n units after `taken` units were already bought; nil when the market has not enough
@@ -67,8 +71,8 @@ function FC.Plan(want, opts)
       local list = hasScan and AS.Listings(id)
       if list and #list >= 2 then s = { list = list }
       else
-        local p = auctionatorPrice(id)
-        if p then s = { flat = p }; source = source or "auctionator" else s = false end
+        local p, from = singlePrice(id)
+        if p then s = { flat = p }; source = source or from or "auctionator" else s = false end
       end
       srcCache[id] = s
     end
@@ -173,19 +177,12 @@ function FC.Compare(want, opts)
   return out
 end
 
--- the shopping list as an Auctionator shopping list ("OneForAll Favor"); true when it was made
-function FC.ToAuctionator(plan)
-  local api = type(Auctionator) == "table" and Auctionator.API and Auctionator.API.v1
-  if not (api and api.CreateShoppingList and api.ConvertToSearchString) or not plan then return false end
-  local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-  local terms = {}
-  for id, b in pairs(plan.buy or {}) do
-    local name = GetItemInfo and GetItemInfo(id)
-    if name then
-      local ok, term = pcall(api.ConvertToSearchString, "OneForAll", { searchString = name, isExact = true, quantity = b.n })
-      if ok and term then terms[#terms + 1] = term end
-    end
-  end
-  if #terms == 0 then return false end
-  return pcall(api.CreateShoppingList, "OneForAll", "OneForAll Favor", terms) and true or false
+-- the shopping list to Auctionator or TSM (6.4.0; SkillUp.lua SU.SendShopping - TSM gets a search to copy); done(ok, missing, kind)
+function FC.ToShopping(plan, done)
+  local SU = FLT.SkillUp
+  if not (SU and SU.SendShopping and plan) then if done then done(false, 0) end return false end
+  local list = {}
+  for id, b in pairs(plan.buy or {}) do list[#list + 1] = { id = id, n = b.n } end
+  table.sort(list, function(a, b) return a.id < b.id end)
+  return SU.SendShopping({ ah = list }, "OneForAll Favor", done)
 end

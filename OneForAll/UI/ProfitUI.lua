@@ -94,7 +94,9 @@ function UI.CreateProfitPage(parent)
     local n = #selected()
     if summary then summary() end
     addCL:SetLook(n > 0 and FLT.CraftList ~= nil)
-    sendA:SetLook(n > 0 and SU.HasAuctionator())
+    local tgt = SU.ShoppingTarget() -- 6.4.0: Auctionator or TSM
+    sendA:SetLabel(tgt == "tsm" and L["Copy for TSM"] or L["Send to Auctionator"])
+    sendA:SetLook(n > 0 and tgt ~= nil)
   end
 
   local rows, used = {}, 0
@@ -183,15 +185,16 @@ function UI.CreateProfitPage(parent)
     for i = 1, used do rows[i]:Hide() end
     used = 0
     scanFS:SetText(SU.ScanText())
-    if not SU.HasAuctionator() then
-      status:SetText("|cffffb040" .. L["Needs Auctionator: the auction house prices come from it."] .. "|r")
+    if not SU.HasAHPrices() then
+      status:SetText("|cffffb040" .. L["Needs Auctionator or TSM: the auction house prices come from them."] .. "|r")
     elseif not results then status:SetText(L["Click Search to find the recipes that sell for more than their materials cost."])
     else summary() end
     local why = ""
     if results and #results == 0 then
       local st = SU.profitStats
       if allResults and #allResults == 0 and st and st.priced == 0 then
-        why = L["None of these items is on the auction house in the last Auctionator scan - scan it again (Auctionator: Full Scan)."]
+        why = SU.HasAuctionator() and L["None of these items is on the auction house in the last Auctionator scan - scan it again (Auctionator: Full Scan)."]
+          or L["TSM has no auction house price for any of these items."]
       elseif allResults and #allResults == 0 and st and st.costed == 0 then
         why = string.format(L["%d items have an auction house price, but a price for at least one of their materials is missing."], st.priced)
       elseif allResults and #allResults == 0 and st then
@@ -251,6 +254,11 @@ function UI.CreateProfitPage(parent)
   -- (beta32: the switch searches again when there is a result, so the list always matches it)
   known:SetScript("OnClick", function(self) sdb().profitAll = (not self:GetChecked()) or nil; if allResults then doSearch() end end)
   search:SetScript("OnClick", doSearch)
+  -- 6.4.0-beta2: another price source in Quality of Life - search again with its prices (or only repaint the button)
+  if SU.OnSourceChange then SU.OnSourceChange(function()
+    if not f:IsShown() then return end
+    if allResults then doSearch() else paintButtons(); draw() end
+  end) end
   -- 6.2.8 (user 14.11.: "einen Reset button ... der die Maske zurueck setzt"): empty filters, no selection, no result
   local reset = UI.GoldButton(f, L["Reset"], 70, 20, nil, 11); reset:SetPoint("LEFT", minS, "RIGHT", 14, 0)
   -- 6.2.12-beta19: "Don't use own materials" behind Reset (beta19 first put it on top of Reset - user 18.11. "was hast du
@@ -293,12 +301,13 @@ function UI.CreateProfitPage(parent)
       if src == "ah" then items[#items + 1] = { id = id, n = n } end
     end
     table.sort(items, function(a, b) return a.id < b.id end)
-    local function msg(ok, missing)
+    local function msg(ok, missing, kind)
       if not FLT.Msg then return end
-      FLT.Msg(ok and L["Shopping list \"OneForAll Profit\" is in Auctionator (Shopping tab)."] or L["Auctionator did not take the list (open the auction house once, then try again)."])
+      if kind == "tsm" then if not ok then FLT.Msg(L["The TSM search could not be made yet (item data still loading) - try again."]) end
+      else FLT.Msg(ok and L["Shopping list \"OneForAll Profit\" is in Auctionator (Shopping tab)."] or L["Auctionator did not take the list (open the auction house once, then try again)."]) end
       if ok and missing > 0 then FLT.Msg(string.format(L["%d materials could not be added yet (item data still loading) - send the list again."], missing)) end
     end
-    if #items > 0 then SU.SendToAuctionator({ ah = items }, "OneForAll Profit", msg) else msg(false, 0) end
+    if #items > 0 then SU.SendShopping({ ah = items }, "OneForAll Profit", msg) else msg(false, 0) end
   end
   sendA:SetScript("OnClick", send)
   addCL:SetScript("OnEnter", function(self)
@@ -307,8 +316,10 @@ function UI.CreateProfitPage(parent)
   end)
   addCL:SetScript("OnLeave", function() GameTooltip:Hide() end)
   sendA:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine(L["Send to Auctionator"], GOLD[1], GOLD[2], GOLD[3])
-    GameTooltip:AddLine(L["The auction house materials for the selected recipes (as many crafts as in their fields), as the shopping list \"OneForAll Profit\"."], 1, 1, 1, true)
+    local tsm = SU.ShoppingTarget() == "tsm"
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine(tsm and L["Copy for TSM"] or L["Send to Auctionator"], GOLD[1], GOLD[2], GOLD[3])
+    GameTooltip:AddLine(tsm and L["The auction house materials for the selected recipes (as many crafts as in their fields), as one search to copy into TSM's Browse tab."]
+      or L["The auction house materials for the selected recipes (as many crafts as in their fields), as the shopping list \"OneForAll Profit\"."], 1, 1, 1, true)
     GameTooltip:AddLine((SU.NoOwn and SU.NoOwn() and L["Nothing you already have is taken off."]) or (SU.NoAlts and SU.NoAlts() and L["What you already have (bags, bank) is taken off."]) or L["What you already have (bags, bank, other characters) is taken off."], 0.7, 0.7, 0.7, true); GameTooltip:Show()
   end)
   sendA:SetScript("OnLeave", function() GameTooltip:Hide() end)

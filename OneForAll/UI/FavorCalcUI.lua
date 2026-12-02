@@ -137,9 +137,12 @@ function UI.CreateFavorCalc(parent, getFavor)
     local opts = { own = own:GetChecked() and true or false, bonus = bonus:GetChecked() and 1.15 or 1, label = FLT.FavorCalc.LabelOpen() }
     local plan = FLT.FavorCalc.Plan(want, opts)
     f.plan = plan
-    toAuc:SetShown(type(Auctionator) == "table" and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.CreateShoppingList and next(plan.buy) and true or false)
+    local tgt = FLT.SkillUp and FLT.SkillUp.ShoppingTarget and FLT.SkillUp.ShoppingTarget() -- 6.4.0: Auctionator or TSM
+    toAuc:SetShown(tgt and next(plan.buy) and true or false)
+    if tgt then toAuc:SetLabel(tgt == "tsm" and L["Copy for TSM"] or L["Auctionator shopping list"]) end
     local st = sourceText()
     if plan.source == "auctionator" then st = L["Prices: Auctionator (one price per item, without amounts) - a scan with \"Cheap Upgrade Scan\" at the auction house is more exact."]
+    elseif plan.source == "tsm" then st = L["Prices: TSM (one price per item, without amounts) - a scan with \"Cheap Upgrade Scan\" at the auction house is more exact."]
     elseif not st then st = L["No prices yet: open the auction house and press \"Cheap Upgrade Scan\"."] end
     src:SetText(st)
     for _, h in ipairs(heads) do h:Hide() end
@@ -227,13 +230,18 @@ function UI.CreateFavorCalc(parent, getFavor)
     paint()
   end)
   toAuc:SetScript("OnClick", function()
-    if FLT.FavorCalc.ToAuctionator(f.plan) then
-      if FLT.Msg then FLT.Msg(L["Auctionator shopping list \"OneForAll Favor\" created."]) end
-    elseif FLT.Msg then FLT.Msg(L["Could not create the Auctionator list - are the item names loaded? Try again in a moment."]) end
+    FLT.FavorCalc.ToShopping(f.plan, function(ok, missing, kind)
+      if not FLT.Msg then return end
+      if kind == "tsm" then if not ok then FLT.Msg(L["The TSM search could not be made yet (item data still loading) - try again."]) end
+      elseif ok then FLT.Msg(L["Auctionator shopping list \"OneForAll Favor\" created."])
+      else FLT.Msg(L["Could not create the Auctionator list - are the item names loaded? Try again in a moment."]) end
+    end)
   end)
   toAuc:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L["Auctionator shopping list"], 1, 0.82, 0)
-    GameTooltip:AddLine(L["Puts the shopping list into Auctionator as the list \"OneForAll Favor\" (Shopping tab at the auction house)."], 1, 1, 1, true)
+    local tsm = FLT.SkillUp and FLT.SkillUp.ShoppingTarget and FLT.SkillUp.ShoppingTarget() == "tsm"
+    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(tsm and L["Copy for TSM"] or L["Auctionator shopping list"], 1, 0.82, 0)
+    GameTooltip:AddLine(tsm and L["Shows the shopping list as one search with the amounts, to copy into TSM's Browse tab."]
+      or L["Puts the shopping list into Auctionator as the list \"OneForAll Favor\" (Shopping tab at the auction house)."], 1, 1, 1, true)
     GameTooltip:Show()
   end)
   toAuc:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -243,5 +251,6 @@ function UI.CreateFavorCalc(parent, getFavor)
   end)
   f:SetScript("OnShow", paint)
   f.Paint = paint
+  if FLT.SkillUp and FLT.SkillUp.OnSourceChange then FLT.SkillUp.OnSourceChange(function() if f:IsShown() then paint() end end) end -- 6.4.0
   return f
 end

@@ -26,6 +26,9 @@ local realSetPoint, realClearAllPoints = probe.SetPoint, probe.ClearAllPoints
 -- also parent, strata and level (6.2.11-beta23, Discord chezzo 17.11.: WIM's own button calls SetParent(Minimap),
 -- SetFrameStrata and SetFrameLevel in its UpdatePosition - on start and on every drag - and left the bar)
 local realSetParent, realSetStrata, realSetLevel = probe.SetParent, probe.SetFrameStrata, probe.SetFrameLevel
+-- and the alpha (6.4.0-beta6, Discord fleonard 28.11. with his fix: many icons were blank in the bar - buttons that fade
+-- themselves out next to the minimap, e.g. LibDBIcon's "show on mouseover", set their alpha to 0 and stayed invisible there)
+local realSetAlpha = probe.SetAlpha
 local function noop() end
 
 -- names of Blizzard minimap parts and of map pins, never collected
@@ -78,7 +81,7 @@ local layout -- below
 local function hookFrame(f)
   if hooked[f] or not f.HookScript then return end
   hooked[f] = true
-  f:HookScript("OnShow", function() if collected[f] then layout() end end)
+  f:HookScript("OnShow", function() if collected[f] then realSetAlpha(f, 1); layout() end end)
   f:HookScript("OnHide", function() if collected[f] then layout() end end)
   if f.HasScript and f:HasScript("OnDragStop") then
     f:HookScript("OnDragStop", function() if collected[f] then layout() end end)
@@ -86,17 +89,18 @@ local function hookFrame(f)
 end
 
 local function collect(f)
-  local s = { parent = f:GetParent(), scale = f:GetScale(), strata = f:GetFrameStrata(), level = f:GetFrameLevel(), points = {} }
+  local s = { parent = f:GetParent(), scale = f:GetScale(), strata = f:GetFrameStrata(), level = f:GetFrameLevel(),
+    alpha = f.GetAlpha and f:GetAlpha() or 1, points = {} }
   -- many buttons (LibDBIcon) fix strata and level; unfix them while they sit in the bar
   if f.IsFrameStrataFixed and f.SetFixedFrameStrata then s.fixedStrata = f:IsFrameStrataFixed(); f:SetFixedFrameStrata(false) end
   if f.IsFrameLevelFixed and f.SetFixedFrameLevel then s.fixedLevel = f:IsFrameLevelFixed(); f:SetFixedFrameLevel(false) end
   for i = 1, (f:GetNumPoints() or 0) do s.points[i] = { f:GetPoint(i) } end
   collected[f] = s
   f.SetPoint, f.ClearAllPoints = noop, noop
-  f.SetParent, f.SetFrameStrata, f.SetFrameLevel = noop, noop, noop
+  f.SetParent, f.SetFrameStrata, f.SetFrameLevel, f.SetAlpha = noop, noop, noop, noop
   realSetParent(f, bar)
   realSetStrata(f, "MEDIUM"); realSetLevel(f, math.max(bar:GetFrameLevel() + 5, f:GetFrameLevel() or 0))
-  if f.SetAlpha then f:SetAlpha(1) end
+  realSetAlpha(f, 1)
   local size = math.max(f:GetWidth() or 31, f:GetHeight() or 31)
   f:SetScale(size > 0 and math.min(1, 31 / size) or 1)
   hookFrame(f)
@@ -106,9 +110,10 @@ local function release(f)
   local s = collected[f]; if not s then return end
   collected[f] = nil
   f.SetPoint, f.ClearAllPoints = nil, nil
-  f.SetParent, f.SetFrameStrata, f.SetFrameLevel = nil, nil, nil
+  f.SetParent, f.SetFrameStrata, f.SetFrameLevel, f.SetAlpha = nil, nil, nil, nil
   f:SetParent(s.parent or Minimap)
   f:SetScale(s.scale or 1)
+  f:SetAlpha(s.alpha or 1)
   if s.strata then f:SetFrameStrata(s.strata) end
   if s.level then f:SetFrameLevel(s.level) end
   if s.fixedStrata then f:SetFixedFrameStrata(true) end
@@ -133,7 +138,7 @@ end
 layout = function()
   if not bar then return end
   local list = {}
-  for _, f in ipairs(sortedFrames()) do if f:IsShown() then list[#list + 1] = f end end
+  for _, f in ipairs(sortedFrames()) do if f:IsShown() then realSetAlpha(f, 1); list[#list + 1] = f end end
   local n = #list
   local dir = qol() and qol().Get("mmDir") or "auto"
   local vertical = dir == "top" or dir == "bottom"
@@ -184,9 +189,23 @@ local function placeCollector()
   else collector:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -232, -36) end
 end
 
+-- closes by itself (6.5.0, Discord netzero / lorixaine: "fade away or close after 5-10 seconds"): QoL "mmAutoClose" seconds
+-- without the mouse on the bar or the button (0 = stays open); a 1 s check only while the bar is open
+local idleTicker
+local function watchIdle()
+  if idleTicker then idleTicker:Cancel(); idleTicker = nil end
+  local secs = tonumber(qol() and qol().Get("mmAutoClose")) or 0
+  if secs <= 0 or not (C_Timer and C_Timer.NewTicker) then return end
+  local idle = 0
+  idleTicker = C_Timer.NewTicker(1, function()
+    if not bar:IsShown() then idleTicker:Cancel(); idleTicker = nil; return end
+    if bar:IsMouseOver() or (collector and collector:IsMouseOver()) then idle = 0 else idle = idle + 1 end
+    if idle >= secs then bar:Hide() end
+  end)
+end
 local function toggleBar()
   if bar:IsShown() then bar:Hide(); return end
-  scan(); layout(); bar:Show()
+  scan(); layout(); bar:Show(); watchIdle()
 end
 
 local function create()

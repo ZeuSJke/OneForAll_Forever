@@ -98,7 +98,7 @@ local function showBookRewardsPopup(frame)
     local head0=FLT.NewFS(p, nil,"OVERLAY","GameFontNormal"); head0:SetPoint("TOPLEFT",24,-90)
     head0:SetText((L["Turn in:"]:gsub(":%s*$",""))); head0:SetTextColor(FLT.TextC(1,0.82,0.20))
     local LIBRARIANS={
-      { side="Alliance", tc={0,0.25}, npc="Garion Wendell", place=N"Stormwind City, Mage Quarter", zone="Stormwind City", x=37.6, y=80.8 },
+      { side="Alliance", tc={0,0.25}, npc="Garion Wendell", place=N"Stormwind City, Mage Quarter", zone="Stormwind City", x=48.9, y=86.5 }, -- (6.4.1, Discord tyson_rp: 37.6 / 80.8 was the wrong spot; QuestieDB Forever)
       { side="Horde", tc={0.25,0.5}, npc="Owen Thadd", place=N"Undercity, Magic Quarter", zone="Undercity", x=73.4, y=33.0 },
     }
     local ry=-112

@@ -181,6 +181,25 @@ FLT.DUNGEON_REGISTRY["Scholomance"] = {
             },
             rewardSummary = "19,900 XP",
         },
+        -- the Alliance shamans' version in WoW Forever (6.6.0-beta3: QuestieDB Forever 97169, Dungeon Journal 2.1.8)
+        {
+            level = 60,
+            id = 97169,
+            liveXPFallback = 9950,
+            name = "The Darkreaver Menace",
+            requires = 58,
+            faction = "Alliance",
+            class = "SHAMAN",
+            pickup = "Eldrun Stormbreaker, Ironforge (47.1, 13.8)",
+            objective = "Use the Divination Scryer in the heart of the Great Ossuary's basement in the Scholomance. Defeat the spirits it brings forth, then Death Knight Darkreaver, and bring his head to Eldrun Stormbreaker in Ironforge.",
+            turnin = "Eldrun Stormbreaker, Ironforge",
+            rewardChoice = true,
+            rewardItems = {
+                {20134, "Skyfury Helm", 4},
+                {20133, "Skyfury Gauntlets", 4},
+            },
+            rewardSummary = "9,950 XP",
+        },
     },
     bosses = {
         {

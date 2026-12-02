@@ -6,6 +6,7 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
     location = "Blackrock Mountain",
     description = "The Dark Iron capital deep inside Blackrock Mountain. Emperor Dagran Thaurissan rules from the Imperial Seat, with Princess Moira Bronzebeard at his side.",
     icon = "Interface\\Icons\\INV_Hammer_15",
+    -- Rocknot's Ale (4295) left out in 6.6.0-beta2 (Discord fallenactual 30.11.2026, as Dungeon Journal): repeatable, never shown as done
     quests = {
         {
             id = 4081,
@@ -233,6 +234,7 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
         },
         {
             id = 7848,
+            notInForever = true, -- 6.6.0-beta2 (Discord fallenactual 30.11.2026, Dungeon Journal 2.1.3): not in WoW Forever yet
             liveXPFallback = 6600,
             name = "Attunement to the Core",
             level = 60,
@@ -277,6 +279,7 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
         },
         {
             id = 4083,
+            profession = { "Mining", 230 }, -- 6.6.0-beta2 (Discord 30.11.2026, Dungeon Journal 2.1.3)
             liveXPFallback = 5650,
             name = "The Spectral Chalice",
             level = 55,
@@ -299,19 +302,10 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             rewardSummary = "11,450 XP · 2g 65s",
         },
         {
-            level = 1,
-            id = 4295,
-            name = "Rocknot's Ale",
-            requires = 42,
-            faction = "Both",
-            pickup = "Private Rocknot, inside Blackrock Depths",
-            turnin = "Private Rocknot, inside Blackrock Depths",
-            rewardItems = {
-            },
-        },
-        {
             level = 60,
             id = 7604,
+            notInForever = true, -- 6.6.0-beta2 (Discord 30.11.2026): needs a Sulfuron Ingot from Molten Core, not in WoW Forever yet
+            profession = { "Blacksmithing", 0 },
             liveXPFallback = 6600,
             name = "A Binding Contract",
             requires = 60,
@@ -556,6 +550,7 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             npcID = 8983,
             displayID = 8759,
             loot = {
+                {273127, "Golem Heart", "Crafting Reagent", 2}, -- Dungeon Journal (user 25.11.2026)
                 {273113, "Blueprint: Master Forge", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
                 {11669, "Naglering", "Finger", 3},
                 {11819, "Second Wind", "Trinket", 3},

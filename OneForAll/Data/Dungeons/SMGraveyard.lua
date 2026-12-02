@@ -49,6 +49,7 @@ FLT.DUNGEON_REGISTRY["Scarlet Monastery: Graveyard"] = {
             npcID = 3983,
             displayID = 2044,
             loot = {
+                {252513, "Trapper's Leather Helm", "Head, Leather", 3}, -- Dungeon Journal (user 25.11.2026)
                 {7682, "Torturing Poker", "One-Hand, Dagger", 3},
                 {7683, "Bloody Brass Knuckles", "One-Hand, Fist Weapon", 3},
                 {274290, "Painwalker Buckler", "Off Hand, Shield", 3},
@@ -71,6 +72,7 @@ FLT.DUNGEON_REGISTRY["Scarlet Monastery: Graveyard"] = {
             displayID = 5230,
             rare = true,
             loot = {
+                {252513, "Trapper's Leather Helm", "Head, Leather", 3}, -- Dungeon Journal (user 25.11.2026)
                 {7689, "Morbid Dawn", "Two-Hand, Sword", 3},
                 {7690, "Ebon Vise", "Hands, Leather", 3},
                 {7691, "Embalmed Shroud", "Head, Cloth", 3},

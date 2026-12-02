@@ -3,7 +3,7 @@ local _, FLT = ...
 -- Quality of Life > World Map > Remove Fog ("mapFog", user 22.10.): the world map also shows the parts of a
 -- zone you have not explored yet. The game draws the explored parts (MapExplorationPin); after it did, the
 -- missing ones are drawn on the same pin from Data/MapOverlays.lua (own data from the Forever client
--- database), as visible as the slider says (mapFogAlpha, 0-100 %). Nothing runs while the option is off or the map is closed.
+-- database), as visible as the slider says (mapFogAlpha, 0-100 %). Nothing runs while the option (and the tint) is off or the map is closed.
 
 local pin, textures, used = nil, {}, 0
 local parsed = {} -- UiMapArtID -> overlays (the data string is read only when a map is opened)
@@ -37,13 +37,20 @@ local function fileSize(px) local s = 16; while s < px do s = s * 2 end; return 
 local function draw()
   for i = 1, used do textures[i]:Hide() end
   used = 0
-  if not (pin and FLT.QoL and FLT.QoL.Get("mapFog")) then return end
+  if not (pin and FLT.QoL) then return end
+  -- unexplored parts tinted (6.5.0, Discord c9monkey / wynter_rayne / pacokeks: "colored ... to make them more obvious");
+  -- beta5 (user 29.11.: "ich seh da keinen unterschied"): a tint draws them also without Remove Fog; beta16 (user 29.11.: like Leatrix
+  -- Maps, "mach mal so"): the map keeps its colours and only gets a cast of the chosen colour (blue = Leatrix' 0.6 / 0.6 / 1), not greyed
+  local tint = FLT.QoL.FOG_TINTS and FLT.QoL.FOG_TINTS[FLT.QoL.Get("mapFogTint") or "off"]
+  if not (FLT.QoL.Get("mapFog") or tint) then return end
   local map = pin.GetMap and pin:GetMap()
   local mapID = map and map.GetMapID and map:GetMapID()
   local artID = mapID and C_Map and C_Map.GetMapArtID and C_Map.GetMapArtID(mapID)
   local list = artID and overlaysOf(artID)
   if not list or #list == 0 then return end
   local alpha = (tonumber(FLT.QoL.Get("mapFogAlpha")) or 100) / 100 -- slider 0-100 % (user 01.11.)
+  local tr, tg, tb = 1, 1, 1
+  if tint then tr, tg, tb = tint[1], tint[2], tint[3] end
   local layers = C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(mapID)
   local idx = map.GetCanvasContainer and map:GetCanvasContainer() and map:GetCanvasContainer():GetCurrentLayerIndex() or 1
   local layer = layers and (layers[idx] or layers[1])
@@ -67,7 +74,7 @@ local function draw()
             t:SetSize(pw, ph); t:SetTexCoord(0, pw / fw, 0, ph / fh)
             t:ClearAllPoints(); t:SetPoint("TOPLEFT", pin, "TOPLEFT", o.x + TW * (k - 1), -(o.y + TH * (j - 1)))
             t:SetTexture(id, nil, nil, "TRILINEAR")
-            t:SetAlpha(alpha); t:Show()
+            t:SetVertexColor(tr, tg, tb); t:SetAlpha(alpha); t:Show()
           end
         end
       end

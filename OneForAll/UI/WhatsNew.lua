@@ -21,17 +21,32 @@ local NEWS_AUTO = true -- set true (and a new NEWS_ID) for the next release with
 -- 6.2.14 (user 23.11.): the dungeon tracker and OneForAll in colour (own window colours) - shown automatically once.
 -- 6.3.0 (user 27.11.: "1. sollte mit rein, sollte aber nicht aufploppen beim start"): only the gathering professions with the
 -- Trainers page - NOT shown automatically (NEWS_ID stays "6.2.14", so players who saw those news get no popup).
-local NEWS_ID = "6.2.14"
+-- 6.4.0 (user 28.11.: "Position auf der Dungeonkarte, TSM-Unterstuetzung", "Ja, aufploppen"): shown automatically once.
+-- 6.5.0 (user 29.11.: "Pawn + eigene Profile, Restock beim Haendler", "Ja, aufpoppen"): shown automatically once.
+-- 6.6.0: no news (NEWS_ID stayed 6.5.0).
+-- 6.7.0 (user 01.12.: "Armory > Characters, Planen fuer andere Charaktere, OFA-Reiter im Auktionshaus", "Ja, aufpoppen"): shown
+-- automatically once.
+local NEWS_ID = "6.7.0"
 
 -- images (optional): pictures in a row under the lines, each { tex, shown width, shown height, texcoord right,
 -- texcoord bottom } (made by tools/art/proc_news.py from the user's screenshots in source_images/news)
 -- qol = the Quality of Life group the button opens; shot = a screenshot behind a "Show me" button (user 09.11.):
 -- { texture, shown width, shown height, texcoord right, texcoord bottom } (tools/art/proc_news.py)
 local NEWS = {
-  { icon = "Interface\\Icons\\Trade_Herbalism", title = N"Gathering professions and trainers", tab = "professions", button = N"Open Professions",
+  { icon = "Interface\\Icons\\INV_Misc_GroupLooking", title = N"Your characters", tab = "armory", button = N"Open Armory",
     lines = {
-      N"Herbalism, Mining, Skinning and Fishing are in the Professions list (Lockpicking too, for rogues), each with a Skill-Up Helper: what you can gather from which skill, where to level each skill range with map buttons, and for Fishing what to cook along to level Cooking at the same time.",
-      N"New \"Trainers\" button on every profession: the four ranks with skill, level and cost, and which trainer of your faction teaches which rank.",
+      N"Armory > Characters: all your characters at a glance - level and experience with rested XP, gold, where they are, professions with their cooldowns, gear, reputation, bags and bank.",
+      N"A character is recorded when you log in with it; the bank when you open it.",
+    } },
+  { icon = "Interface\\Icons\\INV_Helmet_25", title = N"Plan for your other characters", tab = "armory", button = N"Open Armory",
+    lines = {
+      N"Gear Planner: the portraits under the character are your characters on this server and faction. Click one, and Suggested, Cheap Upgrades, the BiS List and the Gear Value work for that character - his gear, level, talents and professions.",
+      N"Every character has his own wishlist.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Coin_02", title = N"OFA tab in the auction house", tab = "qol", qol = "loot", button = N"Open Quality of Life",
+    lines = {
+      N"A new \"OFA\" tab at the bottom of the auction house: Cheap Upgrades, Suggested items and the wishlist of each of your characters, with slot, level range and filter. Click an item to see its listings and buy right there.",
+      N"The Cheap Upgrade Scan button is in this tab now. Quality of Life > Loot & Vendors > \"OFA tab in the auction house\" switches it off.",
     } },
 }
 

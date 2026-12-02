@@ -32,6 +32,7 @@ FLT.DUNGEON_REGISTRY["Upper Blackrock Spire"] = {
         },
         {
             id = 5127,
+            profession = { "Blacksmithing", 270 }, -- 6.6.0-beta2 (Dungeon Journal 2.1.3)
             liveXPFallback = 16600,
             name = "The Demon Forge",
             level = 60,
@@ -149,6 +150,7 @@ FLT.DUNGEON_REGISTRY["Upper Blackrock Spire"] = {
         },
         {
             id = 7761,
+            notInForever = true, -- 6.6.0-beta2 (Discord fallenactual 30.11.2026, Dungeon Journal 2.1.3): not in WoW Forever yet
             liveXPFallback = 6600,
             name = "Blackhand's Command",
             level = 60,

@@ -25,6 +25,7 @@ local PAD_RANGES = { 1, 240 }
 local function ranges() return (GetCVar and GetCVar("GamePadEnable") == "1") and PAD_RANGES or RANGES end
 local MAX_ROWS = 8
 local LEARN_DELAY, LOGIN_DELAY, TRAINER_DELAY = 4, 8, 0.8
+local LOGIN_CONFIRM = 12 -- 6.4.1: a second look after login before the popup (see LR.Check)
 
 local function Q() return FLT.QoL end
 local function enabled() return Q() and Q().Get("lowRank") and true or false end
@@ -166,10 +167,10 @@ local function update(e)
   for _, slot in ipairs(e.slots) do
     if ClearCursor then ClearCursor() end
     if pickup(e.newID) and (not GetCursorInfo or GetCursorInfo()) then
-      pcall(PlaceAction, slot)
+      -- counted when placing worked (6.4.1, Discord eth0s_: 12 buttons changed, "11 updated" - right after placing, the slot's
+      -- tooltip data can still name the old rank; the check that follows shows anything really left)
+      if pcall(PlaceAction, slot) then n = n + 1 end
       if ClearCursor then ClearCursor() end -- the old rank lands on the cursor: drop it
-      local _, now = GetActionInfo(slot)
-      if now and not FLT.IsSecret(now) and slotSpell(slot, now) == e.newID then n = n + 1 end
     end
   end
   if ClearCursor then ClearCursor() end
@@ -274,10 +275,23 @@ local function createPopup()
 end
 
 -- force: show the popup even for entries shown before (button "Check now", after Keep/Update)
-function LR.Check(force)
+function LR.Check(force, list)
   if inCombat() then LR.pending = true; return end
   LR.pending = false
-  current = LR.Scan()
+  current = list or LR.Scan()
+  -- 6.4.1 (Discord nitsujyn / toristorii: "Raptor Strike rank 1 > rank 6" on every login, on many characters): right after login
+  -- the bars can still report a spell's first rank. The login check looks twice and shows only what both looks found.
+  if force == "login" and #current > 0 and C_Timer and C_Timer.After then
+    local first = {}
+    for _, e in ipairs(current) do first[key(e)] = true end
+    C_Timer.After(LOGIN_CONFIRM, function()
+      if not enabled() or inCombat() then return end
+      local both = {}
+      for _, e in ipairs(LR.Scan()) do if first[key(e)] then both[#both + 1] = e end end
+      LR.Check(nil, both)
+    end)
+    return
+  end
   if #current == 0 then
     if popup and popup:IsShown() then popup:Hide() end
     if force == "button" then msg(L["No low spell ranks on your action bars."]) end
@@ -296,12 +310,12 @@ end
 -- Timing
 -- ---------------------------------------------------------------------------
 local trainerOpen, token = false, 0
-local function later(delay)
+local function later(delay, how)
   token = token + 1
   local my = token
   if C_Timer and C_Timer.After then
-    C_Timer.After(delay, function() if my == token and enabled() and not trainerOpen then LR.Check() end end)
-  elseif enabled() and not trainerOpen then LR.Check() end
+    C_Timer.After(delay, function() if my == token and enabled() and not trainerOpen then LR.Check(how) end end)
+  elseif enabled() and not trainerOpen then LR.Check(how) end
 end
 
 local ev = CreateFrame("Frame")
@@ -321,7 +335,7 @@ local function onEvent(_, event)
     return
   end
   if not enabled() then return end
-  if event == "PLAYER_LOGIN" then later(LOGIN_DELAY)
+  if event == "PLAYER_LOGIN" then later(LOGIN_DELAY, "login")
   elseif event == "SPELLS_CHANGED" or event == "LEARNED_SPELL_IN_TAB" or event == "PLAYER_LEVEL_UP" then
     learned = true
     if not trainerOpen then later(LEARN_DELAY) end

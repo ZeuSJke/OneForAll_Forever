@@ -72,6 +72,156 @@ and add the file to OneForAll.toc before UI\MainFrame.lua.
 Changelog (newest first)
 ========================
 
+6.7.1 - OFA tab without Auctionator / TSM
+=========================================
+- The OFA tab did not show in the auction house for players without Auctionator or TradeSkillMaster ("Cannot anchor to
+  itself").
+- That tab now keeps the same gap as the game's tabs (it ran into "Auctions").
+
+6.7.0 - Characters overview, plan for your other characters, OFA tab in the auction house, BiS in tooltips
+==========================================================================================================
+- Armory > Characters (new): every character of your account, grouped by realm with the realm's gold. Each card shows level,
+  an XP bar (purple experience, blue rested XP; rested XP of characters not logged in is estimated), gold, when you last played
+  and a mark when a profession cooldown is ready. A click shows the details: gold, experience, where, professions with their
+  cooldowns, the equipped gear, reputation by group, bags and bank (as of the last bank visit). A character is recorded when you
+  log in with it; "Forget" takes one off the list.
+- Gear Planner: plan for your other characters - portraits of your characters on this server and faction under the character.
+  A click plans for that one: his gear, class, level, spec and weights, professions, Suggested, Cheap Upgrades, BiS List and the
+  Gear Value. Wishlists are kept per character. While you plan for another character, bags, the loot roll window and the
+  tracker show no upgrade arrows.
+- Auction house: a new "OFA" tab (in the same row as Auctionator's and TSM's tabs): your characters on the left, Cheap
+  Upgrades, Suggested items and the wishlist, slot, level range, the Gear Planner's filter, highest price and a refresh arrow;
+  "Buy" (or a double-click) shows the item's listings inside the tab - click one, accept, bought. The Cheap Upgrade Scan button
+  moved into this tab (with running dots while it waits for the server). Nothing of it runs once the auction house is closed.
+- Quality of Life: the option "Cheap Upgrade Scan button" is now "OFA tab in the auction house". New option "BiS lists"
+  (Tooltips, on): an item's tooltip shows for which classes and specs it is BiS in the pre-raid lists (BiS, 2nd ... 5th BiS in
+  item quality colours, your class first, a class with all its specs in one line); the list is picked next to it.
+- BiS List: a slot button ("All slots" / "Hands" ...) shows one slot at a time; a click on a slot of the character picks it too.
+- Armory sets: Dungeon Set 2 (Tier 0.5) in its WoW Forever versions, one set per spec, with Forever's pieces, set bonuses and the
+  quest of each piece. Krol'dok Battlegear and Defias Enforcer's Garb (Alcaz Prison) complete with names, set bonuses and
+  sources; Violet Sorcerer's Vestments obtainable (its three trash drops are in the City of Dalaran loot too). PvP sets and the
+  Rank 14 weapons are obtainable in WoW Forever (the Gear Planner does not suggest them).
+- Fixed: Gear Planner lists could stay on "Loading..." when another list was being worked out at the same time; drop-down
+  buttons in the options widen for long choices.
+- Data: Petopia - Tainted Hyjal Bear teaches Swipe rank 4.
+
+6.6.0 - Dungeon map: quest givers, rares, City of Dalaran floors, paths (beta); Skill-Up Helper fixes
+====================================================================================================
+Dungeon map
+- Quest givers inside a dungeon ("!" a quest to take, "?" one to hand in, grey when done) and quest objects (Spectral Chalice,
+  Franclorn's monument ...) with their quests in the tooltip, and rare mobs that are not on the boss list. Only quests you can do
+  (your side, class, race) count.
+- City of Dalaran: the map switches between its floors with your height - Towers, Streets and the Underbelly (sewers) - and shows
+  only the rooms of your floor (floors from Forever Simple World Map by Tarolg). The entrance is on the map now.
+- Razorfen Kraul: only the bramble area on black like the other maps - no more tilted brown ground around it.
+- Blackfathom Deeps: Lorgus Jett's pin moved to where he really is (west of Baron Aquanis).
+- Paths (beta, off by default): the usual way through the dungeon - a gold line for the main way past the bosses, thinner lines
+  for side ways. Classic dungeons exact; the new WoW Forever dungeons approximate (not yet Blackmaw Hold, Maraudon, Stratholme,
+  Dire Maul North). Switch: the map's cog menu "Show path (beta)" or Quality of Life > Dungeons. Paths from Forever Dungeon Routes
+  by Checkov23 (MIT).
+Dungeons
+- Dungeon quests: "Not in WoW Forever yet" for Attunement to the Core, A Binding Contract (Blackrock Depths) and Blackhand's
+  Command (Upper Blackrock Spire); The Spectral Chalice needs Mining 230, The Demon Forge Blacksmithing 270 - shown as unavailable
+  with the reason and not counted. Rocknot's Ale (repeatable) is no longer listed.
+- Blackmaw Hold: the rare Mopes with his two drops; Sabella No-Eyes is a rare. Sunken Temple: the Avatar of Hakkar is optional.
+  Scholomance: The Darkreaver Menace for Alliance shamans. Five boss drops added; three new Forever quests got their minimum level.
+- Run tracker: bosses skipped because one further on was killed first now fill the visible rows, so the set number of bosses shows.
+- Loot rolls list: after the result the item's rolls stay unfolded for 10 seconds before they fold.
+Skill-Up Helper
+- Blacksmithing, Leatherworking and Tailoring use the WoW Forever learn levels again - about 200 recipes were planned 25 points too
+  late (the Classic trainer levels had been put on top since 6.4.1), e.g. Bolt of Runecloth at 205 instead of 250.
+- No more recipes that are already grey (Bolt of Runecloth, Solid Weightstone, Cured Heavy Hide ...): the recipe colours always stay
+  as the game has them.
+- Leather (Light, Medium, Heavy, Thick, Rugged) is bought, no longer made from the leather below it (also in the Crafting List) -
+  a cheap scrap price had turned Thick Leather into tens of thousands of Ruined Leather Scraps on the shopping list.
+Other
+- Loot roll windows: Need / Greed / Pass react again (since 6.5.0 the whole roll window had become a handle for moving it). With
+  "Move Blizzard windows" the roll windows are moved by their item picture.
+- Bagnon: the green upgrade arrow (yellow for a lighter armor type) shows on its bag items too.
+- Info bar: the Professions tab's tooltip lists your professions in green with skill and current cap (e.g. Herbalism 158 / 225).
+- Trainer window: Lightwell is no longer listed for priests (removed in WoW Forever).
+- Library Books: "Ataeric: On Arcane Curiosities" is no longer marked as unavailable.
+- Data: QuestieDB, talents and client data of 30.11.
+
+6.5.0 - Pawn and your own weights, Restock at merchants
+======================================================
+New options are off until you switch them on (Quality of Life), except "Value by auction price".
+Gear Value and Pawn
+- Own weights: as many profiles as you like, each with a name ("Profiles" in the editor: switch, "+ New profile", delete - also
+  the last one; with none the spec list offers "Add custom weights..."). Your old custom weights are profile 1.
+- Import from Pawn / Export to Pawn: a Pawn scale ( Pawn: v1: "Name": Agility=2.5, ... ) becomes a profile with its name, and back.
+- With Pawn installed: its scales are read live and listed as "Pawn: <name>" in the spec menus (Gear Planner, info bar) and in
+  "Show other specs"; a change in Pawn counts at once. The "Pawn" switch at the bottom right of the Gear Planner lets your specs
+  take Pawn's scale of the same name ("Hunter: Beast Mastery" for Beast Mastery). Without Pawn the switch is not shown.
+- Tooltip line like Pawn: "<spec or profile in class colour>: <green arrow> +35%" (red and -12% for a downgrade); "(overall ...)"
+  stays when switched on; the set bonus line is indented and names its reason.
+- Quality of Life > Tooltips > "Show other specs": more specs or profiles as extra lines under your active spec's line.
+Quality of Life
+- Restock at merchants (Loot & Vendors > Merchants): a list per character with the amount to keep (Ankhs, arrows, food ...); at
+  every merchant that sells it for gold OneForAll buys exactly what is missing, after selling your junk. Shift skips it.
+- Full bags helper: "Value by auction price" (on) - an item that sells well at the auction house is no longer suggested first.
+- Leftover quest items (Loot & Vendors > Full bags): "Scan bags" lists quest items of finished quests; the X deletes them (asked
+  first), their tooltip says "Quest done - you can delete this".
+- World Map > Exploration: "Tint unexplored areas" gives the unexplored parts a colour cast (Blue like Leatrix Maps), also without
+  Remove Fog.
+- Minimap button collector: "Bar closes after" 5, 10 or 15 seconds without the mouse on it.
+- The game's loot roll windows (Need / Greed) can be moved and keep their place ("Move Blizzard windows").
+- A Click Casting button in the spellbook's title bar opens the game's Click Casting window next to the spellbook.
+- Info bar: Profession cooldowns - Transmutes, Mooncloth, Salt Shaker ... of all your characters.
+More
+- Talent planner: the point order (the order you click the talents) as a row of icons under the trees, saved with the preset.
+- Dungeons & Raids: rare and optional bosses get a silver ring and "Rare" / "Optional" next to their level.
+- Skill-Up Helper: right-click a step or its small X to leave that recipe out; "Left out: N" brings them back. Learn levels that
+  were only estimates follow the trainers' own requirement (about 200 recipes were 25 points too low).
+- Crafting List: materials vendors have only a few of (Bruiseweed, Briarthorn ...) go to the auction house shopping list.
+- Many more quest, NPC and item names translated (German, French, Spanish, Portuguese): about 2500 names per language were missed.
+Fixes
+- Item counts in the bags were always 0 on this client: fixes the buff reminder's "none in bags", the Gear Value's two-of-a-kind
+  check and the Favor calculator's own materials. Merchant prices are read again for the Skill-Up Helper; the Crafting List /
+  Skill-Up Helper "Buy" buttons buy whole packs.
+- Check low spell ranks: no more false popup at login; "Update all" counts right.
+- Dungeon tracker: a boss seen alive again after an unnoticed reset starts a new run; boss loot keeps its quality colour.
+- Your position in dungeons: works in dungeons high above the flight masters (Hall of Thanes).
+- Error "QoL.lua: invalid capture index" on German and other clients with the loot feed.
+- Disenchant value no longer flickers; Skyborne Ley Lines keep their own switch per race; Gear Planner suggestions only from your
+  faction; Dungeon Sets 1 and 2 belong to one class each; librams, idols and totems in the planner's ranged slot.
+- Razorfen Kraul dungeon map without the blurred outdoor ground; Garion Wendell's map spot; Tabetha's Task is a Horde mage quest.
+- Data: QuestieDB, BiS lists and hunter pet teachers of 29.11.
+
+6.4.0 - Your position in dungeons, TradeSkillMaster prices
+==========================================================
+Dungeon map
+- Your position inside dungeons: press M in a dungeon and a small dungeon map opens with an arrow that shows where you are and
+  where you look (on by default). The game hides your position there; OneForAll works it out from the distances the navigation
+  arrow gives to a few flight masters around the dungeon, and the view from where it puts them on the screen (when none is in
+  front of you, the arrow follows the way you walk). The floor you are on stays bright, the floors above and below are dimmed
+  (room heights from Forever Simple World Map by Tarolg, with his agreement). While the map is open the navigation arrow cannot
+  show your quest or waypoint; both come back when it closes. /ofa dpos shows what it measures, for reports.
+- New Quality of Life option "Smaller dungeon map" (World Map > Dungeons, on by default): M in a dungeon opens only the map
+  in its own small window - drag it by its title, size it at the corner (both kept); it stays open while you play until you close
+  it or leave the dungeon. A boss click opens its loot in OneForAll.
+- A cog left of "World map" on the dungeon map opens "Show own position" and "Smaller dungeon map" (the same settings as in
+  Quality of Life). Boss pictures, the entrance and your arrow shrink with a small map.
+Auction prices
+- Prices now also come from TradeSkillMaster (with its desktop app): everything that used Auctionator's prices works with TSM
+  alone too - Skill-Up Helper, Profit, Crafting List, Disenchant value, the dungeon tracker's loot value, Cheap Upgrades and the
+  Favor calculator. TSM's price is the cheapest buyout of its last snapshot (its market value when there is none).
+- New Quality of Life option "Auction prices from" (Loot & Vendors): Auto (default) = the fresher price - Auctionator's when you
+  scanned with it within the last hour, else TSM's; or TSM / Auctionator first. Open windows follow a switch at once.
+- Shopping lists: with TSM the button is "Copy for TSM" and shows the list as one search with the amounts
+  ("Name/exact/x20;...") to paste into TSM's Browse tab.
+Gear Value
+- With a two-hander worn, a one-hand weapon (or shield / held item) is compared together with the best item for the other hand
+  from your bags or bank (as seen at your last bank visit) against the two-hander; the tooltip names the partner. The bag arrows
+  and the dungeon tracker use the same comparison.
+- The grey note after OFA's Upgrade / Downgrade sits on its own line, so the tooltip does not get so wide.
+Fixes
+- Loot rolls and the run history: player names are in their class colour again (WoW Forever names carry a surname).
+- Minimap button bar: buttons that fade themselves out no longer stay blank in the bar. Thanks to fleonard.
+- Noteworthy changes: your position in dungeons and TradeSkillMaster prices (shown once).
+- Data: QuestieDB updated (quest pins, rewards, reagent sources), BiS lists from wowtbc.gg updated.
+- "New" marks: the ones of 6.3.0 are gone (from now on they stay for one release).
+
 6.3.0 - Gathering professions, Trainers, Merchant's Favor calculator
 ====================================================================
 From now on every release is a new minor version (6.3.0, 6.4.0 ...), hotfixes count up the last number (6.3.1).
