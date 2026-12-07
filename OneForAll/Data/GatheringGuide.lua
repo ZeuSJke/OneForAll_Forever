@@ -44,6 +44,8 @@ FLT.GATHER_GUIDE = {
     nodes = {
       {2770, 1}, {2771, 65}, {3340, 65}, {2775, 75}, {4278, 75}, {2772, 125}, {5833, 150}, {2776, 155}, {3858, 175},
       {7911, 230}, {11370, 230}, {10620, 245},
+      -- the same ore from the richer vein (6.10.0-beta14, user 06.12.2026: "gibt es nicht auch rich thorium?"); vein = its name in the tooltip
+      {10620, 275, vein = N"Rich Thorium Vein"},
     },
     steps = {
       { 1, 65, items = {2770}, A = {"Elwynn Forest", "Dun Morogh", "Zephras Isle"}, H = {"Durotar", "Mulgore", "Tirisfal Glades", "Zephras Isle"},

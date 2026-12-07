@@ -199,10 +199,10 @@ local function memberCanTake(unit, name, q)
   if lvl and lvl > 0 and q.required and lvl < q.required then return false end
   local faction = UnitFactionGroup and FLT.Str((UnitFactionGroup(unit)))
   if faction and q.side and q.side ~= "Both" and q.side ~= "Neutral" and q.side ~= faction then return false end
-  if q.class and UnitClass then
+  if (q.class or q.classes) and UnitClass then
     local _, token = UnitClass(unit)
     token = FLT.Str(token)
-    if token and token ~= q.class then return false end
+    if token and FLT.QuestClassOK and not FLT.QuestClassOK(q, token) then return false end
   end
   return true
 end

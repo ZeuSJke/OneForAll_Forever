@@ -22,6 +22,22 @@ local function realFn(name) return Who[name] or function(...) local fn = _G[name
 local UnitClass, UnitLevel = realFn("UnitClass"), realFn("UnitLevel")
 local GetInventoryItemLink, GetInventoryItemID = realFn("GetInventoryItemLink"), realFn("GetInventoryItemID")
 local function CDB() if Who.DB then return Who.DB() end return OneForAllCharDB end
+-- Compared with a GEAR SET instead of what is worn (6.11.0-beta7, see "Gear sets" below): baseGear[slot] = the set's item string
+-- (false = the set has nothing there, nil = not a slot of sets: shirt, tabard). Everything below reads the worn gear through these two.
+local baseGear
+do
+  local link, id = GetInventoryItemLink, GetInventoryItemID
+  GetInventoryItemLink = function(unit, slot)
+    local l = baseGear and baseGear[slot]
+    if l ~= nil then return l or nil end
+    return link(unit, slot)
+  end
+  GetInventoryItemID = function(unit, slot)
+    local l = baseGear and baseGear[slot]
+    if l ~= nil then return l and tonumber(l:match("item:(%d+)")) or nil end
+    return id(unit, slot)
+  end
+end
 local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
@@ -121,7 +137,10 @@ local function buildWeights()
   local w, name, sc = weightsFor(type(CDB()) == "table" and CDB().gearSpec or nil)
   if not w then return end
   W, specName, fromPawnScale = w, name, sc
-  wipe(values); resetWorn(); wipe(alt)
+  -- the gear set the Gear Planner compares with (GV.SetBase), nil = what is worn
+  local _, set = GV.Base()
+  baseGear = set and GV.SetGear(set) or nil
+  wipe(values); resetWorn(); GV._setWorn(); wipe(alt)
 end
 function GV.SpecName() if not W then buildWeights() end return specName end
 -- the weights of a spec (nil = the active one) at the player's level, as the Value would use them
@@ -399,6 +418,37 @@ local function weaponSpeed(id)
   return s or nil
 end
 
+-- ranged hit is not in GetItemStats (6.9.0-beta1, Discord haroooo 04.12.: Trueaim Gauntlets "Improves your chance to hit with
+-- ranged weapons by 3.0%" - /dump C_Item.GetItemStats showed only the armor and "+1 Weapon Damage"): for hunters it is read once
+-- from the item's tooltip and counts as hit (other classes do not gain from it). The line in the client's language (beta2, user
+-- 04.12.: "Nur im englischen geht das?" - German / French / Spanish texts from Wowhead Forever; Portuguese is not known yet)
+local RANGED_HIT = {
+  "chance to hit with ranged weapons by ([%d%.,]+)%%",
+  "Trefferchance mit Distanzwaffen um ([%d%.,]+)%%",
+  "Augmente de ([%d%.,]+)[^%d%%]-%% vos chances de toucher avec les armes à distance", -- (any kind of space before the %)
+  "Aumenta un ([%d%.,]+)[^%d%%]-%% tu probabilidad de golpear con armas a distancia",
+}
+local rangedHits = {}
+-- returns the % (nil = none) and whether the tooltip could be read (false: the item's Value is not kept yet, beta3)
+local function rangedHit(id)
+  local v = rangedHits[id]
+  if v ~= nil then return v or nil, true end
+  if not (type(C_TooltipInfo) == "table" and C_TooltipInfo.GetItemByID) then return nil, true end -- (no such API: nothing to wait for)
+  local data = C_TooltipInfo.GetItemByID(id)
+  if not (data and data.lines and data.lines[1]) then return nil, false end -- no data yet: asked again next time
+  v = false
+  for _, line in ipairs(data.lines) do
+    local t = FLT.Str(line.leftText) or ""
+    for i = 1, #RANGED_HIT do
+      local p = t:match(RANGED_HIT[i])
+      if p then v = tonumber((p:gsub(",", "."))) or false; break end
+    end
+    if v then break end
+  end
+  rangedHits[id] = v
+  return v or nil, true
+end
+
 -- class-only items ("Classes: Warlock"): no Value for other classes (user 23.10.: arrow on a warlock item for a priest)
 local classPat
 local function forMyClass(id)
@@ -523,6 +573,11 @@ local function itemValue(id, slot, link)
   if not stats then return nil end
   local _, _, _, _, _, cid, sub = GetItemInfoInstant(id)
   v = score(stats, slot, id, cid == 2 and sub == 19)
+  if select(2, UnitClass("player")) == "HUNTER" then -- (the client's stats table is left as it is)
+    local rh, known = rangedHit(id)
+    if rh then v = v + rh * math.max(W.hit or 0, W.shit or 0) end
+    if not known then return v, true end -- tooltip not loaded yet: not cached (2nd value = open), so the ranged hit is not lost
+  end
   cache[key] = v
   return v
 end
@@ -536,8 +591,9 @@ local function wornValue(slot)
   if not link then worn[slot] = 0; return 0 end
   link = bare(link)
   local id = tonumber(link:match("item:(%d+)"))
-  v = id and itemValue(id, slot, link)
-  if v then worn[slot] = v end
+  local open
+  if id then v, open = itemValue(id, slot, link) else v = nil end
+  if v and not open then worn[slot] = v end
   return v
 end
 
@@ -551,6 +607,7 @@ end
 -- sets with plain stat bonuses (from the client). Putting an item on can lose a bonus of the worn set (3/5 -> 2/5) or
 -- complete one: the Value of the bonuses before and after counts into the change. Procs are not in the data.
 local setWorn -- [setID] = pieces worn; nil = count again (gear changed)
+GV._setWorn = function() setWorn = nil end
 local function wornSets()
   if setWorn then return setWorn end
   setWorn = {}
@@ -788,7 +845,9 @@ function GV.Change(id, link)
   if not base or base <= 0 then
     -- nothing (of Value) worn there: "new", with the % when there is other gear to compare with
     -- 9th value: an item is worn there, it only has no Value (not "slot empty")
-    if v <= 0 then return "same" end
+    -- beta20 (user 07.12.2026: "bei slot empty soll das auch so angezeigt werden, anstatt 'about the same value'"): an EMPTY slot -
+    -- any item is one more, also one without Value for this spec (no %); only a worn item without Value against another one is "same"
+    if v <= 0 then if wornThere then return "same" end return "new" end
     return "new", tot and tot > 0 and v / tot * 100 or nil, nil, nil, nil, nil, nil, nil, wornThere
   end
   if not tot or tot <= 0 then return nil end
@@ -810,9 +869,15 @@ local OFA = "|cffc8961eOFA|r "  -- dark yellow (user 16.10.)
 -- 6.5.0-beta18 (user 29.11.: "Tooltip von Pawn besser ... OFA weg lassen, stattdessen den jeweiligen spec ... in klassenfarbe ... der pfeil
 -- von pawn ... das wort Upgrade kann dann auch weg"): "<spec or profile>: <arrow> +35%"; up = the client's own bag upgrade arrow
 -- (atlas bags-greenarrow, in the Forever client - nothing of Pawn), down = our red arrow
-local UP = "|A:bags-greenarrow:16:15|a"
+-- beta10 (user 06.12.2026: "die gleichen pfeile verwenden nur unterschiedliche farben im tooltip"): the client's arrow exists in
+-- green only, so both are our own pair of ONE shape now (tools/art/arrows.py tip_arrow) - green: the spec in use, blue: another spec;
+-- 12 px (beta11, user: "die pfeile sind mir zu gross" at 16 - the picture fills its whole square, the client's arrow had a margin)
+local UP = "|T" .. ASSET .. "icon_tip_up_green:12:12:0:0|t"
 local DOWN = "|T" .. ASSET .. "icon_arrow_down:16:16:0:0|t"
 GV.UP, GV.DOWN = UP, DOWN
+-- blue: an upgrade for a spec that is not in use, against its gear set (6.11.0-beta9, user 06.12.2026: "da ist der pfeil aber nicht
+-- blau") - the same arrow as on the bag item
+local UP_BLUE = "|T" .. ASSET .. "icon_tip_up_blue:12:12:0:0|t"
 local nameLine -- (below)
 -- while the Gear Planner plans for another character his name comes first (beta6: "Smoergi Temp - Beast Mastery")
 local function who()
@@ -825,7 +890,9 @@ end
 GV.WISH = OFA .. "|T" .. ASSET .. "icon_star:16:16:0:0:64:64:0:64:0:64:255:209:64|t " -- the word "Wishlist" is added where shown (translated)
 -- tooltip: green "<spec>: <arrow> +30%", red "<spec>: <arrow> -12%" (Pawn's look since 6.5.0-beta18; before "OFA Upgrade: 30%");
 -- Quality of Life switch "gearValue", on by default (user 16.10.)
-local function drawLine(tt, id, itemLink, label, compact)
+local function drawLine(tt, id, itemLink, label, compact, blue)
+  local up, ur, ug, ub = UP, 0.25, 1, 0.25
+  if blue then up, ur, ug, ub = UP_BLUE, 0.45, 0.72, 1 end
   local _, _, _, loc, _, cid, sub = GetItemInfoInstant(id)
   if not (loc and FLT.GEAR_LOC_SLOTS and FLT.GEAR_LOC_SLOTS[loc]) or not FLT.GearCanUse(loc, cid, sub) then return end
   local kind, pct, slot, sKind, sPct, sd, iPct, siPct, wornThere, partner, hand, inBank = GV.Change(id, itemLink)
@@ -833,7 +900,7 @@ local function drawLine(tt, id, itemLink, label, compact)
   -- with two slots (rings, trinkets, dual wield): which worn item it is compared with (user 17.10.)
   -- only for upgrades: a downgrade replaces nothing (user 22.10.)
   local link = kind == "up" and slot and GetInventoryItemLink("player", slot)
-  local which = link and link:match("%[(.-)%]")
+  local which = link and (link:match("%[(.-)%]") or (GetItemInfo and GetItemInfo(link))) -- (a gear set's item is a bare item string)
   which = which and ("  |cffb0b0b0" .. string.format(L["(replaces %s)"], which) .. "|r") or ""
   -- two-hander worn (6.4.0-beta4): with which item from the bags the pair was compared, or that it was compared alone
   if partner then
@@ -856,7 +923,7 @@ local function drawLine(tt, id, itemLink, label, compact)
     local shown, more = p, ""
     if ip and mode == "item" then shown = ip
     elseif ip and mode == "both" then shown, more = ip, " " .. string.format(L["(overall %s%%)"], GV.Pct(p)) end
-    if k == "up" then tt:AddLine(lab .. UP .. "+" .. GV.Pct(shown) .. "%" .. more, 0.25, 1, 0.25)
+    if k == "up" then tt:AddLine(lab .. up .. "+" .. GV.Pct(shown) .. "%" .. more, ur, ug, ub)
     elseif k == "down" then tt:AddLine(lab .. DOWN .. " -" .. GV.Pct(shown) .. "%" .. more, 1, 0.3, 0.3) end
     -- the grey note in brackets on its own line below (6.4.0-beta5, user 27.11.: "sonst wird der tooltip so gross")
     note(extra)
@@ -864,7 +931,7 @@ local function drawLine(tt, id, itemLink, label, compact)
   if kind == "new" then
     -- no "item against item" here: against a Value of 0 there is no %; the whole gear's % when there is one
     if pct then line("up", pct, "  |cffb0b0b0" .. (wornThere and L["(worn item has no value for you)"] or L["(slot empty)"]) .. "|r")
-    else tt:AddLine(label .. UP .. " " .. (wornThere and L["(worn item has no value for you)"] or L["(slot empty)"]), 0.25, 1, 0.25) end
+    else tt:AddLine(label .. up .. " " .. (wornThere and L["(worn item has no value for you)"] or L["(slot empty)"]), ur, ug, ub) end
     return
   end
   -- about as good as the worn item (less than 0.1 % of the whole gear): a grey line instead of none, so it is clear it was
@@ -901,7 +968,8 @@ function GV.OtherSpecs()
   return out
 end
 -- runs fn with the weights of another spec / profile (their own caches; the active one is untouched)
-function GV.WithSpec(key, fn)
+-- set (6.11.0-beta7): a GV.Sets() entry - compared with that gear set's items instead of what is worn (caches per spec and set)
+function GV.WithSpec(key, fn, set)
   if not W then buildWeights() end
   local pick = tonumber(key:match("^s(%d)$")) or (key:sub(1, 5) == "pawn:" and key) or nil
   local pn = tonumber(key:match("^p(%d+)$"))
@@ -911,19 +979,22 @@ function GV.WithSpec(key, fn)
     if type(pick) ~= "table" then return end
   end
   if not pick then return end
-  local c = alt[key]
+  local ck = set and (key .. "@" .. set.name) or key
+  local c = alt[ck]
   if not c then
     c = { values = {}, worn = {} }
     c.W, c.name = weightsFor(pick)
     if not c.W then return end
-    alt[key] = c
+    alt[ck] = c
   end
-  if c.gen ~= GV.gen then wipe(c.worn); c.gearSum = nil; c.gen = GV.gen end
-  local sW, sN, sV, sWo, sS = W, specName, values, worn, gearSum
+  if c.gen ~= GV.gen then wipe(c.worn); c.gearSum = nil; c.setWorn = nil; c.gen = GV.gen end
+  local sW, sN, sV, sWo, sS, sB, sSW = W, specName, values, worn, gearSum, baseGear, setWorn
   W, specName, values, worn, gearSum = c.W, c.name, c.values, c.worn, c.gearSum
+  if set then baseGear, setWorn = GV.SetGear(set), c.setWorn end
   local ok = pcall(fn)
   c.gearSum = gearSum
-  W, specName, values, worn, gearSum = sW, sN, sV, sWo, sS
+  if set then c.setWorn = setWorn end
+  W, specName, values, worn, gearSum, baseGear, setWorn = sW, sN, sV, sWo, sS, sB, sSW
   return ok
 end
 -- "Hunter: Beast Mastery" -> "Beast Mastery": Pawn's scale names start with the class (6.5.0-beta23, user 29.11.: "schoener waere es ohne
@@ -934,15 +1005,434 @@ local function noClass(name)
   return name
 end
 GV.NoClass = noClass
-nameLine = function(name)
+-- note: grey, in brackets behind the name (the gear set a line compares with)
+nameLine = function(name, note)
   name = noClass(name)
   local _, cls = UnitClass("player")
   local c = cls and type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[cls]
   local hex = c and (c.colorStr or string.format("ff%02x%02x%02x", (c.r or 1) * 255, (c.g or 1) * 255, (c.b or 1) * 255)) or "ffc8961e"
-  return "|c" .. hex .. name .. ":|r "
+  return "|c" .. hex .. name .. (note and ("|r |cffb0b0b0(" .. note .. ")|r|c" .. hex) or "") .. ":|r "
+end
+-- ===== Gear sets (6.11.0-beta13, user 06.12.2026) =====
+-- OUR OWN gear sets (Armory > Gear Sets, UI/GearSets.lua). beta7-beta12 hung specs on the sets of the game's equipment manager; user
+-- 21:59: "je laenger ich mich damit beschaeftige desto weniger gefaellt mir der gearplanner von blizzard ... das ganze selbst planen" -
+-- decided: only items the player owns, an Equip button, the link to the game's manager removed.
+-- OneForAllCharDB.gearSets = { { name, icon, specs = { [key] = true }, items = { [slot] = item string / false } }, ... } (keys as
+-- GV.OtherSpecs). EMPTY MEANS EMPTY (beta15, user 07.12.2026: "ich will B, das macht item-rack auch so. leer soll leer sein"): a
+-- slot without an item is a slot the set wears nothing on - compared with "nothing", taken off by Equip, and the set only counts
+-- as worn when the character has nothing there either (beta13-14: such a slot was left alone and the worn item counted).
+-- A (set, spec) pair is one tooltip line that compares with the SET's item in the slot - it replaces "Show other specs"
+-- as soon as one set has a spec; the spec in use is always compared with what is worn. A bag item that is an upgrade only for such
+-- a pair gets a blue arrow (GV.OtherUp, GearMarks). The Gear Planner can compare with a pair (GV.SetBase). Only for the logged-in
+-- character (not while planning for another one).
+local pairList, pairGen
+local SET_SLOTS = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 } -- the character window's order; no shirt, no tabard
+GV.SET_SLOTS = SET_SLOTS
+local ICON_SLOTS = { 16, 5, 1, 18, 7 }
+local function setDB(create)
+  local db = OneForAllCharDB
+  if type(db) ~= "table" then return nil end
+  local t = db.gearSets
+  if type(t) ~= "table" then if not create then return nil end t = {}; db.gearSets = t end
+  -- beta7-beta12 kept [name] = { specs, items } for the game's sets: they become sets of ours
+  if next(t) ~= nil and t[1] == nil then
+    local list = {}
+    for name, e in pairs(t) do
+      if type(name) == "string" and type(e) == "table" then
+        list[#list + 1] = { name = name, specs = type(e.specs) == "table" and e.specs or {}, items = type(e.items) == "table" and e.items or {} }
+      end
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    t = list; db.gearSets = t
+  end
+  return t
+end
+local EMPTY = {}
+function GV.Sets()
+  if Who.Data and Who.Data() then return EMPTY end
+  return setDB() or EMPTY
+end
+-- something about the sets changed: the pairs, every Value that compares with a set, the arrows; listeners (the Gear Sets page)
+local setWatch = {}
+function GV.OnSets(fn) setWatch[#setWatch + 1] = fn end
+-- a set as GearValue compares with it: every slot of sets, its item string or false (empty)
+local gearOf = setmetatable({}, { __mode = "k" })
+function GV.SetGear(set)
+  local t = gearOf[set]
+  if not t then
+    t = {}
+    for _, slot in ipairs(SET_SLOTS) do t[slot] = set.items[slot] or false end
+    gearOf[set] = t
+  end
+  return t
+end
+local inSet -- [item sig] = true for every item of a set (the bag mark); nil = list again
+local function setsChanged()
+  wipe(gearOf)
+  pairList = nil; inSet = nil; W = nil; GV.gen = (GV.gen or 0) + 1
+  if FLT.GearMarks and FLT.GearMarks.Refresh then FLT.SafeCall("GearMarks", FLT.GearMarks.Refresh) end
+  for _, fn in ipairs(setWatch) do FLT.SafeCall("GearSets", fn) end
+  if FLT.InfoBar and FLT.InfoBar.Refresh then FLT.InfoBar.Refresh("gearsets") end
+end
+-- the item string of a link (enchant and random suffix stay in it)
+local function itemString(link) return type(link) == "string" and link:match("item:[%-%d:]+") or nil end
+-- the same item, whatever its enchant: item ID and random suffix
+local function itemSig(link)
+  if type(link) ~= "string" then return nil end
+  local id, suf = link:match("item:(%d+):[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:(%-?%d*)")
+  if not id then id = link:match("item:(%d+)") end
+  return id and (id .. ":" .. ((suf and suf ~= "0") and suf or "")) or nil
+end
+GV.ItemSig = itemSig
+local function wornLink(slot) return _G.GetInventoryItemLink and FLT.Str(_G.GetInventoryItemLink("player", slot)) or nil end
+local function uniqueName(name, but)
+  name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+  if name == "" then return nil end
+  for _, s in ipairs(setDB() or EMPTY) do if s ~= but and s.name == name then return nil end end
+  return name
+end
+-- a new, EMPTY set (beta16, user 07.12.2026: "es soll nicht mehr am gear haengen ... Die Einstellungen was man anlegen will muss
+-- man einmalig durchklicken"; beta13-15 took what was worn); name nil = "Set <n>"
+function GV.NewSet(name)
+  local db = setDB(true)
+  if not db then return nil end
+  name = name and uniqueName(name)
+  local n = #db
+  while not name do n = n + 1; name = uniqueName(string.format(L["Set %d"], n)) end
+  local set = { name = name, specs = {}, items = {} }
+  db[#db + 1] = set
+  setsChanged()
+  return set
+end
+function GV.DeleteSet(set)
+  local db = setDB()
+  for i, s in ipairs(db or EMPTY) do
+    if s == set then
+      table.remove(db, i)
+      if OneForAllCharDB.gearBase == set.name then OneForAllCharDB.gearBase = nil end
+      setsChanged(); return true
+    end
+  end
+end
+-- -> true, or false when the name is empty or taken
+function GV.RenameSet(set, name)
+  name = uniqueName(name, set)
+  if not name then return false end
+  if type(OneForAllCharDB) == "table" then
+    if OneForAllCharDB.gearBase == set.name then OneForAllCharDB.gearBase = name end
+    if OneForAllCharDB.gearSetLast == set.name then OneForAllCharDB.gearSetLast = name end
+  end
+  set.name = name
+  setsChanged(); return true
+end
+-- the icon a set shows: its own, else the one of its weapon / chest / head / ranged / legs, else an empty slot
+function GV.SetIcon(set)
+  if set.icon then return set.icon end
+  for _, slot in ipairs(ICON_SLOTS) do
+    local id = set.items[slot] and tonumber(set.items[slot]:match("item:(%d+)"))
+    local icon = id and select(5, GetItemInfoInstant(id))
+    if icon then return icon end
+  end
+  return "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
+end
+-- the set's own icon (a texture path or file ID; nil = the icon of its weapon / chest / head)
+function GV.SetSetIcon(set, tex) set.icon = tex; setsChanged() end
+-- an item into a slot of an items table (link = nil: the slot is empty); also for the Gear Sets page's unsaved copy
+function GV.PutItem(items, slot, link)
+  items[slot] = itemString(link)
+  if slot == 16 then -- its two-hander empties the off hand
+    local mh = items[16] and tonumber(items[16]:match("item:(%d+)"))
+    if mh and select(4, GetItemInfoInstant(mh)) == "INVTYPE_2HWEAPON" then items[17] = nil end
+  end
+end
+function GV.SetSlot(set, slot, link) GV.PutItem(set.items, slot, link); setsChanged() end
+-- "Save" on the Gear Sets page: the edited copy { name, icon, specs, items } becomes the set
+-- -> true, or false when the name is empty or taken (nothing is saved then)
+function GV.SaveSet(set, draft)
+  local name = uniqueName(draft.name, set)
+  if not name then return false end
+  if type(OneForAllCharDB) == "table" then
+    if OneForAllCharDB.gearBase == set.name then OneForAllCharDB.gearBase = name end
+    if OneForAllCharDB.gearSetLast == set.name then OneForAllCharDB.gearSetLast = name end
+  end
+  set.name, set.icon, set.specs, set.items = name, draft.icon, {}, {}
+  for k, v in pairs(draft.specs or EMPTY) do if v then set.specs[k] = true end end
+  for slot, link in pairs(draft.items or EMPTY) do set.items[slot] = itemString(link) end
+  setsChanged(); return true
+end
+-- the character wears exactly the set: its item on every slot, nothing where the set has nothing
+-- beta29 (user 07.12.2026: three sets with the same items all read "worn", and the info bar named the first instead of the one he
+-- had picked): THE set that is on - the one equipped last when it is still worn, else a worn one of the spec in use, else the
+-- first worn one; nil = none
+function GV.WornSet()
+  local sets = GV.Sets()
+  local last = type(OneForAllCharDB) == "table" and OneForAllCharDB.gearSetLast
+  local active, bySpec, first = nil, nil, nil
+  for _, set in ipairs(sets) do
+    if GV.SetWorn(set) then
+      if last and set.name == last then return set end
+      active = active or GV.ActiveKey() or false
+      if not bySpec and active and type(set.specs) == "table" and set.specs[active] then bySpec = set end
+      first = first or set
+    end
+  end
+  return bySpec or first
+end
+function GV.SetWorn(set)
+  for _, slot in ipairs(SET_SLOTS) do
+    if itemSig(wornLink(slot)) ~= itemSig(set.items[slot] or nil) then return false end
+  end
+  return true
+end
+-- Puts the set on. Each item is taken from where it is now - another slot of the character (rings, trinkets, weapons) or the bags -
+-- and dropped on its slot, every source only once (the game answers the swaps later). Where the set has nothing, the worn item
+-- goes into a free bag slot. Not in combat.
+-- -> number of items that were not found (bank / gone), number that could not be taken off (bags full); or nil, "combat"
+local PARTNER = { [11] = 12, [12] = 11, [13] = 14, [14] = 13, [16] = 17, [17] = 16 }
+-- beta32 (user 07.12.2026: a friend's set needed a second click on Equip for one ring): a swap is only done when the server has
+-- answered - until then the worn item still reads as worn and its slot is locked. So a ring that must move from one finger to
+-- the other while a third ring comes in (or any item whose place is still in transit) cannot be placed in the same pass.
+-- EquipSet therefore runs the pass again by itself, up to three times half a second apart, while the set is not on yet
+-- (again = such a later pass: no messages, no spec switch; not in combat, not while the player holds something on the cursor).
+local equipTries, equipFor = 0, nil
+local function equipAgain()
+  local set = equipFor
+  if not set or equipTries <= 0 then equipFor = nil; return end
+  equipTries = equipTries - 1
+  if (InCombatLockdown and InCombatLockdown()) or (GetCursorInfo and GetCursorInfo()) or GV.SetWorn(set) then equipFor = nil; return end
+  GV.EquipSet(set, true)
+  if equipTries > 0 then C_Timer.After(0.5, equipAgain) else equipFor = nil end
+end
+function GV.EquipSet(set, again)
+  if InCombatLockdown and InCombatLockdown() then return nil, "combat" end
+  local C = C_Container
+  local slots, bagLink = (C and C.GetContainerNumSlots) or _G.GetContainerNumSlots, (C and C.GetContainerItemLink) or _G.GetContainerItemLink
+  local pickBag = (C and C.PickupContainerItem) or _G.PickupContainerItem
+  if not (PickupInventoryItem and pickBag and slots and bagLink) then return nil, "api" end
+  local missing, usedBag, done = 0, {}, {}
+  -- free places for what comes off: per normal bag (no quiver / herb bag ...)
+  local freeOf, stuck = {}, 0
+  local numFree = (C and C.GetContainerNumFreeSlots) or _G.GetContainerNumFreeSlots
+  for bag = 0, tonumber(NUM_BAG_SLOTS) or 4 do
+    local n, family = 0, 0
+    if numFree then n, family = numFree(bag) end
+    freeOf[bag] = (tonumber(family) or 0) == 0 and tonumber(n) or 0
+  end
+  local mhID = set.items[16] and tonumber(set.items[16]:match("item:(%d+)"))
+  local twoHand = mhID and select(4, GetItemInfoInstant(mhID)) == "INVTYPE_2HWEAPON"
+  if ClearCursor then ClearCursor() end
+  for _, slot in ipairs(SET_SLOTS) do
+    local want = set.items[slot]
+    local sig = want and itemSig(want)
+    if sig and not done[slot] and itemSig(wornLink(slot)) ~= sig then
+      local other = PARTNER[slot]
+      if other and not done[other] and itemSig(wornLink(other)) == sig then
+        PickupInventoryItem(other); PickupInventoryItem(slot) -- the two swap places
+        done[other] = true
+      else
+        local found
+        for bag = 0, tonumber(NUM_BAG_SLOTS) or 4 do
+          for i = 1, not found and tonumber(slots(bag)) or 0 do
+            local key = bag * 100 + i
+            if not usedBag[key] and itemSig(FLT.Str(bagLink(bag, i))) == sig then
+              usedBag[key] = true; found = true
+              pickBag(bag, i); PickupInventoryItem(slot)
+              break
+            end
+          end
+        end
+        if not found then missing = missing + 1 end
+      end
+      if ClearCursor then ClearCursor() end
+    elseif not sig and not done[slot] and wornLink(slot) and not (slot == 17 and twoHand) then
+      -- nothing in the set here: the worn item comes off (the off hand under a two-hander is taken off by the game itself)
+      local put = false
+      for bag = 0, tonumber(NUM_BAG_SLOTS) or 4 do
+        if not put and freeOf[bag] > 0 then
+          freeOf[bag] = freeOf[bag] - 1; put = true
+          PickupInventoryItem(slot)
+          if bag == 0 then if PutItemInBackpack then PutItemInBackpack() end
+          elseif PutItemInBag then
+            local inv = (C and C.ContainerIDToInventoryID and C.ContainerIDToInventoryID(bag)) or (ContainerIDToInventoryID and ContainerIDToInventoryID(bag))
+            if inv then PutItemInBag(inv) end
+          end
+        end
+      end
+      if not put then stuck = stuck + 1 end
+      if ClearCursor then ClearCursor() end
+    end
+  end
+  if again then return missing, stuck end
+  if C_Timer and C_Timer.After then
+    equipFor, equipTries = set, 3 -- (a second click meanwhile: both timers share these three tries)
+    C_Timer.After(0.5, equipAgain)
+  end
+  if type(OneForAllCharDB) == "table" then OneForAllCharDB.gearSetLast = set.name end -- (GV.WornSet)
+  if FLT.InfoBar and FLT.InfoBar.Refresh then FLT.InfoBar.Refresh("gearsets") end -- (same items as the worn set: no gear event follows)
+  -- beta21 (user 07.12.2026: "ein schalter ... bei Gear Sets (standardmaessig an) der auch die jeweilige spezialisierung gleich
+  -- aendert im gear planner"): equipping a set makes its spec the one the Gear Value uses (its first one; nothing when the spec
+  -- in use is already one of the set's)
+  if FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("gearSetSpec") and type(set.specs) == "table" then
+    local active, key = GV.ActiveKey(), nil
+    for _, o in ipairs(GV.OtherSpecs()) do if not key and set.specs[o.key] then key = o.key end end
+    if key and not (active and set.specs[active]) then
+      local pn = tonumber(key:match("^p(%d+)$"))
+      if pn then GV.SelectProfile(pn) else GV.SetSpec(tonumber(key:match("^s(%d)$")) or key) end
+      setsChanged()
+    end
+  end
+  return missing, stuck
+end
+function GV.SetSpecs(set) return type(set) == "table" and set.specs or nil end
+-- beta27 (user 07.12.2026: "jedem set nur einen spec"): a set has ONE spec - picking it again takes it off, another one replaces it
+function GV.ToggleSetSpec(set, key)
+  local had = type(set.specs) == "table" and set.specs[key]
+  set.specs = {}
+  if not had then set.specs[key] = true end
+  setsChanged()
+end
+-- the (set, spec) pairs: { set, key, label }
+function GV.SetPairs()
+  if pairList and pairGen == GV.gen then return pairList end
+  pairList, pairGen = {}, GV.gen
+  local sets = GV.Sets()
+  if #sets == 0 then return pairList end
+  local specs = GV.OtherSpecs()
+  for _, set in ipairs(sets) do
+    local sp = type(set.specs) == "table" and next(set.specs) and set.specs
+    local got
+    for _, o in ipairs(sp and specs or {}) do
+      if sp[o.key] then
+        -- (sets of beta13-26 could hold several specs: the first one stays)
+        if got then sp[o.key] = nil else got = true; pairList[#pairList + 1] = { set = set, key = o.key, label = o.label } end
+      end
+    end
+  end
+  return pairList
+end
+-- the gear set the main Value compares with (chosen in the Gear Planner, per character): name, set; nil = what is worn
+function GV.Base()
+  local db = CDB()
+  local n = type(db) == "table" and db == OneForAllCharDB and db.gearBase
+  if not n then return nil end
+  for _, set in ipairs(GV.Sets()) do if set.name == n then return n, set end end
+end
+-- the base set's item in a slot (item string / false = the set has nothing there), nil = no base or no slot of sets
+function GV.BaseItem(slot)
+  if not W then buildWeights() end
+  if not baseGear then return nil end
+  return baseGear[slot]
+end
+function GV.SetBase(name)
+  if type(OneForAllCharDB) ~= "table" then return end
+  OneForAllCharDB.gearBase = name or nil
+  setsChanged()
+end
+-- beta19 (user 07.12.2026: "wenn ein item in einem set gespeichert ist, sollte das in der tasche auch mit einem symbol verdeutlicht
+-- werden"): is this item (ID + random suffix) part of one of the sets
+function GV.InSet(link)
+  if Who.Data and Who.Data() then return false end
+  if not inSet then
+    inSet = {}
+    for _, set in ipairs(GV.Sets()) do
+      for _, l in pairs(set.items or EMPTY) do local sig = l and itemSig(l); if sig then inSet[sig] = true end end
+    end
+  end
+  if next(inSet) == nil then return false end
+  local sig = itemSig(link)
+  return sig and inSet[sig] or false
+end
+-- beta19 (user 07.12.2026: "wenn man items hat, die fuer dieses set besser sind, dass ... dieser itemslot rot hinterlegt ist"): the
+-- slots of a set (or the page's unsaved copy: any table with specs and items) for which the player owns something better - worn,
+-- in the bags or in the bank - by the set's first spec (no spec: the one in use). -> { [slot] = the best such item's link / string }
+local hintProbe, hintOut, hintGain, hintList = { name = "\1hints" }, nil, {}, {}
+local function hintAdd(link, id)
+  id = id or (type(link) == "string" and tonumber(link:match("item:(%d+)")))
+  local loc = id and select(4, GetItemInfoInstant(id))
+  if not (loc and FLT.GEAR_LOC_SLOTS and FLT.GEAR_LOC_SLOTS[loc]) then return end
+  local minLevel = select(5, GetItemInfo(id))
+  if minLevel and UnitLevel and minLevel > (UnitLevel("player") or 0) then return end
+  hintList[#hintList + 1] = { id = id, link = link and itemString(link) or nil, loc = loc }
+end
+local function hintRun()
+  for _, c in ipairs(hintList) do
+    local kind = GV.Change(c.id, c.link)
+    if kind == "up" or kind == "new" then
+      local v, d, _, _, replaced = GV.Upgrade(c.id, c.link)
+      -- (a two-hander, or a one-hand item against the set's two-hander: the main hand)
+      local mh = HAND_LOC[c.loc] and baseGear and baseGear[16]
+      mh = mh and tonumber(mh:match("item:(%d+)"))
+      local slot = replaced or ((c.loc == "INVTYPE_2HWEAPON" or (mh and select(4, GetItemInfoInstant(mh)) == "INVTYPE_2HWEAPON")) and 16)
+        or slotFor(c.loc, FLT.GEAR_LOC_SLOTS[c.loc])
+      local gain = d or v or 0
+      if slot and (not hintOut[slot] or gain > hintGain[slot]) then hintOut[slot], hintGain[slot] = c.link or ("item:" .. c.id), gain end
+    end
+  end
+end
+function GV.SetHints(set)
+  hintOut = {}
+  if type(set) ~= "table" or type(set.items) ~= "table" or (Who.Data and Who.Data()) then return hintOut end
+  local key
+  for _, o in ipairs(GV.OtherSpecs()) do if not key and set.specs and set.specs[o.key] then key = o.key end end
+  key = key or GV.ActiveKey()
+  if not key then return hintOut end
+  wipe(hintList); wipe(hintGain)
+  for _, slot in ipairs(SET_SLOTS) do hintAdd(wornLink(slot)) end
+  if getNumSlots and getBagLink then
+    for bag = 0, tonumber(NUM_BAG_SLOTS) or 4 do
+      for i = 1, tonumber(getNumSlots(bag)) or 0 do hintAdd(FLT.Str and FLT.Str(getBagLink(bag, i)) or getBagLink(bag, i)) end
+    end
+  end
+  for id in pairs(FLT.bankItems or EMPTY) do if type(id) == "number" then hintAdd(nil, id) end end
+  -- (the copy changes without the sets changing: its gear and what it "wears" are read anew every time)
+  hintProbe.items = set.items; gearOf[hintProbe] = nil
+  local c = alt[key .. "@" .. hintProbe.name]; if c then c.gen = nil end
+  GV.WithSpec(key, hintRun, hintProbe)
+  return hintOut
+end
+-- an upgrade for a spec of a gear set that is not the one the main line shows (the blue arrow)
+local otherUp
+local function probeUp() local k = GV.Change(otherUp[1], otherUp[2]); if k == "up" or k == "new" then otherUp[3] = true end end
+-- beta30 (user 07.12.2026: the spec in use was never compared with its own set - "eine info die die spieler nicht haben" -> "dann
+-- 1."): a pair counts as "another comparison" when its spec is not in use, OR when it is the spec in use but its set is not what
+-- is worn right now (and not the Gear Planner's base, which the main line compares with already). Worn-or-not is kept per GV.gen.
+local wornOf, wornOfGen = setmetatable({}, { __mode = "k" }), nil
+local function pairCounts(p, active)
+  if p.key ~= active then return true end
+  if baseGear and baseGear == gearOf[p.set] then return false end
+  if wornOfGen ~= GV.gen then wipe(wornOf); wornOfGen = GV.gen end
+  local w = wornOf[p.set]
+  if w == nil then w = GV.SetWorn(p.set) and true or false; wornOf[p.set] = w end
+  return not w
+end
+function GV.OtherUp(id, link)
+  local prs = GV.SetPairs()
+  if #prs == 0 then return false end
+  local active = GV.ActiveKey()
+  otherUp = otherUp or {}
+  otherUp[1], otherUp[2], otherUp[3] = id, link, false
+  for _, p in ipairs(prs) do
+    if not otherUp[3] and pairCounts(p, active) then GV.WithSpec(p.key, probeUp, p.set) end
+  end
+  return otherUp[3]
 end
 function GV.TooltipLine(tt, id, itemLink)
   drawLine(tt, id, itemLink, who(), false)
+  -- gear sets with a spec: one line per pair, against the set (instead of "Show other specs"), the set's name in grey behind the
+  -- spec. beta8 (user 06.12.2026 21:12 / 21:15: "Beast Mastery" and "Beast Mastery (beastmasterlol)" both showed; "ich wuerde A
+  -- bauen, wer sein set nicht pflegt hat pech gehabt"): the main line of the spec in use ALWAYS compares with what is worn.
+  -- beta30: its set gets a line of its own while that set is not what is worn (pairCounts).
+  local prs = GV.SetPairs()
+  if #prs > 0 then
+    local active = GV.ActiveKey()
+    for _, p in ipairs(prs) do
+      if pairCounts(p, active) then
+        -- "(set: Tank)": says it is the set (user 07.12.2026: many call the set like the spec - "Tank Tank")
+        GV.WithSpec(p.key, function() drawLine(tt, id, itemLink, nameLine(p.label, string.format(L["set: %s"], p.set.name)), true, true) end, p.set)
+      end
+    end
+    return
+  end
   local pick = type(CDB()) == "table" and CDB().gvOther
   if type(pick) ~= "table" or not next(pick) then return end
   local active = GV.ActiveKey()
@@ -985,11 +1475,15 @@ for _, e in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE", "CHARACTER_POINT
   "PLAYERBANKSLOTS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, event)
   if event == "BAG_UPDATE_DELAYED" or event:find("BANK") then bagDirty = true; return end -- only marks the list (bestPair) old
-  if event == "PLAYER_EQUIPMENT_CHANGED" then resetWorn(); setWorn = nil; bagDirty = true else W = nil; GV.gen = (GV.gen or 0) + 1 end
+  if event == "PLAYER_EQUIPMENT_CHANGED" then
+    resetWorn(); setWorn = nil; bagDirty = true
+  else
+    W = nil; GV.gen = (GV.gen or 0) + 1
+  end
 end)
 -- another character to plan for (FLT.Who.Set): everything worked out for the last one is forgotten
 function GV.Retarget()
   GV._reset(); wipe(alt)
   if FLT.GearMarks and FLT.GearMarks.Refresh then FLT.SafeCall("GearMarks", FLT.GearMarks.Refresh) end
 end
-GV._reset = function() W = nil; setWorn = nil; wipe(values); resetWorn(); wipe(speeds); wipe(classOK); bagDirty = true end -- tests
+GV._reset = function() W = nil; setWorn = nil; pairList = nil; baseGear = nil; wipe(values); resetWorn(); wipe(speeds); wipe(classOK); wipe(rangedHits); bagDirty = true end -- tests

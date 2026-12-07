@@ -4,7 +4,7 @@
 ## Notes-ruRU: Помощник для WoW Forever: подземелья, задания, добыча, комплекты и награды за репутацию, книги библиотеки, профессии, таланты, питомцы охотника и полезные мелочи. Русский перевод.
 ## Author: Smoergi
 ## X-License: GPL-3.0-or-later
-## Version: 6.7.1
+## Version: 6.11.0
 ## IconTexture: Interface\AddOns\OneForAll\Assets\minimap_icon
 ## OptionalDeps: Baganator
 ## SavedVariables: OneForAllDB, ForeverCompanionDB, ForeverLibraryTrackerDB
@@ -80,6 +80,7 @@ Data\DungeonEncounters.lua
 Data\DungeonWings.lua
 Data\DungeonKeys.lua
 Data\RaidAttunements.lua
+Data\AttunementGraph.lua
 Data\DungeonDropChance.lua
 Data\BossInfo.lua
 Data\HunterPets.lua
@@ -88,6 +89,7 @@ Data\HunterPetTames.lua
 Data\TrainerSpells.lua
 Data\WeaponTrainers.lua
 Data\PetTrainers.lua
+Data\WarlockGrimoires.lua
 Data\ClassQuests.lua
 Data\ProfessionTrainers.lua
 Data\ProfessionFees.lua
@@ -99,10 +101,9 @@ Data\DungeonMaps.lua
 Data\DungeonMapExtras.lua
 Data\DungeonMapNPCs.lua
 Data\DungeonRoutes.lua
-Data\DungeonAnchors.lua
-DungeonLocator.lua
 Data\DungeonLoadscreens.lua
 Data\MapLandmarks.lua
+Data\TransportTimes.lua
 Data\SkyborneSpots.lua
 Data\ZoneTransitions.lua
 Data\ZoneLevels.lua
@@ -114,6 +115,8 @@ Data\QuestDrops.lua
 Data\GearWeights.lua
 Data\ItemSets.lua
 Data\BoeItems.lua
+Data\ItemNames.lua
+Data\RealRewards.lua
 Data\Smelting.lua
 Data\BisLists.lua
 Data\Disenchant.lua
@@ -121,7 +124,9 @@ Data\Enchants.lua
 DungeonData.lua
 Core.lua
 Characters.lua
+Reals.lua
 QoL.lua
+QoLExtras.lua
 Flights.lua
 QuestMarks.lua
 ProfessionRuntime.lua
@@ -129,6 +134,7 @@ Map.lua
 MapLandmarks.lua
 MapQuests.lua
 MapGuild.lua
+Attune.lua
 UI\MapFog.lua
 UI\MapButton.lua
 Proximity.lua
@@ -155,6 +161,7 @@ UI\ProfessionGuild.lua
 UI\Professions.lua
 UI\GearPlanner.lua
 UI\Characters.lua
+UI\GearSets.lua
 UI\GearValue.lua
 UI\GearMarks.lua
 UI\Armory.lua
@@ -163,6 +170,7 @@ UI\QuestShare.lua
 UI\RunTracker.lua
 UI\LootRolls.lua
 UI\RunHistory.lua
+UI\Attunements.lua
 TalentData.lua
 TalentSpellIDs.lua
 TalentLayoutFallback.lua
@@ -181,3 +189,4 @@ UI\KeyBindings.lua
 UI\VersionCheck.lua
 UI\InfoBar.lua
 UI\GuildGames.lua
+UI\Plugins.lua

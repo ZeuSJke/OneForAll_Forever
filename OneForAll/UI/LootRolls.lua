@@ -126,7 +126,7 @@ end
 local function firstWord(n) return n:match("^(%S+)") end
 local function classOf(name)
   if type(name) ~= "string" then return nil end
-  local myFull = type(OneForAllCharDB) == "table" and OneForAllCharDB.fullName
+  local myFull = FLT.FullName and FLT.FullName()
   if name == me() or (myFull and name == myFull) then return select(2, UnitClass("player")) end
   local first = firstWord(name)
   local sur = first and first ~= name

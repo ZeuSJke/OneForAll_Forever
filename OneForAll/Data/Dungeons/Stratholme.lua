@@ -1,11 +1,14 @@
 local _, FLT = ...
 
 -- Stratholme: quests (QuestieDB Forever, Wowhead Forever dungeon quest guide), boss and trash loot (wowtbc.gg, foreverchanges.pro), portraits and levels (foreverchanges.pro); October 2026.
-FLT.DUNGEON_REGISTRY["Stratholme"] = {
+-- 6.11.0-beta37 (user 07.12.2026: "stratholm umbauen, damit es zwei dungeon sind. undead und living"): two dungeons of ONE instance (329),
+-- like the wings of Scarlet Monastery and Dire Maul - Living = the main gate (uiMapID 317), Undead = the service gate (318). Which boss and
+-- quest belongs to which half follows Dungeon Journal 3.0.3 (facts only); "The Flesh Does Not Lie" (any creature) and the trash loot are in both.
+FLT.DUNGEON_REGISTRY["Stratholme: Living"] = {
     level = "58-60",
     location = "Eastern Plaguelands",
-    description = "The fallen city of Stratholme. The Scarlet Crusade holds the bastion behind the main gate, Baron Rivendare and the Scourge rule the ziggurats behind the service gate.",
-    icon = "Interface\\Icons\\Spell_Shadow_AnimateDead",
+    description = "The main gate of Stratholme: the burning streets and the Scarlet Bastion, where the Scarlet Crusade and Balnazzar hold out.",
+    icon = "Interface\\Icons\\Spell_Holy_SealOfMight",
     quests = {
         {
             id = 5212,
@@ -19,19 +22,6 @@ FLT.DUNGEON_REGISTRY["Stratholme"] = {
             rewardSummary = "14,500 XP · 1g 80s",
         },
         {
-            id = 5213,
-            liveXPFallback = 6600,
-            name = "The Active Agent",
-            level = 60,
-            requires = 55,
-            pickup = "Betina Bigglezink, Eastern Plaguelands (71.7, 49.9)",
-            objective = "Travel to Stratholme and search the ziggurats. Find and return new Scourge Data to Betina Bigglezink. ",
-            turnin = "Betina Bigglezink, Eastern Plaguelands",
-            rewardItems = {{13209, "Seal of the Dawn", 3}, {19812, "Rune of the Dawn", 3}},
-            rewardChoice = true,
-            rewardSummary = "6,600 XP",
-        },
-        {
             id = 5214,
             liveXPFallback = 17450,
             name = "The Great Ezra Grimm",
@@ -42,26 +32,6 @@ FLT.DUNGEON_REGISTRY["Stratholme"] = {
             turnin = "Smokey LaRue, Eastern Plaguelands",
             rewardItems = {{13171, "Smokey's Lighter", 2}},
             rewardSummary = "17,450 XP",
-        },
-        {
-            id = 5243,
-            liveXPFallback = 14500,
-            name = "Houses of the Holy",
-            level = 60,
-            requires = 55,
-            pickup = "Leonid Barthalomew the Revered, Eastern Plaguelands (71.9, 48.3)",
-            objective = "Travel to Stratholme, in the north. Search the supply crates that litter the city and recover 5 Stratholme Holy Water. Return to Leonid Barthalomew the Revered when you have collected enough of the blessed fluid.",
-            turnin = "Leonid Barthalomew the Revered, Eastern Plaguelands",
-            rewardChoice = true,
-            rewardItems = {
-                {13216, "Crown of the Penitent", 2},
-                {13217, "Band of the Penitent", 2},
-            },
-            rewardAlso = {
-                {3928, "Superior Healing Potion", 1},
-                {6149, "Greater Mana Potion", 1},
-            },
-            rewardSummary = "14,500 XP · 1g 80s",
         },
         {
             id = 5251,
@@ -87,18 +57,6 @@ FLT.DUNGEON_REGISTRY["Stratholme"] = {
             rewardSummary = "17,450 XP",
         },
         {
-            id = 5263,
-            liveXPFallback = 18250,
-            name = "Above and Beyond",
-            level = 60,
-            requires = 55,
-            pickup = "Duke Nicholas Zverenhoff, Eastern Plaguelands (71.6, 50.1)",
-            objective = "Venture to Stratholme and destroy Baron Rivendare. Take his head and return to Duke Nicholas Zverenhoff. ",
-            turnin = "Duke Nicholas Zverenhoff, Eastern Plaguelands",
-            note = "Baron Rivendare is behind the service gate.",
-            rewardSummary = "18,250 XP",
-        },
-        {
             id = 5282,
             liveXPFallback = 17450,
             name = "The Restless Souls",
@@ -109,17 +67,6 @@ FLT.DUNGEON_REGISTRY["Stratholme"] = {
             turnin = "Egan, Eastern Plaguelands",
             rewardItems = {{13315, "Testament of Hope", 2}},
             rewardSummary = "17,450 XP · 1g 80s",
-        },
-        {
-            id = 5463,
-            liveXPFallback = 14500,
-            name = "Menethil's Gift",
-            level = 60,
-            requires = 57,
-            pickup = "Leonid Barthalomew the Revered, Eastern Plaguelands (71.9, 48.3)",
-            objective = "Travel to Stratholme and find Menethil's Gift. Place the Keepsake of Remembrance upon the unholy ground.",
-            turnin = "Menethil's Gift, inside Stratholme",
-            rewardSummary = "14,500 XP",
         },
         {
             id = 5848,
@@ -141,65 +88,16 @@ FLT.DUNGEON_REGISTRY["Stratholme"] = {
             turnin = "Aurius, inside Stratholme",
         },
         {
-            id = 5125,
-            liveXPFallback = 21900,
-            name = "Aurius' Reckoning",
-            level = 60,
-            requires = 55,
-            pickup = "Aurius, inside Stratholme",
-            turnin = "Aurius, inside Stratholme",
-            rewardItems = {{17044, "Will of the Martyr", 3}, {17045, "Blood of the Martyr", 3}},
-            rewardChoice = true,
-            rewardSummary = "21,900 XP",
-        },
-        {
-            id = 6163,
-            liveXPFallback = 9900,
-            name = "Ramstein",
-            level = 60,
-            requires = 56,
-            faction = "Horde",
-            pickup = "Nathanos Blightcaller, Eastern Plaguelands (22.2, 63.5)",
-            objective = "Travel to Stratholme and slay Ramstein the Gorger. Take his head as a souvenir for Nathanos.",
-            turnin = "Nathanos Blightcaller, Eastern Plaguelands",
-            rewardItems = {{17001, "Elemental Circle", 2}, {18022, "Royal Seal of Alexis", 3}},
-            rewardChoice = true,
-            rewardSummary = "9,900 XP · 1g 80s",
-        },
-        {
-            id = 8945,
-            liveXPFallback = 16600,
-            name = "Dead Man's Plea",
-            level = 60,
-            requires = 58,
-            pickup = "Anthion Harmon, Eastern Plaguelands (26.1, 11.3)",
-            objective = "Go into Stratholme and rescue Ysida Harmon from Baron Rivendare.",
-            turnin = "Ysida Harmon, inside Stratholme",
-            rewardItems = {{22137, "Ysida's Satchel", 1}},
-            note = "Timed event: reach the Baron before Ysida dies.",
-            rewardSummary = "16,600 XP",
-        },
-        {
             id = 5305,
             liveXPFallback = 8300,
             name = "Sweet Serenity",
+            profession = { "Blacksmithing", 250 }, -- 6.11.0-beta38 (QuestieDB requiredSkill; user 07.12.2026)
             level = 60,
             requires = 50,
             pickup = "Lilith the Lithe, Winterspring (61.3, 37.1)",
             objective = "Travel to Stratholme and kill the Crimson Hammersmith. Recover the Crimson Hammersmith's Apron and return to Lilith. ",
             turnin = "Lilith the Lithe, Winterspring",
             rewardItems = {{12824, "Plans: Enchanted Battlehammer", 2}},
-        },
-        {
-            id = 5307,
-            liveXPFallback = 8300,
-            name = "Corruption",
-            level = 60,
-            requires = 50,
-            pickup = "Seril Scourgebane, Winterspring (61.3, 37.2)",
-            objective = "Find the Black Guard Swordsmith in Stratholme and destroy him. Recover the Insignia of the Black Guard and return to Seril Scourgebane.",
-            turnin = "Seril Scourgebane, Winterspring",
-            rewardItems = {{12825, "Plans: Blazing Rapier", 2}},
         },
         {
             level = 60,
@@ -214,19 +112,6 @@ FLT.DUNGEON_REGISTRY["Stratholme"] = {
             rewardItems = {
             },
             rewardSummary = "6,600 XP",
-        },
-        {
-            level = 59,
-            id = 84330,
-            name = "A Wee Bit O' Necromancy",
-            requires = 54,
-            faction = "Alliance",
-            class = "PALADIN",
-            pickup = "Orthas, Eastern Plaguelands (24.3, 69.1)",
-            objective = "Obtain a Necrotic Runestone from Maleki the Pallid in Stratholme, then find the Rotting Dwarf Corpse near the Undercroft in southwestern Eastern Plaguelands.",
-            turnin = "Rotting Dwarf Corpse, Eastern Plaguelands",
-            rewardItems = {
-            },
         },
     },
     bosses = {
@@ -343,6 +228,221 @@ FLT.DUNGEON_REGISTRY["Stratholme"] = {
                 {13348, "Demonshear", "Two-Hand, Sword", 3},
             },
         },
+        {
+            -- Scarlet side; Wowhead Forever zone drops 13.11.2026
+            name = "Malor the Zealous",
+            npcID = 11032,
+            optional = true,
+            displayID = 10458, -- CMaNGOS classic-db creature_template (user 23.11.2026)
+            loot = {
+                {276397, "Hand of the Zealous", "Two-Hand, Mace", 3},
+                {276398, "Scarlet Malice", "One-Hand, Mace", 3},
+                {276399, "Plate of the Scarlet Bastion", "Chest, Plate", 3},
+            },
+        },
+        {
+            -- summoned (Blacksmith plans); Wowhead Forever zone drops 13.11.2026
+            name = "Crimson Hammersmith",
+            npcID = 11120,
+            optional = true,
+            displayID = 10637, -- CMaNGOS classic-db creature_template (user 23.11.2026)
+            loot = {
+                {276403, "Scarlet Bonebreaker", "Two-Hand, Mace", 3},
+                {276404, "Masterwork Crimson Hammer", "Main Hand, Mace", 3},
+            },
+        },
+        {
+            -- rare; Wowhead Forever zone drops 13.11.2026
+            name = "Ezra Grimm",
+            npcID = 11058,
+            optional = true,
+            displayID = 10475, -- CMaNGOS classic-db creature_template (user 23.11.2026)
+            loot = {
+                {273129, "Essence of Anarchy", "Reagent", 2}, -- Dungeon Journal (user 25.11.2026)
+                {273117, "Blueprint: Anarchist's Workbench", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
+                {276394, "Luxurious Smoking Jacket", "Chest, Cloth", 3},
+                {276395, "Grimm's Packing Gloves", "Hands, Cloth", 3},
+                {276396, "Ezra's Seal of Authenticity", "Finger", 3},
+            },
+        },
+        {
+            name = "Jarien and Sothos",
+            npcID = 16101,
+            optional = true,
+            displayID = 16018, -- CMaNGOS classic-db creature_template
+            aliases = { "Jarien", "Sothos" },
+            description = "Summoned with the Brazier of Beckoning (Tier 0.5 set quests).",
+            loot = { -- loot: CMaNGOS classic-db (user 23.11.2026)
+                {22301, "Ironweave Robe", "Chest, Cloth", 3},
+                {22327, "Amulet of the Redeemed", "Neck", 3},
+                {22328, "Legplates of Vigilance", "Legs, Plate", 3},
+                {22329, "Scepter of Interminable Focus", "Held In Off-Hand", 3},
+                {22334, "Band of Mending", "Finger", 3},
+            },
+        },
+    },
+    trashLoot = {
+        {16725, "Lightforge Boots", "Feet, Plate", 3},
+        {16723, "Lightforge Belt", "Waist, Plate", 3},
+        {16697, "Devout Bracers", "Wrist, Cloth", 3},
+        {12103, "Star of Mystaria", "Neck", 3},
+        {13348, "Demonshear", "Two-Hand, Sword", 3},
+        {13358, "Wyrmtongue Shoulders", "Shoulder, Leather", 3},
+        {13359, "Crown of Tyranny", "Head, Mail", 3},
+        {13360, "Gift of the Elven Magi", "One-Hand, Dagger", 3},
+        {13369, "Fire Striders", "Feet, Cloth", 3},
+        {17061, "Juno's Shadow", "Back", 3},
+        {18717, "Hammer of the Grand Crusader", "Two-Hand, Mace", 3},
+        {18718, "Grand Crusader's Helm", "Head, Plate", 3},
+        {18720, "Shroud of the Nathrezim", "Shoulder, Cloth", 3},
+        {18736, "Plaguehound Leggings", "Legs, Leather", 3},
+        {18741, "Morlune's Bracer", "Wrist, Plate", 3},
+        {18742, "Stratholme Militia Shoulderguard", "Shoulder, Mail", 3},
+        {18743, "Gracious Cape", "Back", 3},
+        {18744, "Plaguebat Fur Gloves", "Hands, Leather", 3},
+        {18745, "Sacred Cloth Leggings", "Legs, Cloth", 3},
+    },
+}
+
+FLT.DUNGEON_REGISTRY["Stratholme: Undead"] = {
+    level = "58-60",
+    location = "Eastern Plaguelands",
+    description = "The service gate of Stratholme: the ziggurats and the slaughterhouse of the Scourge, ruled by Baron Rivendare.",
+    icon = "Interface\\Icons\\Spell_Shadow_AnimateDead",
+    quests = {
+        {
+            id = 5212,
+            liveXPFallback = 14500,
+            name = "The Flesh Does Not Lie",
+            level = 60,
+            requires = 55,
+            pickup = "Betina Bigglezink, Eastern Plaguelands (71.7, 49.9)",
+            objective = "Recover 10 Plagued Flesh Samples from Stratholme and return them to Betina Bigglezink. You suspect that any creature in Stratholme would have said flesh sample.",
+            turnin = "Betina Bigglezink, Eastern Plaguelands",
+            rewardSummary = "14,500 XP · 1g 80s",
+        },
+        {
+            id = 5213,
+            liveXPFallback = 6600,
+            name = "The Active Agent",
+            level = 60,
+            requires = 55,
+            pickup = "Betina Bigglezink, Eastern Plaguelands (71.7, 49.9)",
+            objective = "Travel to Stratholme and search the ziggurats. Find and return new Scourge Data to Betina Bigglezink. ",
+            turnin = "Betina Bigglezink, Eastern Plaguelands",
+            rewardItems = {{13209, "Seal of the Dawn", 3}, {19812, "Rune of the Dawn", 3}},
+            rewardChoice = true,
+            rewardSummary = "6,600 XP",
+        },
+        {
+            id = 5243,
+            liveXPFallback = 14500,
+            name = "Houses of the Holy",
+            level = 60,
+            requires = 55,
+            pickup = "Leonid Barthalomew the Revered, Eastern Plaguelands (71.9, 48.3)",
+            objective = "Travel to Stratholme, in the north. Search the supply crates that litter the city and recover 5 Stratholme Holy Water. Return to Leonid Barthalomew the Revered when you have collected enough of the blessed fluid.",
+            turnin = "Leonid Barthalomew the Revered, Eastern Plaguelands",
+            rewardChoice = true,
+            rewardItems = {
+                {13216, "Crown of the Penitent", 2},
+                {13217, "Band of the Penitent", 2},
+            },
+            rewardAlso = {
+                {3928, "Superior Healing Potion", 1},
+                {6149, "Greater Mana Potion", 1},
+            },
+            rewardSummary = "14,500 XP · 1g 80s",
+        },
+        {
+            id = 5263,
+            liveXPFallback = 18250,
+            name = "Above and Beyond",
+            level = 60,
+            requires = 55,
+            pickup = "Duke Nicholas Zverenhoff, Eastern Plaguelands (71.6, 50.1)",
+            objective = "Venture to Stratholme and destroy Baron Rivendare. Take his head and return to Duke Nicholas Zverenhoff. ",
+            turnin = "Duke Nicholas Zverenhoff, Eastern Plaguelands",
+            note = "Baron Rivendare is behind the service gate.",
+            rewardSummary = "18,250 XP",
+        },
+        {
+            id = 5463,
+            liveXPFallback = 14500,
+            name = "Menethil's Gift",
+            level = 60,
+            requires = 57,
+            pickup = "Leonid Barthalomew the Revered, Eastern Plaguelands (71.9, 48.3)",
+            objective = "Travel to Stratholme and find Menethil's Gift. Place the Keepsake of Remembrance upon the unholy ground.",
+            turnin = "Menethil's Gift, inside Stratholme",
+            rewardSummary = "14,500 XP",
+        },
+        {
+            id = 5125,
+            liveXPFallback = 21900,
+            name = "Aurius' Reckoning",
+            level = 60,
+            requires = 55,
+            pickup = "Aurius, inside Stratholme",
+            turnin = "Aurius, inside Stratholme",
+            rewardItems = {{17044, "Will of the Martyr", 3}, {17045, "Blood of the Martyr", 3}},
+            rewardChoice = true,
+            rewardSummary = "21,900 XP",
+        },
+        {
+            id = 6163,
+            liveXPFallback = 9900,
+            name = "Ramstein",
+            level = 60,
+            requires = 56,
+            faction = "Horde",
+            pickup = "Nathanos Blightcaller, Eastern Plaguelands (22.2, 63.5)",
+            objective = "Travel to Stratholme and slay Ramstein the Gorger. Take his head as a souvenir for Nathanos.",
+            turnin = "Nathanos Blightcaller, Eastern Plaguelands",
+            rewardItems = {{17001, "Elemental Circle", 2}, {18022, "Royal Seal of Alexis", 3}},
+            rewardChoice = true,
+            rewardSummary = "9,900 XP · 1g 80s",
+        },
+        {
+            id = 8945,
+            liveXPFallback = 16600,
+            name = "Dead Man's Plea",
+            level = 60,
+            requires = 58,
+            pickup = "Anthion Harmon, Eastern Plaguelands (26.1, 11.3)",
+            objective = "Go into Stratholme and rescue Ysida Harmon from Baron Rivendare.",
+            turnin = "Ysida Harmon, inside Stratholme",
+            rewardItems = {{22137, "Ysida's Satchel", 1}},
+            note = "Timed event: reach the Baron before Ysida dies.",
+            rewardSummary = "16,600 XP",
+        },
+        {
+            id = 5307,
+            liveXPFallback = 8300,
+            name = "Corruption",
+            profession = { "Blacksmithing", 250 }, -- 6.11.0-beta38 (QuestieDB requiredSkill; user 07.12.2026)
+            level = 60,
+            requires = 50,
+            pickup = "Seril Scourgebane, Winterspring (61.3, 37.2)",
+            objective = "Find the Black Guard Swordsmith in Stratholme and destroy him. Recover the Insignia of the Black Guard and return to Seril Scourgebane.",
+            turnin = "Seril Scourgebane, Winterspring",
+            rewardItems = {{12825, "Plans: Blazing Rapier", 2}},
+        },
+        {
+            level = 59,
+            id = 84330,
+            name = "A Wee Bit O' Necromancy",
+            requires = 54,
+            faction = "Alliance",
+            class = "PALADIN",
+            pickup = "Orthas, Eastern Plaguelands (24.3, 69.1)",
+            objective = "Obtain a Necrotic Runestone from Maleki the Pallid in Stratholme, then find the Rotting Dwarf Corpse near the Undercroft in southwestern Eastern Plaguelands.",
+            turnin = "Rotting Dwarf Corpse, Eastern Plaguelands",
+            rewardItems = {
+            },
+        },
+    },
+    bosses = {
         {
             name = "Magistrate Barthilas",
             npcID = 10435,
@@ -463,29 +563,6 @@ FLT.DUNGEON_REGISTRY["Stratholme"] = {
             },
         },
         {
-            -- Scarlet side; Wowhead Forever zone drops 13.11.2026
-            name = "Malor the Zealous",
-            npcID = 11032,
-            optional = true,
-            displayID = 10458, -- CMaNGOS classic-db creature_template (user 23.11.2026)
-            loot = {
-                {276397, "Hand of the Zealous", "Two-Hand, Mace", 3},
-                {276398, "Scarlet Malice", "One-Hand, Mace", 3},
-                {276399, "Plate of the Scarlet Bastion", "Chest, Plate", 3},
-            },
-        },
-        {
-            -- summoned (Blacksmith plans); Wowhead Forever zone drops 13.11.2026
-            name = "Crimson Hammersmith",
-            npcID = 11120,
-            optional = true,
-            displayID = 10637, -- CMaNGOS classic-db creature_template (user 23.11.2026)
-            loot = {
-                {276403, "Scarlet Bonebreaker", "Two-Hand, Mace", 3},
-                {276404, "Masterwork Crimson Hammer", "Main Hand, Mace", 3},
-            },
-        },
-        {
             -- summoned (Blacksmith plans); Wowhead Forever zone drops 13.11.2026
             name = "Black Guard Swordsmith",
             npcID = 11121,
@@ -495,35 +572,6 @@ FLT.DUNGEON_REGISTRY["Stratholme"] = {
                 {276434, "Black Guard Skullcap", "Head, Mail", 3},
                 {276455, "Swordsmith Mitts", "Hands, Leather", 3},
                 {276456, "Plague Defiled Buckler", "Off Hand, Shield", 3},
-            },
-        },
-        {
-            -- rare; Wowhead Forever zone drops 13.11.2026
-            name = "Ezra Grimm",
-            npcID = 11058,
-            optional = true,
-            displayID = 10475, -- CMaNGOS classic-db creature_template (user 23.11.2026)
-            loot = {
-                {273129, "Essence of Anarchy", "Reagent", 2}, -- Dungeon Journal (user 25.11.2026)
-                {273117, "Blueprint: Anarchist's Workbench", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
-                {276394, "Luxurious Smoking Jacket", "Chest, Cloth", 3},
-                {276395, "Grimm's Packing Gloves", "Hands, Cloth", 3},
-                {276396, "Ezra's Seal of Authenticity", "Finger", 3},
-            },
-        },
-        {
-            name = "Jarien and Sothos",
-            npcID = 16101,
-            optional = true,
-            displayID = 16018, -- CMaNGOS classic-db creature_template
-            aliases = { "Jarien", "Sothos" },
-            description = "Summoned with the Brazier of Beckoning (Tier 0.5 set quests).",
-            loot = { -- loot: CMaNGOS classic-db (user 23.11.2026)
-                {22301, "Ironweave Robe", "Chest, Cloth", 3},
-                {22327, "Amulet of the Redeemed", "Neck", 3},
-                {22328, "Legplates of Vigilance", "Legs, Plate", 3},
-                {22329, "Scepter of Interminable Focus", "Held In Off-Hand", 3},
-                {22334, "Band of Mending", "Finger", 3},
             },
         },
     },

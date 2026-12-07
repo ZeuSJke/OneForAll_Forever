@@ -57,7 +57,7 @@ end
 local myFull -- our own full name, learned (roster GUID / echo of HI)
 local function me()
   if myFull then return myFull end
-  local f = type(OneForAllCharDB) == "table" and OneForAllCharDB.fullName -- with surname (Professions guild sharing)
+  local f = FLT.FullName and FLT.FullName() -- with surname (Professions guild sharing)
   return full(f or (UnitName and UnitName("player")))
 end
 local debugOn -- /ofa play debug: every message sent and received in the chat

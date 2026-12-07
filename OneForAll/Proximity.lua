@@ -330,6 +330,7 @@ function FLT:ShowNearbyBookAlert(book, distance)
   alertSerial = alertSerial + 1
   local mySerial = alertSerial
   f:Show()
+  if FLT.Tell then FLT.Tell("BOOK_ALERT_SHOWN", book.name, book.zone, book.x, book.y) end -- (public API event, UI/Plugins.lua)
 
   if C_Timer and C_Timer.After then
     C_Timer.After(ALERT_DURATION, function()

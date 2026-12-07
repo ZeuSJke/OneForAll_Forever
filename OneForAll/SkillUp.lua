@@ -168,11 +168,17 @@ function SU.Chance(r, s)
   if s >= gr or gr <= y then return 0 end
   return (gr - s) / (gr - y)
 end
+-- vendors who sell their patterns for tokens and reputation, not for money (6.8.0-beta17, Discord trarre 01.12.: "Pattern: Mystic
+-- Thick Armor Kit" from Gorhak for 35s - it needs Carved Centaur Totems and good standing): never planned from them
+local TOKEN_VENDORS = { [253139] = true, [253140] = true } -- Gorhak, Molkar (Desolace centaurs)
+SU.TOKEN_VENDORS = TOKEN_VENDORS
 -- a vendor of my faction sells the recipe item
 local function myVendor(r, fac)
   local v = r.src and r.src.v
   if not v then return nil end
-  for _, e in ipairs(v) do if not e.fac or not fac or e.fac == fac or e.fac == "AH" then return e end end
+  for _, e in ipairs(v) do
+    if not TOKEN_VENDORS[e[1]] and (not e.fac or not fac or e.fac == fac or e.fac == "AH") then return e end
+  end
   return nil
 end
 -- the reputation a recipe item asks for (Data/ProfessionFees.lua: ItemSparse standing 4 friendly ... 7 exalted) is met
@@ -203,6 +209,8 @@ function SU.Acquire(prof, r, p, opts, fac)
   if r.side and fac and r.side ~= fac then return nil end
   if SU.Skipped(prof)[r.s] then return nil end
   if FLT.CRAFT_COOLDOWN and FLT.CRAFT_COOLDOWN[r.s] then return nil end -- Mooncloth & co.: days between crafts
+  -- Sewing Machine / Iron Oven: campsite stations put down only at skill 300 (6.8.0-beta17, Data/ProfessionTools.lua)
+  if FLT.RECIPE_STATION and FLT.RECIPE_STATION[r.s] then return nil end
   if (p.known and p.known[r.s]) or r.start then return 0, "known" end
   if r.ri and not SU.HasRep(r.ri) then return nil end
   local spec = r.ri and FLT.RECIPE_SPEC and FLT.RECIPE_SPEC[r.ri] -- Weaponsmith / Goblin ... patterns: only that specialization
@@ -367,7 +375,7 @@ local function routeDB()
   OneForAllCharDB.skillUpRoute = OneForAllCharDB.skillUpRoute or {}
   return OneForAllCharDB.skillUpRoute
 end
-local function keptRoute(prof, opts, from, to, avail, list)
+local function keptRoute(prof, opts, from, to, avail, list, minAt)
   local db = routeDB(); local k = db and db[prof]
   if opts.fresh or type(k) ~= "table" or k.to ~= to or k.ah ~= (opts.ah and true or false) or k.vendor ~= (opts.vendor == true) then return nil end
   local bySpell = {}
@@ -378,6 +386,7 @@ local function keptRoute(prof, opts, from, to, avail, list)
     if not (r and avail[r]) then return nil end
     if g[3] > from then
       local a = math.max(g[2], from)
+      if a < (minAt and minAt[r] or 0) then return nil end -- its trainer does not open yet at that skill (beta10)
       for x = a, g[3] - 1 do if SU.Chance(r, x) <= 0 then return nil end end -- grey or not yet learnable there
       segs[#segs + 1] = { r = r, a = a, b = g[3], a0 = g[2] } -- a0: where the step began (guide bar)
     end
@@ -432,7 +441,20 @@ function SU.Plan(prof, opts)
   end
   local function capAt(s) local c = cap; for _, t in ipairs(trainings) do if s >= t.at then c = t.cap end end return c end
   local ctx = { from = from, to = to, trainings = trainings, acqC = acqC, acqK = acqK, feeUnknown = feeUnknown, fac = fac, avail = avail, list = list }
-  local kept = keptRoute(prof, opts, from, to, avail, list)
+  -- a recipe from a trainer can be started only once one of its teachers opens his window (SU.TrainerMinSkill / RecipeTeachers,
+  -- beta10 / beta11)
+  local minAt = {}
+  for r in pairs(avail) do
+    if acqK[r] == "trainer" then
+      local m
+      for _, t in ipairs(SU.RecipeTeachers(prof, r) or {}) do
+        local x = SU.TrainerMinSkill(prof, t)
+        if not m or x < m then m = x end
+      end
+      if m and m > 0 then minAt[r] = m end
+    end
+  end
+  local kept = keptRoute(prof, opts, from, to, avail, list, minAt)
   if kept then local pl = SU.Build(prof, kept, ctx); pl.kept = true; return pl end
   -- owned materials: pass 1 prices everything; later passes make the owned share of what the last plan needs free
   local cover = {}
@@ -449,7 +471,7 @@ function SU.Plan(prof, opts)
       local nb, nr = nil, nil
       local okCap = s < capAt(s)
       for r in pairs(avail) do
-        local ch = okCap and cc[r] and SU.Chance(r, s) or 0
+        local ch = okCap and cc[r] and s >= (minAt[r] or 0) and SU.Chance(r, s) or 0
         if ch > 0 then
           local startCost = b + acqC[r]
           local prev = cont[r]
@@ -838,6 +860,70 @@ function SU.TrainerMask(prof, t)
   if title:find("Junior", 1, true) then return 1, false end
   if title:find("Master", 1, true) then return 15, false end
   return 1, true -- Forever's own trainers: Apprentice only until seen
+end
+-- From which skill a trainer opens his window. In WoW Forever a trainer of a higher tier sends you away ("It's been so long since
+-- I was a novice myself ... Try talking to Tarn or Mak") until you can learn the rank he teaches:
+-- - 6.8.0-beta17 (Discord panoramix 02.12.: Timothy Worthington / Drakk Stonehand "won't train anyone below 200"): whoever
+--   teaches Artisan, from 200;
+-- - 6.10.0-beta10 (user 05.12.2026, screenshot: Una <Artisan Leatherworker> at skill 115 - the guide sent him there for Hillman's
+--   Shoulders): a trainer whose lowest rank is Expert from 125, Journeyman from 50. The same steps as the skill conditions of
+--   the trainers' greetings in the CMaNGOS classic-db (Una 125, Tarn 50, Mak any).
+-- The ranks seen at the trainer and the data's count together (a window read once may lack the lower ranks).
+-- Second value: the highest learn level he covers - the start of the next rank after the highest one he teaches (beta11, user
+-- 05.12.2026, Tarn's window: he teaches Journeyman and lists recipes of 25 ... 125): Apprentice 50, Journeyman 125, Expert 200,
+-- Artisan 300.
+function SU.TrainerMinSkill(prof, t)
+  local m = SU.TrainerMask(prof, t)
+  local f = FLT.PROFESSION_FEES and FLT.PROFESSION_FEES[prof]
+  local d = f and ((f.trainers and f.trainers[t[1]]) or (f.trainerNames and f.trainerNames[t[2]])) or 0
+  local function has(b) return math.floor(m / b) % 2 == 1 or math.floor(d / b) % 2 == 1 end
+  local up = (has(8) and 300) or (has(4) and 200) or (has(2) and 125) or 50
+  if has(8) then return 200, up end
+  if has(1) then return 0, up end
+  if has(2) then return 50, up end
+  if has(4) then return 125, up end
+  return 0, up
+end
+-- Who teaches a recipe in WoW Forever (beta11). The classic lists (SU.RecipeTrainers) say which trainers teach it - but Forever
+-- lowered many learn levels, and a recipe whose level now lies below the skill at which all its classic teachers open has moved
+-- down a tier: Hillman's Shoulders (classic 130, the Expert trainers Una / Telonis; Forever 105) is taught by Tarn, who teaches
+-- Journeyman (user 05.12.2026, screenshot of Tarn's window). Then the ordinary trainers whose levels cover it are named too.
+-- Everything else stays as the lists say (Runed Truesilver Rod: only some trainers; Forever's own recipes: their special NPCs).
+local regular = {}
+function SU.RecipeTeachers(prof, r)
+  local data = SU.RecipeTrainers(prof, r.s)
+  if not data or #data == 0 or r.s >= 1000000 or not r.req then return data end
+  local low
+  for _, t in ipairs(data) do
+    local x = SU.TrainerMinSkill(prof, t)
+    if not low or x < low then low = x end
+  end
+  if low <= r.req then return data end
+  local reg = regular[prof]
+  if not reg then -- the ordinary trainers: everyone who teaches something in the classic lists
+    reg = {}
+    for _, g in ipairs(FLT.PROFESSION_FEES[prof].teach) do for _, id in ipairs(g[1]) do reg[id] = true end end
+    regular[prof] = reg
+  end
+  local out, fac = {}, myFaction()
+  for _, t in ipairs(FLT.PROFESSION_TRAINERS and FLT.PROFESSION_TRAINERS[prof] or {}) do
+    if reg[t[1]] and (not fac or t[4] == "AH" or t[4] == fac) then
+      local lo, up = SU.TrainerMinSkill(prof, t)
+      if lo <= r.req and up >= r.req then out[#out + 1] = t end
+    end
+  end
+  if #out == 0 then return data end
+  for _, t in ipairs(data) do out[#out + 1] = t end
+  return out
+end
+-- the trainers of a list who open their window at that skill (all of them if none is left)
+function SU.ForSkill(prof, list, skill)
+  if not list or (skill or 0) >= 200 then return list end
+  local out = {}
+  for _, t in ipairs(list) do
+    if SU.TrainerMinSkill(prof, t) <= (skill or 0) then out[#out + 1] = t end
+  end
+  return #out > 0 and out or list
 end
 -- the nearest trainer that teaches a rank (Data/ProfessionFees.lua trainers; NPCs without data by their title)
 function SU.TrainersFor(prof, rankName)

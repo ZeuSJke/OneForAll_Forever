@@ -52,18 +52,12 @@ function UI.CreateDungeonMap(parent, compact)
   local note = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); note:SetPoint("TOPLEFT", vp, "TOPLEFT", 10, -8)
   note:SetTextColor(0.75, 0.72, 0.66)
 
-  -- your own position (6.4.0-beta7, DungeonLocator.lua): an arrow on the pin layer, a small status line top right
-  local me = CreateFrame("Frame", nil, pinLayer); me:SetSize(26, 26); me:SetFrameLevel((pinLayer:GetFrameLevel() or 1) + 20); me:Hide()
-  me.glow = me:CreateTexture(nil, "BACKGROUND"); me.glow:SetPoint("CENTER"); me.glow:SetSize(34, 34)
-  me.glow:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"); me.glow:SetVertexColor(0.2, 0.9, 1, 0.35)
-  me.arrow = me:CreateTexture(nil, "ARTWORK"); me.arrow:SetAllPoints(); me.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
-  -- no tooltip on the arrow (user 28.11. 13:43: "den tooltip kannst ganz entfernen")
   -- the map's settings behind a small cog left of "World map" (6.4.0-beta14, user 28.11. 14:05: "ein kleines Zahnrad symbol wo ein
-  -- kleines fenster aufploppt mit den zwei einstellungen" - switches in the bar did not fit a small window): "Show own position"
-  -- (the same setting as in Quality of Life, only inside the dungeon of this map with known anchors) and "Smaller dungeon map"
-  -- (QoL "miniDungeonMap", inside this map's dungeon; switching it moves you between OneForAll's window and the small window)
+  -- kleines fenster aufploppt mit den zwei einstellungen" - switches in the bar did not fit a small window): "Show path (beta)" (QoL
+  -- "dungeonPath") and, inside this map's dungeon, "Smaller dungeon map" (QoL "miniDungeonMap"; switching it moves you between
+  -- OneForAll's window and the small window)
   local dungeon -- the dungeon of the map shown (SetMap)
-  local okPos, okMini, okPath = false, false, false
+  local okMini, okPath = false, false
   local cog = UI.GoldButton(f, "", 24, 20, "Interface\\Buttons\\UI-OptionsButton", 11); cog.iconGap = 0
   if cog.icon then cog.icon:SetSize(14, 14); cog.icon:ClearAllPoints(); cog.icon:SetPoint("CENTER") end
   cog:SetPoint("RIGHT", wm, "LEFT", -6, 0); cog:Hide()
@@ -71,17 +65,16 @@ function UI.CreateDungeonMap(parent, compact)
     GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L["Settings"], 1, 0.82, 0.2); GameTooltip:Show()
   end)
   cog:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  local pop, posCB, miniCB, pathCB
+  local pop, miniCB, pathCB
   local function pathOn() local Q = FLT.QoL; return not (Q and Q.Get) or Q.Get("dungeonPath") and true or false end
   local function refreshPop()
     if not pop then return end
-    local Q, DL = FLT.QoL, FLT.DungeonLocator
-    posCB:SetChecked(DL and DL.On and DL.On() and true or false)
+    local Q = FLT.QoL
     miniCB:SetChecked(Q and Q.Get and Q.Get("miniDungeonMap") and true or false)
     pathCB:SetChecked(pathOn())
     local y, w = -36, 0
-    for _, cb in ipairs({ pathCB, posCB, miniCB }) do
-      local on = (cb == posCB and okPos) or (cb == miniCB and okMini) or (cb == pathCB and okPath)
+    for _, cb in ipairs({ pathCB, miniCB }) do
+      local on = (cb == miniCB and okMini) or (cb == pathCB and okPath)
       cb:SetShown(on); cb.label:SetShown(on)
       if on then
         cb:ClearAllPoints(); cb:SetPoint("TOPLEFT", 10, y); y = y - 26
@@ -116,11 +109,6 @@ function UI.CreateDungeonMap(parent, compact)
       GameTooltip:Show()
     end)
     pathCB:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    posCB = row(L["Show own position"], function(self)
-      local Q = FLT.QoL
-      if Q and Q.Set then Q.Set("dungeonPos", self:GetChecked() and true or false) end
-      if f.Locate then f.Locate() end
-    end)
     miniCB = row(L["Smaller dungeon map"], function(self)
       local Q, on, d = FLT.QoL, self:GetChecked() and true or false, dungeon
       if Q and Q.Set then Q.Set("miniDungeonMap", on) end
@@ -147,15 +135,11 @@ function UI.CreateDungeonMap(parent, compact)
   if hint.SetWordWrap then hint:SetWordWrap(false) end
   hint:SetJustifyH("LEFT")
   local function placeSwitches()
-    local any = okPos or okMini or okPath
+    local any = okMini or okPath
     cog:SetShown(any)
     hint:SetPoint("RIGHT", cog:IsShown() and cog or wm, "LEFT", -12, 0)
     if pop then if any then refreshPop() else pop:Hide() end end
   end
-  local posNote = FLT.NewFS(f, nil, "OVERLAY", "GameFontDisableSmall"); posNote:SetPoint("TOPRIGHT", vp, "TOPRIGHT", -10, -8)
-  local mine = false -- this map started the locator
-  local floorBand -- the height band shown bright (nil = all rooms as usual)
-  local groundShade -- the outdoor ground's brightness of the map shown (set floors darken it further)
 
   local tex, pins = {}, {}
   local items = {} -- { texture, u, v, width, height, turn } for everything drawn on the canvas
@@ -164,7 +148,6 @@ function UI.CreateDungeonMap(parent, compact)
   local route -- FLT.DUNGEON_ROUTES[our dungeon] of the map shown (nil = none known)
   local lines, nLines, lineStyle = {}, 0, nil
   local zoom, ox, oy = 1, 0, 0
-  local pinScale = 1
   local TILE = 1600 / 3 -- size of an outdoor minimap square in yards
 
   local function baseK()
@@ -193,7 +176,6 @@ function UI.CreateDungeonMap(parent, compact)
     -- pins grow and shrink with the window and the zoom (6.4.0-beta11, user 28.11.: on the small map the boss pictures covered
     -- everything): full size from a 600 px viewport, at least 45 %; names only while the pins are large enough (tooltip has them)
     local ps = math.max(0.45, math.min(1, math.min(w, h) / 600 * math.sqrt(zoom)))
-    pinScale = ps
     f.PlacePath(k, w, h, ps)
     for _, p in ipairs(pins) do
       if p:IsShown() then
@@ -202,7 +184,6 @@ function UI.CreateDungeonMap(parent, compact)
         p:ClearAllPoints(); p:SetPoint("CENTER", vp, "TOPLEFT", (w / 2 + sx) / ps, (-h / 2 + sy) / ps)
       end
     end
-    f.PlaceMe()
   end
   -- the way through the dungeon (6.6.0-beta5, user 30.11.: "laufwege im dungeon ... mit Schalter 'show path' - standardmaessig an"; Data/
   -- DungeonRoutes.lua from Forever Dungeon Routes by Checkov23): one line per stretch, gold for the main way (with a dark edge so it
@@ -246,15 +227,6 @@ function UI.CreateDungeonMap(parent, compact)
     end
     for i = n + 1, nLines do lines[i]:Hide() end
     nLines = n
-  end
-  -- only the arrow (every new position; the rooms and pins stay where they are - keeps a long-open map cheap)
-  function f.PlaceMe()
-    if not (me.u and map) then return end
-    local k = baseK() * zoom
-    local w, h = vp:GetWidth() or 0, vp:GetHeight() or 0
-    local sx, sy = toScreen(me.u, me.v, k)
-    local ps = pinScale or 1
-    me:SetScale(ps); me:ClearAllPoints(); me:SetPoint("CENTER", vp, "TOPLEFT", (w / 2 + sx) / ps, (-h / 2 + sy) / ps)
   end
 
   local nTex = 0
@@ -304,128 +276,13 @@ function UI.CreateDungeonMap(parent, compact)
     return p
   end
 
-  -- the own position: runs while this map of the dungeon you are in is shown (option "dungeonPos")
-  -- the floor you are on (6.4.0-beta9, room heights from Forever Simple World Map with Tarolg's OK): of the rooms under your
-  -- position the one whose height range is nearest to your height decides the band; rooms in that band stay bright and on
-  -- top, the others are dimmed. Rooms without heights (outdoor parts) stay as they are. Nothing changes while the band stays.
-  -- a dungeon with set floors (Data/DungeonMapExtras.lua DUNGEON_FLOORS, 6.6.0-beta16, user 30.11.: "ebenen funktionieren in dalaran nicht.
-  -- das schaltet nicht um"): the floor holding your height; a room is on the floor holding its lowest height; the other floors' rooms go,
-  -- the floor named "under" shows faintly, the outdoor ground darkens by "ground" (City of Dalaran: its rooms' heights overlap, and the
-  -- sewers' rooms do not lie under every corridor, so the nearest room could not tell the floor)
-  local function floorAt(fls, z)
-    for _, fl in ipairs(fls) do if (not fl.from or z >= fl.from) and (not fl.to or z < fl.to) then return fl end end
-  end
-  local function showSetFloor(fls, z, shade)
-    local fl = z and floorAt(fls, z) or nil
-    local key = fl and fl.name or nil
-    if key == floorBand then return end
-    floorBand = key
-    for _, it in ipairs(items) do
-      local x = it[1]
-      if it.minZ then
-        local on = it.maxZ - it.minZ <= 300 and floorAt(fls, it.minZ) or nil
-        if not fl then x:SetVertexColor(1, 1, 1, 1); x:SetDrawLayer("ARTWORK", it.sub)
-        elseif on == fl then x:SetVertexColor(1, 1, 1, 1); x:SetDrawLayer("ARTWORK", 7)
-        elseif on and fl.under and on.name == fl.under then x:SetVertexColor(1, 1, 1, 0.25); x:SetDrawLayer("ARTWORK", math.min(it.sub, 6))
-        else x:SetVertexColor(1, 1, 1, 0) end
-      elseif it.ground then
-        local g = (fl and fl.ground or 1) * shade
-        x:SetVertexColor(g, g, g, 1)
-      end
-    end
-  end
-  function f.ShowFloor(u, v, z)
-    local fls = map and FLT.DUNGEON_FLOORS and FLT.DUNGEON_FLOORS[map.map]
-    if fls then return showSetFloor(fls, z, groundShade or 1) end
-    local best, bestD
-    if u and z then
-      for _, it in ipairs(items) do
-        if it.minZ then
-          local hw, hh = it[4] / 2, it[5] / 2
-          if it[6] % 2 == 1 then hw, hh = hh, hw end
-          if math.abs(u - it[2]) <= hw and math.abs(v - it[3]) <= hh then
-            local d = z < it.minZ and it.minZ - z or (z > it.maxZ and z - it.maxZ or 0)
-            if not bestD or d < bestD then best, bestD = it, d end
-          end
-        end
-      end
-    end
-    local lo, hi
-    if best then lo, hi = best.minZ - 2, best.maxZ + 2 elseif z then lo, hi = z - 6, z + 6 end
-    local key = lo and (math.floor(lo) .. ":" .. math.floor(hi)) or nil
-    if key == floorBand then return end
-    floorBand = key
-    for _, it in ipairs(items) do
-      if it.minZ then
-        local x = it[1]
-        if not lo or (it.maxZ >= lo and it.minZ <= hi) then
-          x:SetVertexColor(1, 1, 1, 1); x:SetDrawLayer("ARTWORK", lo and 7 or it.sub)
-        else
-          x:SetVertexColor(0.32, 0.32, 0.34, 0.55); x:SetDrawLayer("ARTWORK", math.min(it.sub, 6))
-        end
-      end
-    end
-  end
-
-  -- the arrow's direction (6.4.0-beta8, user 28.11.: "der pfeil schaut nicht in die richtige richtung"): the game's facing when
-  -- it gives one inside the dungeon (FLT.DungeonLocator.Facing), else the way you walked - measured over at least 5 yards,
-  -- not between two positions in a row (their few yards of noise turned the arrow at random)
-  local function onFix(u, v, z, rms)
-    me.u, me.v, me.rms = u, v, rms
-    me.z = me.z and (me.z * 0.6 + z * 0.4) or z -- the height is less sure than the place: smoothed
-    f.ShowFloor(u, v, me.z)
-    local DL = FLT.DungeonLocator
-    -- the game's facing where it gives one, else the view direction from the screen (6.4.0-beta16), else the way you walk
-    local facing = DL and DL.Facing and DL.Facing()
-    if not facing and DL and DL.View then facing = DL.View() end
-    if not facing then
-      if not me.tu then me.tu, me.tv = u, v
-      elseif (u - me.tu) ^ 2 + (v - me.tv) ^ 2 >= 25 then
-        facing = math.atan2(-(u - me.tu), -(v - me.tv)) -- 0 = north, turning left (like the minimap arrow)
-        me.tu, me.tv = u, v
-      end
-    end
-    if facing then me.arrow:SetRotation(facing); me.facing = facing end
-    me:Show(); me:SetAlpha(1); posNote:SetText("")
-    me.at = GetTime()
-    f.PlaceMe()
-    -- an old position (no new one for 3 s) shows dimmer with the "finding" note again (checked once a second, only while shown)
-    if not me.watch and C_Timer and C_Timer.NewTicker then
-      me.watch = C_Timer.NewTicker(1, function()
-        if not me:IsShown() then if me.watch then me.watch:Cancel(); me.watch = nil end return end
-        local old = me.at and GetTime() - me.at > 3
-        me:SetAlpha(old and 0.45 or 1)
-        posNote:SetText(old and L["Finding your position ..."] or "")
-      end)
-    end
-  end
-  function f.Locate()
-    local DL = FLT.DungeonLocator
-    local here = DL and map and DL.Available() and DL.InstanceMap() == map.map and FLT.DUNGEON_ANCHORS and FLT.DUNGEON_ANCHORS.maps[map.map]
-    okPos = here and true or false
+  -- which switches the cog offers: "Smaller dungeon map" only inside the dungeon of the map shown
+  function f.PlaceSwitches()
     local cur = FLT.FindCurrentDungeon and FLT.FindCurrentDungeon()
     okMini = cur and dungeon and cur.name == dungeon.name and true or false
     placeSwitches()
-    local want = here and f:IsVisible() and DL.On()
-    if want then
-      local b = map.bounds
-      if DL.Start(map.map, onFix, (b[1] + b[3]) / 2, (b[2] + b[4]) / 2) then
-        mine = true
-        if not me:IsShown() then posNote:SetText(L["Finding your position ..."]) end
-        return
-      end
-    end
-    if mine and DL then DL.Stop() end
-    mine = false
-    me:Hide(); me.u, me.v, me.tu, me.tv, me.z = nil, nil, nil, nil, nil; posNote:SetText("")
-    f.ShowFloor(nil)
   end
-  f:HookScript("OnShow", function() f.Locate() end)
-  f:HookScript("OnHide", function()
-    if mine and FLT.DungeonLocator then FLT.DungeonLocator.Stop() end
-    mine = false; me:Hide(); me.u, me.v, me.z = nil, nil, nil
-    f.ShowFloor(nil)
-  end)
+  f:HookScript("OnShow", function() f.PlaceSwitches() end)
 
   -- m = FLT.DUNGEON_MAPS[name] (what to show of which map), d = our dungeon
   function f:SetMap(m, d, bossCallback)
@@ -446,12 +303,11 @@ function UI.CreateDungeonMap(parent, compact)
       end
     end
     local shade = (#(data.tiles or {}) > 0 and not data.ground) and 0.6 or 1
-    groundShade = shade
     if data.mask and mask then
       for cell, fid in pairs(data.terrain or {}) do
         local row, col = math.floor(cell / 64), cell % 64
         local x = nextTexture(fid, "BACKGROUND", 0); x:SetVertexColor(shade, shade, shade, 1); useMask(x)
-        items[#items + 1] = { x, (col + 0.5) * TILE, (row + 0.5) * TILE, TILE, TILE, ground = true }
+        items[#items + 1] = { x, (col + 0.5) * TILE, (row + 0.5) * TILE, TILE, TILE }
       end
       for _, a in ipairs(data.art or {}) do
         local x = nextTexture(a[1], "BACKGROUND", 1); useMask(x)
@@ -478,12 +334,9 @@ function UI.CreateDungeonMap(parent, compact)
         elseif x.SetRotation then
           x:SetRotation(t[6])
         end
-        local it = { x, t[2], t[3], t[4], t[5], turn or 0 }
-        it.sub, it.minZ, it.maxZ = t[7] or 0, t[8], t[9] -- room heights (6.4.0-beta9) for the floor you are on
-        items[#items + 1] = it
+        items[#items + 1] = { x, t[2], t[3], t[4], t[5], turn or 0 }
       end
     end
-    floorBand = nil
     route = d and FLT.DUNGEON_ROUTES and FLT.DUNGEON_ROUTES[d.name] or nil
     okPath = route and true or false
     for _, p in ipairs(pins) do p:Hide() end
@@ -587,8 +440,7 @@ function UI.CreateDungeonMap(parent, compact)
     end
     note:SetText(#(m.bosses or {}) == 0 and L["Boss positions are not known yet for this dungeon."] or "")
     f.MarkKills()
-    me:Hide(); me.u, me.v = nil, nil
-    f.Locate()
+    f.PlaceSwitches()
     layout()
   end
   -- the bosses dead in your current run of this dungeon (its open run in the dungeon tracker; gone after a reset)
@@ -782,14 +634,5 @@ if FLT.QoL and FLT.QoL.On then
   FLT.QoL.On("dungeonPath", function()
     local views = FLT.RunTracker and FLT.RunTracker.mapViews
     for v in pairs(views or {}) do if v.Refresh then pcall(v.Refresh) end end
-  end)
-end
-
--- the position option switched while a dungeon map is open (6.4.0-beta7)
-if FLT.QoL and FLT.QoL.On then
-  FLT.QoL.On("dungeonPos", function()
-    local views = FLT.RunTracker and FLT.RunTracker.mapViews
-    for v in pairs(views or {}) do if v.Locate then pcall(v.Locate) end end
-    if FLT.DungeonLocator and not FLT.DungeonLocator.On() then FLT.DungeonLocator.Stop() end
   end)
 end

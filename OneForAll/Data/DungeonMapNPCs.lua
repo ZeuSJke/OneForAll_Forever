@@ -50,7 +50,7 @@ FLT.DUNGEON_MAP_NPCS = {
   ["Shadowfang Keep"] = {
     { 4444, "Deathstalker Vincent", "q", 14915.9, 17284.7, 21, {  }, { 1098 } },
   },
-  ["Stratholme"] = {
+  ["Stratholme: Undead"] = {
     { -176631, "Menethil's Gift", "o", 20417.3, 13033.9, 0, {  }, { 5463 } },
     { 10917, "Aurius", "q", 20710.5, 13386.1, 60, { 5122, 5125 }, { 5122, 5125 } },
   },

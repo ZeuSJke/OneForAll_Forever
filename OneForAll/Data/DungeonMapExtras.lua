@@ -42,14 +42,3 @@ for name, e in pairs(EXTRA) do
     end
   end
 end
-
--- Set floors (6.6.0-beta16, user 30.11.2026: "ebenen funktionieren in dalaran nicht ... mit dem anderen addon wo wir die maps herhaben
--- gegenpruefen"): Forever Simple World Map 0.81.4 by Tarolg (its Floors.lua; 0.81.4 approved for all maps, CLAUDE.md) - per map ID,
--- top floor first: heights in yards (from inclusive), ground = how bright the outdoor ground stays, under = the floor shown faintly beneath
-FLT.DUNGEON_FLOORS = {
-  [2959] = { -- City of Dalaran
-    { name = "Towers", from = 200, ground = 0.45, under = "Streets" },
-    { name = "Streets", from = 80, to = 200 },
-    { name = "Underbelly", to = 80, ground = 0.3 },
-  },
-}

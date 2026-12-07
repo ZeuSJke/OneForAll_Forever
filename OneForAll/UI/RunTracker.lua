@@ -28,12 +28,25 @@ local SUM_H = 20 -- the "N / M defeated" and "N more" lines -- the size of Dunge
 
 local function now() return time() end
 local repaired
+RT.STRAT_UD = { ["Magistrate Barthilas"] = true, ["Stonespine"] = true, ["Baroness Anastari"] = true, ["Nerub'enkan"] = true,
+  ["Maleki the Pallid"] = true, ["Ramstein the Gorger"] = true, ["Baron Rivendare"] = true, ["Black Guard Swordsmith"] = true }
 local function runs()
   if type(OneForAllCharDB) ~= "table" then return nil end
   OneForAllCharDB.runs = type(OneForAllCharDB.runs) == "table" and OneForAllCharDB.runs or {}
   -- beta48 also started a clock on runs from before it (their time began again at the next kill, user 25.11. 20:38: 2:16 with
   -- bosses killed at 8:05 and 14:03): those keep their time from t0
-  if not repaired then repaired = true; for _, c in ipairs(OneForAllCharDB.runs) do if c.ts and not c.clk then c.ts = nil end end end
+  if not repaired then
+    repaired = true
+    for _, c in ipairs(OneForAllCharDB.runs) do
+      if c.ts and not c.clk then c.ts = nil end
+      -- 6.11.0-beta37: Stratholme became two dungeons - an old run goes to the half most of its kills are in (none: Living)
+      if c.key == "strat" then
+        local ud, live = 0, 0
+        for name in pairs(type(c.kills) == "table" and c.kills or {}) do if RT.STRAT_UD[name] then ud = ud + 1 else live = live + 1 end end
+        c.key = ud > live and "stratud" or "stratlive"
+      end
+    end
+  end
   return OneForAllCharDB.runs
 end
 local function current()
@@ -778,6 +791,13 @@ local function bossTip(self)
   local m = self.marks or {}
   if m.wish then GameTooltip:AddLine(string.format(L["On your wishlist: %s"], GetItemInfo and GetItemInfo(m.wish) or ("item " .. m.wish)), 1, 0.82, 0.2) end
   if m.quest then GameTooltip:AddLine(string.format(L["Quest: %s"], m.quest), 1, 0.82, 0.2) end
+  local RL = FLT.Reals
+  if RL then
+    local gives, sure = RL.Gives(d, b)
+    local got = RL.Got(b)
+    if got then GameTooltip:AddLine(L["Tarnished Undermine Real: looted today"], 0.45, 1, 0.5)
+    elseif gives then GameTooltip:AddLine(L[sure and N"Tarnished Undermine Real: not looted today" or N"Probably gives a Tarnished Undermine Real today"], 1, 0.82, 0.2) end
+  end
   GameTooltip:AddLine(" ")
   -- left-click targets it, killed or not (6.2.17-beta23/24), OneForAll moves to Shift-click
   GameTooltip:AddLine((b.rare and not k) and L["Left-click: target and mark with a skull"] or L["Left-click: target"], 0.8, 0.8, 0.8)
@@ -1493,6 +1513,9 @@ local function bossButton(i)
   bb.star = bb:CreateTexture(nil, "OVERLAY"); bb.star:SetSize(13, 13); FLT.SetTex(bb.star, UI.ASSET_ROOT .. "icon_star")
   bb.star:SetVertexColor(FLT.SkinC(1, 0.82, 0.25)) -- gold like the wishlist star everywhere else (6.2.18-beta9; it was white)
   bb.quest = bb:CreateTexture(nil, "OVERLAY"); bb.quest:SetSize(14, 14); bb.quest:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon")
+  -- the boss still gives its Tarnished Undermine Real today (6.11.0, Reals.lua): the token's own icon, pale while it is only a guess
+  bb.real = bb:CreateTexture(nil, "OVERLAY"); bb.real:SetSize(13, 13); bb.real:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  bb.real:SetTexture((C_Item and C_Item.GetItemIconByID and FLT.Reals and C_Item.GetItemIconByID(FLT.Reals.ITEM)) or "Interface\\Icons\\INV_Misc_Coin_18")
   bb:SetScript("OnEnter", bossTip); bb:SetScript("OnLeave", function() GameTooltip:Hide() end)
   bb:SetScript("OnClick", function(self, button)
     if button == "RightButton" then showLoot(self) else openBoss(RT.active, self.boss) end
@@ -1673,6 +1696,14 @@ function RT.Paint(marksToo)
       bb.quest:ClearAllPoints(); bb.quest:SetPoint("RIGHT", right, 0); bb.quest:SetShown(m.quest ~= nil and not dead)
       if m.quest and not dead then right = right - 14 end
       if dead then right = -8 - (bb.time:GetStringWidth() or 30) - 6 end
+      -- its Real of today: before the kill for every boss that gives one (pale = a guess), after the kill only while a sure one
+      -- still lies unlooted
+      local RL = FLT.Reals
+      local gives, sure
+      if RL then gives, sure = RL.Gives(d, b) end
+      local due = gives and not RL.Got(b) and (sure or not dead)
+      bb.real:ClearAllPoints(); bb.real:SetPoint("RIGHT", right, 0); bb.real:SetShown(due and true or false)
+      if due then bb.real:SetAlpha(sure and 1 or 0.5); right = right - 15 end
       bb.name:SetPoint("RIGHT", right - 2, 0)
       bb:Show()
     else
@@ -1753,6 +1784,15 @@ end
 
 -- after a setting changed (cog)
 function RT.Layout() if frame and frame:IsShown() then RT.Paint() end end
+if FLT.Reals then FLT.Reals.On(function() RT.Layout() end) end -- (a Real looted: its mark goes)
+-- the settings window without the tracker on screen (6.9.0-beta3: the Settings button in Quality of Life > Tools > Dungeon tracker)
+function RT.OpenSettings()
+  if not frame then
+    build(); RT._frame = frame; if FLT.LootRolls then FLT.LootRolls.Attach(frame); applyBG() end
+    if not RT.active and not RT.testRun then frame:Hide() end
+  end
+  RT._openSettings()
+end
 
 function RT.Show()
   if not wanted() then if frame then frame:Hide() end return end
@@ -1830,7 +1870,7 @@ function RT.Toggle()
   local c = current()
   if not (RT.active and c) then if FLT.Msg then FLT.Msg(L["The dungeon tracker shows in dungeons and raids only."]) end return end
   if not (FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("runTracker")) then
-    if FLT.Msg then FLT.Msg(L["The dungeon tracker is off: Quality of Life > Interface > Dungeon tracker."]) end
+    if FLT.Msg then FLT.Msg(L["The dungeon tracker is off: Quality of Life > Tools > Dungeon tracker."]) end
     return
   end
   RT.closed = (frame and frame:IsShown()) and true or nil

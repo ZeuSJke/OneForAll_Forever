@@ -73,7 +73,7 @@ local N = function(s) return s end
 local WINGS = {}
 for _, n in ipairs({ N"Scarlet Monastery: Graveyard", N"Scarlet Monastery: Library", N"Scarlet Monastery: Armory",
   N"Scarlet Monastery: Cathedral", N"Dire Maul: East", N"Dire Maul: North", N"Dire Maul: West",
-  N"Lower Blackrock Spire", N"Upper Blackrock Spire" }) do WINGS[n] = true end
+  N"Lower Blackrock Spire", N"Upper Blackrock Spire", N"Stratholme: Living", N"Stratholme: Undead" }) do WINGS[n] = true end
 function FLT.DungeonName(name)
   if not names or type(name) ~= "string" then return name end
   local c = dungeonCache[name]

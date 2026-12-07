@@ -100,6 +100,7 @@ local function readScan()
   local my, total, fixed, var, pending, fav = token, A.GetNumReplicateItems() or 0, {}, {}, {}, {}
   local me = UnitName and UnitName("player")
   state, progress = "reading", 0; updateButton()
+  if AS.onStart then FLT.SafeCall("AHScan", AS.onStart) end -- (also another addon's scan)
   local function add(t, key, p) if not t[key] or p < t[key] then t[key] = p end end
   local function finish()
     if my ~= token then return end
@@ -189,6 +190,7 @@ local function start()
   if state ~= "idle" or not (C_AuctionHouse and C_AuctionHouse.ReplicateItems) then return end
   if type(OneForAllDB) == "table" then OneForAllDB.ahScanLast = time() end
   state = "waiting"; updateButton()
+  if AS.onStart then FLT.SafeCall("AHScan", AS.onStart) end -- (the OFA tab hides its list until the scan is done)
   C_AuctionHouse.ReplicateItems()
   -- no answer (another addon's scan is less than 15 minutes old): read what the client has, if anything. 60 s (6.2.14, user 22.11.:
   -- right after logging in on a new day the message came - the server took longer than the 15 s waited before; a late answer
@@ -197,10 +199,15 @@ local function start()
   if C_Timer then C_Timer.After(AS.WAIT, function()
     if state ~= "waiting" or my ~= token then return end
     if (C_AuctionHouse.GetNumReplicateItems() or 0) > 0 then readScan()
-    else state = "idle"; updateButton(); if FLT.Msg then FLT.Msg(L["The auction house did not answer - another addon may have scanned in the last 15 minutes. Try again later."]) end end
+    else
+      state = "idle"; updateButton(); if FLT.Msg then FLT.Msg(L["The auction house did not answer - another addon may have scanned in the last 15 minutes. Try again later."]) end
+      if AS.onDone then FLT.SafeCall("AHScan", AS.onDone) end -- (the OFA tab shows its list again)
+    end
   end) end
 end
 AS.Start = start
+-- a scan is under way (6.9.0-beta4, user 03.12.: "beim scan flackert die anzeige ... erst wenn alles fertig geladen ist, die items anzeigen")
+function AS.Busy() return state ~= "idle" end
 
 -- the button: left of the favorites star in the search bar ---------------------------------------------------------
 -- "12 Min." / "3 Hr." in the client's language (the game's own SecondsToTime)

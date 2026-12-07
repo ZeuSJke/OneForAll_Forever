@@ -23,6 +23,14 @@ FLT.DUNGEON_WINGS = {
     [9096]="ubrs", [9816]="ubrs", [9817]="ubrs", [9818]="ubrs", [9819]="ubrs", [10083]="ubrs", [10299]="ubrs", [10316]="ubrs", [10363]="ubrs", [10430]="ubrs",
     [10509]="ubrs", [10740]="ubrs", [10762]="ubrs", [10799]="ubrs", [10814]="ubrs", [10899]="ubrs", [15560]="ubrs",
   },
+  [329] = { -- stratlive, stratud
+    -- stratlive: Crimson Guardsman, Crimson Conjuror, Crimson Defender, Crimson Sorcerer, Crimson Gallant, Archivist Galford, Grand Crusader Dathrohan, Cannon Master Willey, Malor the Zealous, Crimson Monk, Stratholme Courier
+    [10418]="stratlive", [10419]="stratlive", [10421]="stratlive", [10422]="stratlive", [10424]="stratlive", [10811]="stratlive", [10812]="stratlive", [10997]="stratlive", [11032]="stratlive", [11043]="stratlive",
+    [11082]="stratlive",
+    -- stratud: Thuzadin Shadowcaster, Thuzadin Acolyte, Thuzadin Necromancer, Ghoul Ravener, Fleshflayer Ghoul, Crypt Crawler, Crypt Beast, Ash'ari Crystal, Bile Spewer, Venom Belcher, Magistrate Barthilas, Baroness Anastari, Nerub'enkan, Maleki the Pallid, Baron Rivendare, Shrieking Banshee, Wailing Banshee, Stonespine, Aurius
+    [10398]="stratud", [10399]="stratud", [10400]="stratud", [10406]="stratud", [10407]="stratud", [10412]="stratud", [10413]="stratud", [10415]="stratud", [10416]="stratud", [10417]="stratud",
+    [10435]="stratud", [10436]="stratud", [10437]="stratud", [10438]="stratud", [10440]="stratud", [10463]="stratud", [10464]="stratud", [10809]="stratud", [10917]="stratud",
+  },
   [429] = { -- dme, dmn, dmw
     -- dme: Wildspawn Rogue, Wildspawn Trickster, Wildspawn Hellcaller, Warpwood Guardian, Warpwood Stomper, Zevrim Thornhoof, Old Ironbark, Alzzin the Wildshaper, Fel Lash, Wildspawn Imp, Hydrospawn, Lethtendris, Pimgib, Pusillin
     [11452]="dme", [11453]="dme", [11457]="dme", [11461]="dme", [11465]="dme", [11490]="dme", [11491]="dme", [11492]="dme", [13197]="dme", [13276]="dme",

@@ -57,6 +57,7 @@ local function NM(s) return FLT.Name and FLT.Name(s) or s end
 local function ZN(z) return FLT.ZoneName and FLT.ZoneName(z) or z end
 local function icon(id) return (id and GetItemIcon and GetItemIcon(id)) or "Interface\\Icons\\INV_Misc_QuestionMark" end
 local function state(prof) return FLT.GetProfessionState and FLT.GetProfessionState(prof) or { known = {} } end
+local function curSkill(prof) return prof and tonumber(state(prof).skill) or 0 end
 -- beta15: every crafting profession (enchants have no item: their spell icon)
 local PROF_ICON = { Alchemy = "Trade_Alchemy", Blacksmithing = "Trade_BlackSmithing", Enchanting = "Trade_Engraving",
   Engineering = "Trade_Engineering", Leatherworking = "Trade_LeatherWorking", Tailoring = "Trade_Tailoring",
@@ -112,7 +113,8 @@ local function learnText(step, prof)
   if step.learn == "trainer" then
     local txt = string.format(L["Learn %s at the trainer (%s)"], recipeName(r), money(step.learnCost))
     -- beta25: the trainers who really teach it (Runed Truesilver Rod: not Orgrimmar), else by rank
-    local t = nearest(SU.RecipeTrainers(prof, r.s) or SU.TrainersFor(prof, rankFor(prof, r.req)), 5)
+    local t = nearest(SU.ForSkill(prof, SU.RecipeTeachers(prof, r) or SU.TrainersFor(prof, rankFor(prof, r.req)),
+      math.max(step.from or 0, r.req or 0, curSkill(prof))), 5)
     local loc = t and { mapID = t[5], x = t[6], y = t[7], name = NM(t[2]) }
     if t then txt = txt .. "\n|cff9d9d9d" .. NM(t[2]) .. ", " .. ZN(t[8]) .. "|r" end
     return txt, loc
@@ -125,8 +127,8 @@ local function learnText(step, prof)
   if step.learn == "ah" then return string.format(L["Buy the pattern at the auction house (%s)"], money(step.learnCost)) .. patternLine(r) end
   if step.learn == "bag" then return L["Learn the pattern from your bags"] end
 end
-function trainerFor(prof, rank)
-  local t = nearest(SU.TrainersFor(prof, rank), 5)
+function trainerFor(prof, rank, at)
+  local t = nearest(SU.ForSkill(prof, SU.TrainersFor(prof, rank), math.max(at or 0, curSkill(prof))), 5)
   if t then return t, { mapID = t[5], x = t[6], y = t[7], name = NM(t[2]) } end
 end
 
@@ -136,6 +138,57 @@ local gplan, gprof
 local rows, used = {}, 0
 local W = 440
 local ghover -- secure Craft overlay of the guide (CraftList.CraftOverlay), made with the guide
+-- "Craft all" stops when its step is done (6.10.0-beta12, user 05.12.2026: "kann der skillhelper immer stoppen sobald ein schritt
+-- fertig ist?"). "Craft all" hands the game the EXPECTED number of crafts; below 100 % chance a lucky run reaches the step's skill
+-- earlier and the rest went on. The Forever client still has C_TradeSkillUI.StopRecipeRepeat (not in its API documentation; the
+-- user's /run showed a function - closing the profession window does NOT stop the crafts). Only for crafts started with the
+-- guide's "Craft all": a watch { prof, to } with three events that exist only while it runs; it ends when the step's skill is
+-- reached (stop), when the last craft is done or when the crafting is interrupted.
+local stopWatch, stopFrame
+local function stopEnd() stopWatch = nil; if stopFrame then stopFrame:UnregisterAllEvents() end end
+local function stopCheck(_, event)
+  local w = stopWatch
+  if not w then return stopEnd() end
+  if event == "UNIT_SPELLCAST_INTERRUPTED" then return stopEnd() end
+  local skill = FLT.ProfSkill and FLT.ProfSkill(w.prof) or curSkill(w.prof)
+  local T = C_TradeSkillUI
+  if (tonumber(skill) or 0) >= w.to then
+    stopEnd()
+    if type(T) == "table" and T.StopRecipeRepeat and pcall(T.StopRecipeRepeat) and FLT.Msg then FLT.Msg(L["Step done - crafting stopped."]) end
+  elseif event == "UNIT_SPELLCAST_SUCCEEDED" then -- the last craft of the row is done
+    local left = type(T) == "table" and T.GetRemainingRecasts and select(2, pcall(T.GetRemainingRecasts))
+    if type(left) == "number" and left <= 1 then stopEnd() end
+  end
+end
+local function stopStart(t)
+  if not (t and t.stopAt and (t.n or 0) > 1 and type(C_TradeSkillUI) == "table" and C_TradeSkillUI.StopRecipeRepeat) then return stopEnd() end
+  stopWatch = { prof = t.prof, to = t.stopAt }
+  if not stopFrame then stopFrame = CreateFrame("Frame"); stopFrame:SetScript("OnEvent", stopCheck) end
+  stopFrame:RegisterEvent("SKILL_LINES_CHANGED")
+  for _, e in ipairs({ "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED" }) do
+    pcall(stopFrame.RegisterUnitEvent or stopFrame.RegisterEvent, stopFrame, e, "player")
+  end
+end
+FLT.SkillUp._stopStart, FLT.SkillUp._stopCheck = stopStart, stopCheck -- tests
+-- Crafting several in a row (QoL "craftTimeLeft", QoLExtras.lua): the current craft step shows the crafts and the time left right
+-- in the guide, in place of the word "chance" - "100%  35 left - 4:39" (beta9, user 05.12.2026: "besser waere es direkt im fenster
+-- skill-up guide"). Told by QoLExtras only while the guide is open (X.OnCraft, set in OnShow); the step bar follows the text's
+-- width by itself. Only for the recipe being crafted (when the client names the spell).
+local function craftTime()
+  local X = FLT.QoLExtras
+  local n, left, spell
+  if X and X.CraftLeft then n, left, spell = X.CraftLeft() end
+  for i = 1, used do
+    local b = rows[i]
+    if b.chance0 then
+      local t = b.chance0
+      if n and (not spell or not b.chanceSpell or spell == b.chanceSpell) then
+        t = b.chanceNow .. "  " .. string.format(L["%d left - %d:%02d"], n, math.floor(left / 60), math.floor(left % 60))
+      end
+      if b.chanceShown ~= t then b.chanceShown = t; b.chance:SetText(t) end
+    end
+  end
+end
 local function newRow()
   local b = CreateFrame("Button", nil, gchild); b:SetHeight(22)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -230,6 +283,7 @@ local function line(y, o)
   b:ClearAllPoints(); b:SetPoint("TOPLEFT", 4, y); b:SetPoint("RIGHT", gchild, "RIGHT", -4, 0); b:Show()
   b.item, b.key, b.isDone, b.toggle, b.tip = o.item, o.key, o.done, o.toggle, o.tip
   b.c1:Hide(); b.call:Hide(); b.pbar:Hide(); b.chance:Hide(); b.buy:Hide()
+  b.chance0, b.chanceNow, b.chanceSpell = nil, nil, nil
   local x = 4 + (o.indent or 0) * 14
   b.cur:SetShown(o.current and true or false)
   if o.head then
@@ -268,7 +322,7 @@ local function line(y, o)
     if cr then
       b.c1:ClearAllPoints(); b.c1:SetPoint("BOTTOMLEFT", tx, 4)
       b.c1.target = { prof = cr.prof, r = cr.r, n = 1 }; b.c1:SetLabel(L["Craft"]); b.c1:Show(); last = b.c1
-      if cr.all then b.call.target = { prof = cr.prof, r = cr.r, n = cr.all }; b.call:SetLabel(L["Craft all"]); b.call:Show(); last = b.call end
+      if cr.all then b.call.target = { prof = cr.prof, r = cr.r, n = cr.all, stopAt = cr.to }; b.call:SetLabel(L["Craft all"]); b.call:Show(); last = b.call end
     end
     if pg then
       local pb = b.pbar
@@ -277,7 +331,11 @@ local function line(y, o)
       if pg.chance then
         local c, r, sk = pg.chance, pg.r, pg.cskill or pg.skill
         local col = (sk < (r.y or 0) and "ff8040") or (sk < (r.g or r.gr or 0) and "ffff00") or "40c040"
-        b.chance:SetText(string.format("|cff%s" .. L["%d%% chance"] .. "|r", col, math.floor(c * 100 + 0.5))); b.chance:Show()
+        local pct = math.floor(c * 100 + 0.5)
+        -- (chance0 / chanceNow: the text while you craft several of this recipe in a row gets the crafts and time left, craftTime below)
+        b.chance0, b.chanceNow = string.format("|cff%s" .. L["%d%% chance"] .. "|r", col, pct), string.format("|cff%s%d%%|r", col, pct)
+        b.chanceSpell = cr and cr.r and cr.r.s or nil
+        b.chance:SetText(b.chance0); b.chanceShown = b.chance0; b.chance:Show()
         pb:SetPoint("RIGHT", b.chance, "LEFT", -8, 0)
       else pb:SetPoint("RIGHT", b, "RIGHT", -24, 0) end
       local span = math.max(1, pg.to - pg.from)
@@ -421,7 +479,7 @@ local function refreshGuide()
     if st.kind == "train" then
       local key = "t:" .. tostring(st.rank)
       local done = (p.maxSkill or 0) >= st.cap or SU.StepDone(prof, key)
-      local t, loc = trainerFor(prof, st.rank)
+      local t, loc = trainerFor(prof, st.rank, st.at)
       local isCur = not done and not current
       if isCur then current = st end
       local txt = trainText(st, prof)
@@ -481,7 +539,7 @@ local function refreshGuide()
       if isCur and p.known[r.s] then
         local left = 0
         for x = math.max(skill, st.from), st.to - 1 do local ch = SU.Chance(r, x); if ch > 0 then left = left + 1 / ch end end
-        craft = { prof = prof, r = r, all = (prof ~= "Enchanting" and not st.toolStep) and math.max(1, math.ceil(left - 1e-9)) or nil }
+        craft = { prof = prof, r = r, all = (prof ~= "Enchanting" and not st.toolStep) and math.max(1, math.ceil(left - 1e-9)) or nil, to = st.to }
       end
       local prog = isCur and not st.toolStep and { from = st.start or st.from, to = st.to, skill = skill, chance = SU.Chance(r, math.max(skill, st.from)), r = r } or nil
       y = line(y, { item = r.i, iconPath = not r.i and r.ic or nil, text = txt, right = st.safe .. "x", done = done, current = isCur, key = key, craft = craft, prog = prog })
@@ -489,6 +547,7 @@ local function refreshGuide()
   end
   if not current then y = line(y, { text = "|cff59ff73" .. L["Done - target reached."] .. "|r" }) end
   gchild:SetHeight(-y + 8)
+  craftTime() -- (drawn anew after a skill-up while crafting: the time left stays in the row)
 end
 SU.RefreshGuide = refreshGuide
 
@@ -524,7 +583,11 @@ local function createGuide()
   gsf:SetPoint("TOPLEFT", 8, -36); gsf:SetPoint("BOTTOMRIGHT", -30, 40)
   gchild = CreateFrame("Frame", nil, gsf); gchild:SetSize(W - 38, 10); gsf:SetScrollChild(gchild)
   if UI.PlaceScrollBar then UI.PlaceScrollBar(gsf) end
-  ghover = FLT.CraftList and FLT.CraftList.CraftOverlay and FLT.CraftList.CraftOverlay(guide, "OneForAllSkillUpCraft")
+  if FLT.CraftList and FLT.CraftList.CraftOverlay then
+    local ov
+    ghover, ov = FLT.CraftList.CraftOverlay(guide, "OneForAllSkillUpCraft")
+    if type(ov) == "table" then ov.onCraft = stopStart end -- (Craft all: stop when the step is done)
+  end
   gsend = UI.GoldButton(guide, L["Send to Auctionator"], 150, 22, nil, 11); gsend:SetPoint("BOTTOMRIGHT", -14, 12)
   -- beta28 (user 12.11.: a hint bottom left how to open this window)
   local ghint = FLT.NewFS(guide, nil, "OVERLAY", "GameFontDisableSmall"); ghint:SetPoint("BOTTOMLEFT", 16, 16)
@@ -549,9 +612,13 @@ local function createGuide()
     local w = type(OneForAllDB) == "table" and OneForAllDB.window
     local sc = w and tonumber(w.scale)
     if sc and sc > 0 then self:SetScale(sc) end
+    if FLT.QoLExtras then FLT.QoLExtras.OnCraft = craftTime end
     refreshGuide()
   end)
-  guide:SetScript("OnHide", function(self) self:UnregisterAllEvents() end)
+  guide:SetScript("OnHide", function(self)
+    self:UnregisterAllEvents()
+    if FLT.QoLExtras and FLT.QoLExtras.OnCraft == craftTime then FLT.QoLExtras.OnCraft = nil end
+  end)
   guide:SetScript("OnEvent", later)
   guide:Hide()
 end
@@ -895,7 +962,7 @@ function UI.CreateSkillUpPage(parent)
         b.skill:SetText(step.at); b.icon:SetTexture(step.book and icon(step.book) or profIcon(prof))
         b.name:SetText(trainText(step, prof)); b.name:SetTextColor(0.6, 0.85, 1)
         b.crafts:SetText(""); b.cost:SetText(money(step.cost))
-        local t = trainerFor(prof, step.rank)
+        local t = trainerFor(prof, step.rank, step.at)
         b.note:SetText(t and NM(t[2]) or "")
         b:SetScript("OnEnter", nil); b:SetScript("OnClick", nil)
       else

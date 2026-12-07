@@ -25,7 +25,8 @@ local function Who() return FLT.Who or {} end
 
 local tab, content, list, child, empty, status, scanBtn, buyBtn, buyText, slotBtn, priceBox, unitBtn, priceLabel, minBox, maxBox
 local rows, navChars, navViews = {}, {}, {}
-local view, slot, picked = "cheap", nil, nil -- the view, the slot (nil = all), the picked row's entry
+local view, picked = "cheap", nil -- the view, the picked row's entry
+local slots = {} -- the slots picked (6.9.0-beta4, user 03.12.: "bei der auswahl 'all slots' sollte mehrfach auswahl funktionieren"); empty = all
 local sortKey, sortDown = "delta", true
 local data = {} -- the rows shown
 local hiddenHolder -- the planner frame's place when the Armory has not made it yet
@@ -76,6 +77,13 @@ end
 local COLS = { { "name", N"Item", 0 }, { "slot", N"Slot", 96 }, { "lvl", N"Level", 62 }, { "delta", N"Upgrade", 74 }, { "price", N"Price", 118 } } -- RU: lvl 44 -> 62 for "Уровень"
 local function slotOf(e) local s = FLT.GEAR_LOC_SLOTS and (FLT.GEAR_LOC_SLOTS[e.loc] or {})[1]; return s end
 local function slotWord(s) local w = s and FLT.GEAR_SLOT_NAME and FLT.GEAR_SLOT_NAME[s]; return w and (FLT.SlotWord and FLT.SlotWord(w) or L[w]) or "" end
+-- several slots picked: an item that fits one of them (a one-hander fits Main Hand and Off Hand)
+function AT.InSlots(e)
+  for _, s in ipairs(FLT.GEAR_LOC_SLOTS and FLT.GEAR_LOC_SLOTS[e.loc] or {}) do if slots[s] then return true end end
+  -- the finger and trinket slots count as one (the list offers 11 and 13)
+  local f = slotOf(e)
+  return (f == 12 and slots[11]) or (f == 14 and slots[13]) or false
+end
 local function sortData()
   local function val(e)
     if sortKey == "name" then return e.name or "" end
@@ -176,8 +184,23 @@ function AT.Refresh(full)
   local lv = ul and ul("player") or 60
   if minBox and not minBox:HasFocus() then minBox:SetText(tostring(lvMin or 1)) end
   if maxBox and not maxBox:HasFocus() then maxBox:SetText(tostring(lvMax or lv)) end
-  local o = { tab = view, allSlots = slot == nil, selected = slot, wishAll = true, keepAll = true, max = 300,
-    minLevel = lvMin or 1, maxLevel = lvMax or lv, later = function() AT.Refresh() end, empty = empty, full = full }
+  -- while a scan runs the list stays empty and comes back once it is done (6.9.0-beta4, user 03.12.: "beim scan flackert die anzeige")
+  local AS = FLT.AHScan
+  if AS and AS.Busy and AS.Busy() then
+    wipe(data); picked = nil
+    empty:SetText(L["Scanning the auction house - the list comes back when the scan is done."]); empty:Show()
+    AT.Paint(); return
+  end
+  local one, many = nil, 0
+  for s in pairs(slots) do one = s; many = many + 1 end
+  local o = { tab = view, allSlots = many ~= 1, selected = many == 1 and one or nil, wishAll = true, keepAll = true, max = 300,
+    minLevel = lvMin or 1, maxLevel = lvMax or lv, empty = empty, full = full,
+    -- items still loading call back often: one refresh at most every 0.3 s
+    later = function()
+      if AT._laterQueued then return end
+      AT._laterQueued = true
+      if C_Timer then C_Timer.After(0.3, function() AT._laterQueued = nil; AT.Refresh() end) else AT._laterQueued = nil; AT.Refresh() end
+    end }
   if view == "cheap" then o.tab = "cheap" end
   empty:SetText(L["Loading..."]); empty:SetShown(#data == 0)
   building = true
@@ -191,7 +214,7 @@ function AT.Refresh(full)
     if st == "loading" then empty:SetText(string.format(L["Loading items (%d)"], left)); empty:Show(); AT.Paint(); return end
     for _, e in ipairs(out) do
       -- Suggested: only what the auction house sells (the rest is in the Armory); the wishlist shows all, what is not on sale greyed
-      if view ~= "suggest" or AT.PriceOf(e) then data[#data + 1] = e end
+      if (view ~= "suggest" or AT.PriceOf(e)) and (many < 2 or AT.InSlots(e)) then data[#data + 1] = e end
     end
     sortData()
     local still = false
@@ -218,7 +241,15 @@ local function navButton(parent, h)
   b.text = txt(b, "GameFontNormalSmall"); b.text:SetPoint("LEFT", 10, 0); b.text:SetPoint("RIGHT", -6, 0)
   return b
 end
-local function paintNav()
+-- a character off the list (6.9.0-beta4, user 03.12.: "ein X beim drueber hovern ... bis zum naechsten login des characters entfernen
+-- oder dauerhaft ... eine liste 'Deleted Characters' die aber nur zu sehen ist wenn man wirklich einen entfernt hat")
+local paintNav
+local function removeMenu(btn)
+  local W = Who()
+  UI.OpenDropDown(btn, { { key = "login", label = L["Until this character logs in again"] }, { key = "perm", label = L["For good"] } },
+    nil, function(k) if W.Hide then W.Hide(btn.key, k) end; picked = nil; paintNav(); AT.Refresh() end, 250)
+end
+paintNav = function()
   local W = Who()
   local cands = W.Candidates and W.Candidates() or {}
   local y = -20
@@ -229,11 +260,24 @@ local function paintNav()
     if not b then
       b = navButton(content.nav, 26)
       b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(18, 18); b.icon:SetPoint("LEFT", 6, 0)
-      b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 28, 0); b.text:SetPoint("RIGHT", -6, 0)
+      b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 28, 0); b.text:SetPoint("RIGHT", -22, 0)
       b:SetScript("OnClick", function(self) if W.Set then W.Set(self.key) end; picked = nil; lvMin, lvMax = nil, nil; paintNav(); AT.Refresh() end)
+      -- the X: only while the mouse is on the row, never on the played character
+      b.x = CreateFrame("Button", nil, b); b.x:SetSize(16, 16); b.x:SetPoint("RIGHT", -4, 0); b.x:Hide()
+      local xt = b.x:CreateTexture(nil, "ARTWORK"); xt:SetAllPoints(); xt:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+      b.x:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight", "ADD")
+      b.x:SetScript("OnClick", function(self) removeMenu(self:GetParent()) end)
+      b.x:SetScript("OnEnter", function(self)
+        self:Show()
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Remove from this list"])
+        GameTooltip:AddLine(L["Until this character logs in again, or for good. Deleted characters under the list brings it back."], 1, 1, 1, true); GameTooltip:Show()
+      end)
+      b.x:SetScript("OnLeave", function(self) GameTooltip:Hide(); if not self:GetParent():IsMouseOver() then self:Hide() end end)
+      b:SetScript("OnEnter", function(self) if not self.mine then self.x:Show() end end)
+      b:SetScript("OnLeave", function(self) if not (self.x:IsMouseOver()) then self.x:Hide() end end)
       navChars[i] = b
     end
-    b.key = c.key
+    b.key, b.mine = c.key, c.mine
     local d = c.d
     b.icon:SetTexture("Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES")
     local tc = type(CLASS_ICON_TCOORDS) == "table" and CLASS_ICON_TCOORDS[d.class]
@@ -243,6 +287,17 @@ local function paintNav()
     b.text:SetText(string.format("|cff%02x%02x%02x%s|r  |cffb0b0b0%d|r", (cc and cc.r or 1) * 255, (cc and cc.g or 1) * 255, (cc and cc.b or 1) * 255, name, d.lv or 1))
     b.sel:SetShown((W.key == c.key) or (W.key == nil and c.mine))
     b:ClearAllPoints(); b:SetPoint("TOPLEFT", 4, y); b:Show(); y = y - 28
+  end
+  -- the removed ones are not shown (user 03.12. 23:43: "besser waere hier die charactere gar nicht mehr anzuzeigen ... irgendwo unauffaellig
+  -- einen button 'Deleted Characters' und dort sollte eine liste aufklappen"): a small line at the bottom, only when there are any
+  -- (beta6, user 03.12.: at the bottom it lay over the scan button - now right under the characters)
+  local gone = W.Candidates and W.Candidates(true) or {}
+  local gb = content.goneBtn
+  gb:SetShown(#gone > 0)
+  if #gone > 0 then
+    gb.text:SetText(string.format(L["Deleted characters (%d)"], #gone))
+    gb:SetWidth(math.min(150, (gb.text:GetStringWidth() or 120) + 8))
+    gb:ClearAllPoints(); gb:SetPoint("TOPLEFT", 6, y + 2); y = y - 16
   end
   content.viewHead:ClearAllPoints(); content.viewHead:SetPoint("TOPLEFT", 8, y - 10); y = y - 30
   for _, v in ipairs(navViews) do
@@ -268,6 +323,23 @@ local function build()
   local nbg = nav:CreateTexture(nil, "BACKGROUND"); nbg:SetAllPoints(); nbg:SetColorTexture(0, 0, 0, 0.35)
   local ch = txt(nav, "GameFontNormalSmall", { 1, 0.82, 0 }); ch:SetPoint("TOPLEFT", 8, -5); ch:SetText(L["Characters"])
   content.viewHead = txt(nav, "GameFontNormalSmall", { 1, 0.82, 0 }); content.viewHead:SetText(L["Show"])
+  do -- "Deleted characters (n)": a quiet grey line under the characters (placed by paintNav); a click on a name brings one back
+    local gb = CreateFrame("Button", nil, nav); gb:SetSize(140, 16); gb:Hide()
+    gb.text = txt(gb, "GameFontDisableSmall"); gb.text:SetPoint("LEFT", 2, 0)
+    gb:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
+    gb:SetScript("OnLeave", function(self) self.text:SetTextColor(0.5, 0.5, 0.5) end)
+    gb:SetScript("OnClick", function(self)
+      local W = Who()
+      local opts = { { key = 0, label = L["Click: show in the list again"], header = true } }
+      for _, c in ipairs(W.Candidates and W.Candidates(true) or {}) do
+        local d = c.d
+        local name = (type(d.full) == "string" and d.full:gsub("%-.*$", "")) or d.name or "?"
+        opts[#opts + 1] = { key = c.key, label = name .. "  " .. (d.lv or 1) .. "  |cff808080" .. (c.mode == "perm" and L["for good"] or L["until login"]) .. "|r" }
+      end
+      UI.OpenDropDown(self, opts, nil, function(k) if k ~= 0 and W.Unhide then W.Unhide(k) end; paintNav(); AT.Refresh() end, 220)
+    end)
+    content.goneBtn = gb
+  end
   for _, v in ipairs({ { "cheap", N"Cheap Upgrades" }, { "suggest", N"Suggested" }, { "wish", N"Wishlist" } }) do
     local b = navButton(nav, 22); b.view = v[1]; b.text:SetText(L[v[2]])
     b:SetScript("OnClick", function(self) view = self.view; picked = nil; wipe(data); paintNav(); AT.Refresh() end)
@@ -277,13 +349,23 @@ local function build()
   local top = CreateFrame("Frame", nil, content); top:SetPoint("TOPLEFT", nav, "TOPRIGHT", 8, 28); top:SetPoint("TOPRIGHT", -8, -4); top:SetHeight(26)
   slotBtn = CreateFrame("Button", nil, top, "UIPanelButtonTemplate"); slotBtn:SetSize(116, 22); slotBtn:SetPoint("LEFT", 0, 0)
   slotBtn:SetText(L["All slots"])
-  slotBtn:SetScript("OnClick", function(self)
-    local opts = { { key = 0, label = L["All slots"] } }
-    for _, s in ipairs({ 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 13, 16, 17, 18 }) do opts[#opts + 1] = { key = s, label = slotWord(s) } end
-    UI.OpenDropDown(self, opts, slot or 0, function(k)
-      slot = (k ~= 0) and k or nil; self:SetText(slot and slotWord(slot) or L["All slots"]); picked = nil; AT.Refresh()
+  local function slotText()
+    local one, n = nil, 0
+    for s in pairs(slots) do one = s; n = n + 1 end
+    slotBtn:SetText(n == 0 and L["All slots"] or n == 1 and slotWord(one) or string.format(L["%d slots"], n))
+  end
+  AT._slotText = slotText
+  -- several at once: each click checks or unchecks one and the list stays open; "All slots" clears them
+  local function openSlots(self)
+    local opts = { { key = 0, label = L["All slots"], checked = next(slots) == nil } }
+    for _, s in ipairs({ 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 13, 16, 17, 18 }) do opts[#opts + 1] = { key = s, label = slotWord(s), checked = slots[s] and true or false } end
+    UI.OpenDropDown(self, opts, nil, function(k)
+      if k == 0 then wipe(slots) else slots[k] = not slots[k] or nil end
+      slotText(); picked = nil; AT.Refresh()
+      if k ~= 0 then openSlots(self) end
     end, 160)
-  end)
+  end
+  slotBtn:SetScript("OnClick", openSlots)
   -- the level range (beta16, user 01.12.: "fehlt mir die levelrange"): 1 up to the character's level, "My lvl" back to that
   local lvLabel = txt(top, "GameFontNormalSmall", { 1, 0.82, 0 }); lvLabel:SetPoint("LEFT", slotBtn, "RIGHT", 10, 0); lvLabel:SetText(L["Level"])
   local function levelBox(w)
@@ -369,7 +451,7 @@ local function build()
   -- shown / hidden by the tab (ours or LibAHTab's): draw when shown, back to the played character when hidden
   content:SetScript("OnShow", function() FLT.SafeCall("AHTab", AT.OnShown) end)
   content:SetScript("OnHide", function() FLT.SafeCall("AHTab", AT.OnHidden) end)
-  if AS then AS.onDone = function() paintStatus(); AT.Refresh() end end
+  if AS then AS.onDone = function() paintStatus(); AT.Refresh() end; AS.onStart = function() AT.Refresh() end end
 end
 
 -- the tab: into the auction house's tab list, behind the last one (so the game shows it selected like its own)
@@ -379,16 +461,37 @@ end
 -- OneForAll). Without it, an own tab the same way: behind the game's last tab, the game's page emptied (SetDisplayMode with no
 -- frames), the game's tabs deselected, ours selected.
 local own -- the own tab when there is no LibAHTab
+-- the tab's width again (6.9.0-beta5, Discord hibiscus69_ / archdruidbris 03./04.12.: a tab thousands of pixels wide - while TSM's own
+-- window shows, it shrinks the auction house to scale 0.001, and a tab made then measures its text at that scale): fitted again
+-- whenever the auction house is at a normal scale - after its SetScale, when it or the tab is shown
+local function fitTab()
+  local ah = AuctionHouseFrame
+  if not (tab and PanelTemplates_TabResize and type(ah) == "table") then return end
+  local sc = ah.GetScale and ah:GetScale() or 1
+  if sc and sc >= 0.5 then pcall(PanelTemplates_TabResize, tab, 20, nil, 70) end
+end
+local fitHooked
+local function hookFit()
+  local ah = AuctionHouseFrame
+  if fitHooked or not (tab and type(ah) == "table" and hooksecurefunc) then return end
+  fitHooked = true
+  pcall(hooksecurefunc, ah, "SetScale", fitTab)
+  if ah.HookScript then pcall(ah.HookScript, ah, "OnShow", fitTab) end
+  if tab.HookScript then pcall(tab.HookScript, tab, "OnShow", fitTab) end
+  fitTab()
+end
+AT._fitTab = fitTab -- (tests)
 local function makeTab()
   local ah = AuctionHouseFrame
-  if tab or not (content and type(ah) == "table") then return end
+  if tab then hookFit(); return end
+  if not (content and type(ah) == "table") then return end
   local lib = LibStub and LibStub("LibAHTab-1-0", true)
   if lib and lib.CreateTab then
     local ok = pcall(function()
       if not lib:DoesIDExist("OneForAll") then lib:CreateTab("OneForAll", content, "OFA", "OneForAll") end
       tab = lib:GetButton("OneForAll")
     end)
-    if ok and tab then return end
+    if ok and tab then hookFit(); return end
     tab = nil
   end
   local tabs = type(ah.Tabs) == "table" and ah.Tabs or {}
@@ -423,6 +526,7 @@ local function makeTab()
       end
     end)
   end
+  hookFit()
 end
 AT._own = function() return own end -- (tests)
 
@@ -711,4 +815,4 @@ ev:SetScript("OnEvent", function(_, e, id, success)
     if C_Timer then C_Timer.After(1.5, function() FLT.SafeCall("AHTab", redraw) end) else redraw() end
   end
 end)
-AT._build, AT._makeTab = build, makeTab -- (tests)
+AT._build, AT._makeTab, AT._slots, AT._data = build, makeTab, slots, data -- (tests)

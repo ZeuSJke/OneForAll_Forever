@@ -83,6 +83,7 @@ local function itemTip(self)
   if not self.item then return end
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item) else GameTooltip:SetHyperlink("item:" .. self.item) end
+  if self.vein then GameTooltip:AddLine(L[self.vein], 1, 1, 1) end
   if self.need then GameTooltip:AddLine(string.format(L["Needs skill %d"], self.need), 1, 0.82, 0) end
   if self.keep then GameTooltip:AddLine(string.format(L["Keep about %d for Cooking"], self.keep), 0.4, 0.9, 0.4) end
   GameTooltip:Show()
@@ -158,7 +159,7 @@ function UI.CreateGatherPage(parent)
       local t = UI.SectionTitle(c, L["What you can gather"], 8, y, -20); y = y - 26
       local per = math.floor((W - 20) / 52)
       for i, n in ipairs(g.nodes) do
-        local b = iconButton(c, 26); b.item, b.need = n[1], n[2]; FLT.SetTex(b.tex, icon(n[1]))
+        local b = iconButton(c, 26); b.item, b.need, b.vein = n[1], n[2], n.vein; FLT.SetTex(b.tex, icon(n[1]))
         b:SetPoint("TOPLEFT", 14 + ((i - 1) % per) * 52, y - math.floor((i - 1) / per) * 46)
         b.num = newText(c, "GameFontNormalSmall"); b.num:SetPoint("TOP", b, "BOTTOM", 0, -2); b.num:SetJustifyH("CENTER")
         b.num:SetText(tostring(n[2]))

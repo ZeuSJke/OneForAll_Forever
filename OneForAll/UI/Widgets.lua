@@ -292,10 +292,13 @@ function UI.UnmarkBG(obj)
   end
   return obj
 end
-function UI.SetBackgroundAlpha(a)
+-- force (6.8.0-beta17, Discord kshb 28.11.: "it resets all the time ... if I click back into the settings, it snaps into my
+-- preferred settings"): set every background again although the value did not change - the window does it when it opens, so a
+-- background that code made solid in between gets its opacity back
+function UI.SetBackgroundAlpha(a, force)
   a = math.max(0.05, math.min(1, tonumber(a) or 1))
   if a > 0.985 then a = 1 end
-  if math.abs(a - bgAlpha) < 0.001 then return end
+  if not force and math.abs(a - bgAlpha) < 0.001 then return end
   bgAlpha = a
   for t in pairs(BG) do applyBG(t) end
 end
@@ -613,16 +616,23 @@ end
 -- A row of GoldButtons one after the other (6.2.14, Discord miti86 21.11.: French tab texts ran into each other - a GoldButton
 -- grows with its text). A row wider than its parent gets a smaller text (sizes, e.g. { 12, 11, 10 }; the first one is the
 -- buttons' own). widths = the buttons' normal widths; x, y = the first button's TOPLEFT. No size yet: once more on the first show.
-function UI.ButtonRow(parent, buttons, widths, gap, x, y, sizes)
+-- endInset (optional): the buttons share the spare room, so the row ends that far in from the parent's right edge - also when
+-- the parent is resized.
+function UI.ButtonRow(parent, buttons, widths, gap, x, y, sizes, endInset)
   local function layout()
     local avail = (parent:GetWidth() or 0) - x - 8
+    local total
     for si, size in ipairs(sizes) do
-      local total = 0
+      total = 0
       for i, b in ipairs(buttons) do
         if si > 1 then local font, _, flags = b._label:GetFont(); if font then b._label:SetFont(font, size, flags) end end
         b:SetWidth(widths[i]); b:SetLabel(b._label:GetText()); total = total + b:GetWidth() + gap
       end
       if avail <= 0 or total - gap <= avail then break end
+    end
+    if endInset and avail > 0 and total then
+      local extra = ((parent:GetWidth() or 0) - x - endInset - (total - gap)) / #buttons
+      if extra > 0 then for _, b in ipairs(buttons) do b:SetWidth(b:GetWidth() + extra) end end
     end
     for i, b in ipairs(buttons) do
       b:ClearAllPoints()
@@ -633,6 +643,7 @@ function UI.ButtonRow(parent, buttons, widths, gap, x, y, sizes)
   if not layout() and parent.HookScript then
     local done; parent:HookScript("OnShow", function() if not done then done = layout() end end)
   end
+  if endInset and parent.HookScript then parent:HookScript("OnSizeChanged", layout) end
 end
 
 -- A secure button inside an addon window makes the whole window protected: in combat it then cannot be closed
@@ -1086,6 +1097,57 @@ function UI.NavButton(parent, text, w, h, icon)
   return b
 end
 
+-- One row with the five primary attributes, name over value, for the Gear Planner: under the character panel, as wide as it.
+-- The values are the played character's (UnitStat's effective value), green while raised above the base and red while lowered,
+-- as in the game's character window; the tooltips are the game's own. Returns the row (hidden); the caller shows and places it.
+function UI.StatsRow(parent, panel)
+  if not UnitStat then return end
+  local row = CreateFrame("Frame", nil, parent); row:SetHeight(40); row:Hide()
+  row:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 0, -6); row:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", 0, -6)
+  Card(row, row, 4, {0.28, 0.25, 0.20, 0.90}, {0.05, 0.05, 0.06, 0.95}, "BACKGROUND", 0)
+  local cell = ((panel:GetWidth() or 350) - 10) / 5
+  local values = {}
+  for i = 1, 5 do
+    local statName = _G["SPELL_STAT" .. i .. "_NAME"] or ("Stat " .. i)
+    local name = FLT.NewFS(row, nil, "OVERLAY", "GameFontNormalSmall")
+    name:SetPoint("TOP", row, "TOP", (i - 3) * cell, -7); name:SetText(statName); name:SetTextColor(FLT.TextC(1, 0.82, 0.20))
+    values[i] = FLT.NewFS(row, nil, "OVERLAY", "GameFontHighlight"); values[i]:SetPoint("TOP", name, "BOTTOM", 0, -2)
+    local hover = CreateFrame("Frame", nil, row); hover:SetPoint("TOP", name, "TOP", 0, 4); hover:SetSize(cell, 34); hover:EnableMouse(true)
+    hover:SetScript("OnEnter", function(self)
+      -- the game's functions compare the values, which fails while unit stats are secret: then the attribute's name only
+      local ok = PaperDollFrame_SetStatTooltip and PaperDollFrame_SetStatTooltip2 and PaperDollStatTooltip and pcall(function()
+        local base, effective, raised, lowered = UnitStat("player", i)
+        PaperDollFrame_SetStatTooltip(self, statName, base, BreakUpLargeNumbers and BreakUpLargeNumbers(effective) or effective, raised, lowered)
+        PaperDollFrame_SetStatTooltip2(self, statName, i, effective, "player")
+        PaperDollStatTooltip(self)
+      end)
+      if not ok then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(statName, 1, 1, 1); GameTooltip:Show() end
+    end)
+    hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  local function update()
+    for i = 1, 5 do
+      local base, effective, raised, lowered = UnitStat("player", i)
+      -- secret while unit stats are restricted: such a value may be shown but not compared - white, as it is
+      if issecretvalue and (issecretvalue(effective) or issecretvalue(raised) or issecretvalue(lowered)) then
+        pcall(values[i].SetText, values[i], effective); values[i]:SetTextColor(1, 1, 1)
+      else
+        values[i]:SetText(effective or base or "")
+        if (raised or 0) > 0 and (raised or 0) + (lowered or 0) > 0 then values[i]:SetTextColor(0.1, 1, 0.1)
+        elseif (lowered or 0) < 0 then values[i]:SetTextColor(1, 0.1, 0.1)
+        else values[i]:SetTextColor(1, 1, 1) end
+      end
+    end
+  end
+  -- (events only while the row is shown - keep it lean)
+  row:SetScript("OnEvent", function(self, event, unit) if event ~= "UNIT_STATS" or unit == "player" then update() end end)
+  row:SetScript("OnShow", function(self)
+    self:RegisterEvent("UNIT_STATS"); self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED"); self:RegisterEvent("PLAYER_LEVEL_UP"); update()
+  end)
+  row:SetScript("OnHide", function(self) self:UnregisterAllEvents() end)
+  return row
+end
+
 -- Rounded card for a row/tile with a gold hover ring; returns the card.
 function UI.CardRow(b, fill, border)
   local card = Card(b, b, 4, border or {0.28, 0.25, 0.20, 0.90}, fill or {0.060, 0.062, 0.074, 0.97}, "BACKGROUND", 0)
@@ -1317,6 +1379,7 @@ end
 -- browser), version / class / level and the last caught errors (OneForAllDB.errors, see FLT.SafeCall) to paste along.
 -- GitHub issues are switched off (user 07.11.2026); CurseForge comments too (user 07.11.2026), so Discord only.
 UI.DISCORD_URL = "https://discord.gg/bQhjSpdA3S" -- the invite does not expire (user 24.10.)
+UI.KOFI_URL = "https://ko-fi.com/smoergi" -- (as on the CurseForge page)
 local bugFrame
 -- read-only box: typing puts the text back, a click selects it all
 local function copyBox(parent, w, h, multi)
@@ -1387,31 +1450,42 @@ function UI.ShowBugReport()
   f.dc:SetFocus(); f.dc:HighlightText()
 end
 
--- Discord (5.7.3, title bar button): the invite link to copy, built on first use
+-- Support and community (title bar heart; 5.7.3: the Discord invite alone): the Ko-fi and the Discord link to copy, built on first use
 local discordFrame
 function UI.ShowDiscord()
   if not discordFrame then
     local f = CreateFrame("Frame", "OneForAllDiscord", UIParent)
-    f:SetSize(400, 170); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
+    f:SetSize(500, 250); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
     f:SetMovable(true); f:SetClampedToScreen(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     UI.FramedPanel(f)
     for _, t in ipairs(OrnateFrame(f, f, 16, 3, "OVERLAY", 4)) do t:SetVertexColor(FLT.SkinC(1, 1, 1, 1)) end
     local close = UI.CloseButton(f); close:SetPoint("TOPRIGHT", -12, -12)
-    local title = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormalLarge"); title:SetPoint("TOP", 0, -20)
-    title:SetText(L["OneForAll on Discord"]); title:SetTextColor(FLT.TextC(1, 0.82, 0.20))
-    local text = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); text:SetPoint("TOP", 0, -46); text:SetWidth(350)
-    text:SetJustifyH("CENTER")
-    text:SetText(L["News, questions and ideas. Copy the link (Ctrl+C) and open it in your browser."])
-    f.link = copyBox(f, 300, 20); f.link:SetPoint("TOP", 0, -84)
-    local ok = GoldButton(f, L["Close"], 110, 26, nil, 13); ok:SetPoint("BOTTOM", 0, 16)
+    local title = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormalLarge"); title:SetPoint("TOP", 0, -20); title:SetWidth(420); title:SetWordWrap(false)
+    title:SetText(L["Community and support"]); title:SetTextColor(FLT.TextC(1, 0.82, 0.20))
+    -- one block per link: its name in gold, a line of text, the link to copy
+    local function block(y, name, line)
+      local h = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormal"); h:SetPoint("TOPLEFT", 30, y); h:SetText(name)
+      h:SetTextColor(FLT.TextC(1, 0.82, 0.20))
+      local t = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlightSmall"); t:SetPoint("TOPLEFT", 30, y - 17); t:SetWidth(440)
+      t:SetJustifyH("LEFT"); t:SetText(line)
+      local box = copyBox(f, 434, 20); box:SetPoint("TOPLEFT", 36, y - 34)
+      return box
+    end
+    -- beta30 (user 07.12.2026: the title "Support the project and join the community" read as if only donors could join): a
+    -- neutral title. Ko-fi first, the Discord second (beta31, user 07.12.2026 14:15: "ko-fi sollte trotzdem ueber discord sein")
+    f.kofi = block(-56, "Ko-fi", L["Like the addon? A coffee keeps the project going. Thank you!"])
+    f.link = block(-122, "Discord", L["News, questions, bug reports and ideas."])
+    local hint = FLT.NewFS(f, nil, "OVERLAY", "GameFontDisableSmall"); hint:SetPoint("BOTTOMLEFT", 30, 22)
+    hint:SetText(L["Copy a link (Ctrl+C) and open it in your browser."])
+    local ok = GoldButton(f, L["Close"], 110, 26, nil, 13); ok:SetPoint("BOTTOMRIGHT", -28, 16)
     ok:SetScript("OnClick", function() f:Hide() end)
     if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllDiscord") end
     discordFrame = f
   end
+  discordFrame.kofi:SetValue(UI.KOFI_URL)
   discordFrame.link:SetValue(UI.DISCORD_URL)
   discordFrame:Show()
-  discordFrame.link:SetFocus(); discordFrame.link:HighlightText()
 end
 
 -- TSM shopping search (6.4.0-beta1): TSM has no shopping list API, so the list is shown as one TSM search to copy
@@ -1552,6 +1626,7 @@ local function cascadeMenu(level)
   if m then return m end
   m = CreateFrame("Frame", nil, UIParent); m:SetFrameStrata("FULLSCREEN_DIALOG"); m:SetFrameLevel(20 + level * 5)
   m:EnableMouse(true); m:Hide(); UI.FramedPanel(m); m.rows = {}; m.level = level
+  if m.SetClampedToScreen then m:SetClampedToScreen(true) end -- (opened from the info bar at the screen's edge, 6.9.0-beta10)
   cascade.menus[level] = m
   return m
 end

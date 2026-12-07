@@ -33,7 +33,15 @@ local function positionButton(angle)
   button:ClearAllPoints()
   button:SetPoint("CENTER", Minimap, "CENTER", x * radius, y * radius)
 end
-FLT.PositionMinimapButton = function() positionButton(OneForAllDB and OneForAllDB.minimapAngle or 225) end
+-- Placed again later (minimap size, the square option, 3 s after login) - but not when another addon took the button's dragging over:
+-- SexyMap replaces OnDragStart / OnDragStop of every minimap button, keeps the place in its own settings and puts the button there
+-- at login; our stale angle then moved it away again a moment later (6.9.0-beta21, Discord Aalwein / Ixenbay "Minimap button doesn't
+-- stay in place on reload/relog": fine without SexyMap, wrong with it).
+local ownDrag
+FLT.PositionMinimapButton = function()
+  if button and ownDrag and button.GetScript and button:GetScript("OnDragStart") ~= ownDrag then return end
+  positionButton(OneForAllDB and OneForAllDB.minimapAngle or 225)
+end
 
 local function stopDragging(self)
   self:SetScript("OnUpdate", nil)
@@ -135,10 +143,11 @@ function FLT:CreateMinimapButton()
     if FLT.ToggleUI then FLT:ToggleUI() end
   end)
 
-  button:SetScript("OnDragStart", function(self)
+  ownDrag = function(self)
     self.dragging = true
     self:SetScript("OnUpdate", updateDragging)
-  end)
+  end
+  button:SetScript("OnDragStart", ownDrag)
 
   button:SetScript("OnDragStop", stopDragging)
   button:SetScript("OnHide", stopDragging)
@@ -179,14 +188,16 @@ end
 -- Leatrix Plus gathers only LibDBIcon buttons in its button bag (6.2.5, Discord vkinglouie 11.11.: our button stayed at
 -- the minimap). With Leatrix Plus loaded and its LibDBIcon / LibDataBroker there, OneForAll registers a LibDBIcon button
 -- of the same use and hides its own; MinimapCollectorRefresh shows / hides it like our button.
+-- 6.8.0-beta1 (Discord, Dream 02.12.: "I removed Leatrix Plus ... and the Data Broker button vanished ... Data Broker, for bars like
+-- Bazooka Titan Panels"): the LibDataBroker launcher is made whenever an addon loaded LibDataBroker (Titan Panel, Bazooka,
+-- ChocolateBar ... bring it along); only the LibDBIcon minimap button that replaces ours stays a Leatrix Plus thing.
 function FLT.RegisterLDBIcon()
   if FLT.ldbIcon ~= nil then return FLT.ldbIcon end
   FLT.ldbIcon = false
-  local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-  if not (loaded and loaded("Leatrix_Plus")) or type(LibStub) ~= "table" then return false end
-  local LDB, LDBI = LibStub("LibDataBroker-1.1", true), LibStub("LibDBIcon-1.0", true)
-  if not (LDB and LDBI and LDB.NewDataObject and LDBI.Register) then return false end
-  local obj = LDB:NewDataObject("OneForAll", {
+  if type(LibStub) ~= "table" then return false end
+  local LDB = LibStub("LibDataBroker-1.1", true)
+  if not (LDB and LDB.NewDataObject) then return false end
+  local obj = FLT.ldbObj or LDB:GetDataObjectByName("OneForAll") or LDB:NewDataObject("OneForAll", {
     type = "launcher", icon = FLT.LogoTexture("round"), -- in the chosen logo color (6.2.13-beta23)
     OnClick = function(_, mouse)
       if mouse == "RightButton" then
@@ -203,6 +214,9 @@ function FLT.RegisterLDBIcon()
   })
   if not obj then return false end
   FLT.ldbObj = obj
+  local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  local LDBI = LibStub("LibDBIcon-1.0", true)
+  if not (loaded and loaded("Leatrix_Plus") and LDBI and LDBI.Register) then return false end -- (the launcher alone, our own button stays)
   if type(OneForAllDB) ~= "table" then return false end
   OneForAllDB.ldbIcon = OneForAllDB.ldbIcon or {}
   if not pcall(LDBI.Register, LDBI, "OneForAll", obj, OneForAllDB.ldbIcon) then return false end
@@ -216,10 +230,17 @@ end
 do
   local f = CreateFrame("Frame")
   f:RegisterEvent("ADDON_LOADED")
-  f:SetScript("OnEvent", function(self, _, name)
-    if name ~= "OneForAll" then return end
+  f:RegisterEvent("PLAYER_LOGIN")
+  f:SetScript("OnEvent", function(self, event, name)
+    if event == "ADDON_LOADED" then
+      if name ~= "OneForAll" then return end
+      self:UnregisterEvent("ADDON_LOADED")
+      pcall(FLT.RegisterLDBIcon)
+      return
+    end
     self:UnregisterAllEvents()
-    pcall(FLT.RegisterLDBIcon)
+    -- every addon is loaded now: a broker bar loading after us (Titan Panel ...) brought LibDataBroker only now (6.8.0-beta1)
+    if not FLT.ldbObj then FLT.ldbIcon = nil; pcall(FLT.RegisterLDBIcon) end
   end)
 end
 

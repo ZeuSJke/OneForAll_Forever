@@ -9,6 +9,9 @@ local unpack = unpack or table.unpack
 -- every button back where it was. Blizzard's own minimap elements (tracking,
 -- mail, calendar, zoom ...) and map pins are left alone.
 -- Setting: QoL "mmCollect"; position: OneForAllDB.qol.mmCollectPos.
+-- Shift + Alt + drag in the bar (6.9.0-beta5; Alt since beta9, user 04.12.: "manche button haben shift klick schon belegt"), user 03.12.: "die button zu verschieben ... per drag mit gedrueckter UMSCHALT taste ...
+-- einzelne button ... wieder an der minimap zu verankern"): reorders (OneForAllDB.qol.mmOrder = names); dropped outside the
+-- bar a button goes back to the minimap and stays there (OneForAllDB.qol.mmKeep[name]); Quality of Life brings it back.
 
 local collector, bar
 local collected = {}   -- frame -> saved state while it sits in the bar
@@ -49,11 +52,14 @@ local function db()
   return OneForAllDB.qol
 end
 
+local function keepDB() local d = db(); return d and d.mmKeep end
+
 local function isCandidate(f)
   if not f or collected[f] or f == collector or f == bar then return false end
   if f.IsForbidden and f:IsForbidden() then return false end
   local name = f.GetName and f:GetName()
   if type(name) ~= "string" or name == "" then return false end
+  local keep = keepDB(); if keep and keep[name] then return false end -- the player put it back on the minimap
   if name == "LibDBIcon10_OneForAll" then return false end -- our own (Minimap.lua, with Leatrix Plus)
   if name:find("^LibDBIcon10_") then return true end
   -- D4Lib buttons (MapUtils, ImproveAny ... by D4KiR): "MinimapButton_D4Lib_LibDBIcon_<name>"; they start with
@@ -69,10 +75,20 @@ local function isCandidate(f)
   return true
 end
 
+-- the player's order first (names in OneForAllDB.qol.mmOrder), the rest by name behind it
+local orderIdx = {}
 local function sortedFrames()
   local list = {}
   for f in pairs(collected) do list[#list + 1] = f end
-  table.sort(list, function(a, b) return (a:GetName() or "") < (b:GetName() or "") end)
+  wipe(orderIdx)
+  local d = db()
+  for i, n in ipairs(d and d.mmOrder or {}) do orderIdx[n] = i end
+  table.sort(list, function(a, b)
+    local na, nb = a:GetName() or "", b:GetName() or ""
+    local ia, ib = orderIdx[na] or 10000, orderIdx[nb] or 10000
+    if ia ~= ib then return ia < ib end
+    return na < nb
+  end)
   return list
 end
 
@@ -122,22 +138,39 @@ local function release(f)
   for _, p in ipairs(s.points) do pcall(f.SetPoint, f, unpack(p)) end
 end
 
+-- the children of one frame; nil when there are too many to hand back (6.8.0-beta17, Discord aranud87 02.12.: "stack overflow"
+-- at {Minimap:GetChildren()} - map pin addons can put thousands of pins on the minimap)
+local function childrenOf(parent)
+  local ok, list = pcall(function() return { parent:GetChildren() } end)
+  return ok and list or nil
+end
+
 local function scan()
   if not enabled() or not bar then return end
   local found = false
   for _, parent in ipairs({ Minimap, MinimapBackdrop, MinimapCluster }) do
     if type(parent) == "table" and parent.GetChildren then
-      for _, f in ipairs({ parent:GetChildren() }) do
+      for _, f in ipairs(childrenOf(parent) or {}) do
         if isCandidate(f) then collect(f); found = true end
       end
+    end
+  end
+  -- LibDBIcon's own list: its buttons are found even when they no longer sit on the minimap (or the minimap has too many children)
+  local ldb = LibStub and LibStub("LibDBIcon-1.0", true)
+  if ldb and type(ldb.objects) == "table" then
+    for _, f in pairs(ldb.objects) do
+      if type(f) == "table" and isCandidate(f) then collect(f); found = true end
     end
   end
   if found then layout() end
 end
 
+local drag, dragGap -- the button being dragged and the slot it would land in
+local shownList = {}
 layout = function()
   if not bar then return end
-  local list = {}
+  local list = shownList
+  wipe(list)
   for _, f in ipairs(sortedFrames()) do if f:IsShown() then realSetAlpha(f, 1); list[#list + 1] = f end end
   local n = #list
   local dir = qol() and qol().Get("mmDir") or "auto"
@@ -164,13 +197,153 @@ layout = function()
     if left then realSetPoint(bar, vp .. "RIGHT", collector, vp .. "LEFT", -4, 0)
     else realSetPoint(bar, vp .. "LEFT", collector, vp .. "RIGHT", 4, 0) end
   end
-  for i, f in ipairs(list) do
-    local col, row = (i - 1) % PER_ROW, math.floor((i - 1) / PER_ROW)
-    if vertical then col, row = row, col end
-    local sc = f:GetScale() or 1
-    realClearAllPoints(f)
-    realSetPoint(f, "CENTER", bar, "TOPLEFT", (PAD + col * SLOT + SLOT / 2) / sc, -(PADY + row * SLOT + SLOT / 2) / sc)
+  bar.vertical = vertical
+  local slot = 0
+  for _, f in ipairs(list) do
+    if f ~= drag then -- (the dragged one follows the mouse; the others leave its gap free)
+      slot = slot + 1
+      if drag and dragGap and slot == dragGap then slot = slot + 1 end
+      local col, row = (slot - 1) % PER_ROW, math.floor((slot - 1) / PER_ROW)
+      if vertical then col, row = row, col end
+      local sc = f:GetScale() or 1
+      realClearAllPoints(f)
+      realSetPoint(f, "CENTER", bar, "TOPLEFT", (PAD + col * SLOT + SLOT / 2) / sc, -(PADY + row * SLOT + SLOT / 2) / sc)
+    end
   end
+end
+
+-- Shift + drag ---------------------------------------------------------------------------------------------------------------
+local mover -- a see-through layer over the bar, shown only while Shift is held and the bar is open
+local function slotUnderMouse()
+  local x, y = GetCursorPosition()
+  local s = bar:GetEffectiveScale()
+  local l, t = bar:GetLeft(), bar:GetTop()
+  if not (x and l and t and s and s > 0) then return 1 end
+  local col = math.floor((x / s - l - PAD) / SLOT)
+  local row = math.floor((t - y / s - PADY) / SLOT)
+  if bar.vertical then col, row = row, col end
+  col = math.max(0, math.min(PER_ROW - 1, col)); row = math.max(0, row)
+  return math.max(1, math.min(#shownList, row * PER_ROW + col + 1))
+end
+-- the button whose middle is nearest to the mouse, measured on the screen (6.9.0-beta7, user 04.12.: still the neighbour with the
+-- grid of beta6 / the frames' own mouse-over of beta5); what was picked is kept for /ofa buttons
+local lastPick
+local function buttonUnderMouse()
+  if not bar:IsMouseOver() then return nil end
+  local x, y = GetCursorPosition()
+  local best, bestD
+  local info = {}
+  for i, f in ipairs(shownList) do
+    local cx, cy = f:GetCenter()
+    local e = f:GetEffectiveScale() or 1
+    if cx and cy then
+      cx, cy = cx * e, cy * e
+      local d = (cx - x) ^ 2 + (cy - y) ^ 2
+      if not bestD or d < bestD then best, bestD = f, d end
+      info[#info + 1] = ("%d %s %.0f,%.0f"):format(i, tostring(f:GetName()), cx, cy)
+    end
+  end
+  lastPick = ("cursor %.0f,%.0f, grid slot %d, picked %s | %s"):format(x or 0, y or 0, slotUnderMouse(), best and tostring(best:GetName()) or "-",
+    table.concat(info, "; "))
+  return best
+end
+local function niceName(name)
+  return (tostring(name or "?"):gsub("^LibDBIcon10_", ""):gsub("^MinimapButton_D4Lib_LibDBIcon_", ""):gsub("MinimapButton$", ""):gsub("_", " "))
+end
+FLT.MinimapCollectorName = niceName
+local function followMouse()
+  if not drag then return end
+  local x, y = GetCursorPosition()
+  local s = UIParent:GetEffectiveScale()
+  local sc = drag:GetEffectiveScale() / s
+  realClearAllPoints(drag)
+  realSetPoint(drag, "CENTER", UIParent, "BOTTOMLEFT", x / s / sc, y / s / sc)
+  local inside = bar:IsMouseOver(10, -10, -10, 10)
+  local gap = inside and slotUnderMouse() or nil
+  if gap ~= dragGap then dragGap = gap; layout() end
+  realSetAlpha(drag, inside and 1 or 0.6)
+end
+local function dropDrag()
+  local f = drag; if not f then return end
+  local gap = dragGap
+  drag, dragGap = nil, nil
+  if mover then mover:SetScript("OnUpdate", nil) end
+  realSetLevel(f, math.max(bar:GetFrameLevel() + 5, 1)); realSetAlpha(f, 1)
+  local d = db()
+  if not gap then
+    -- out of the bar: back to the minimap, and kept there
+    local name = f:GetName()
+    if d and name then d.mmKeep = d.mmKeep or {}; d.mmKeep[name] = true end
+    release(f)
+    if FLT.Msg then FLT.Msg(string.format(L["%s is back on the minimap. Quality of Life > Minimap brings it back into the bar."], niceName(name))) end
+  elseif d then
+    -- the new order: the shown buttons without it, it at the gap; hidden ones keep their place behind
+    local order = {}
+    for _, b in ipairs(shownList) do if b ~= f then order[#order + 1] = b:GetName() end end
+    table.insert(order, math.min(gap, #order + 1), f:GetName())
+    for _, b in ipairs(sortedFrames()) do if not b:IsShown() then order[#order + 1] = b:GetName() end end
+    d.mmOrder = order
+  end
+  layout()
+end
+local function moverShown()
+  if not mover then return end
+  local on = bar:IsShown() and IsShiftKeyDown and IsShiftKeyDown() and IsAltKeyDown and IsAltKeyDown() and true or false
+  if drag then on = true end -- (Shift let go while dragging: the drag goes on until the drop)
+  mover:SetShown(on)
+end
+local function createMover()
+  mover = CreateFrame("Button", nil, bar)
+  mover:SetAllPoints(bar); mover:SetFrameStrata("HIGH"); mover:Hide()
+  mover:RegisterForDrag("LeftButton"); mover:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  -- the button is taken where the mouse button went DOWN (6.9.0-beta8, user's /ofa buttons line 04.12.: the buttons are only ~20 px
+  -- wide on screen, and the game starts a drag only after the mouse moved a bit - by then the cursor was over the neighbour)
+  local downOn
+  mover:SetScript("OnMouseDown", function(_, mouse) downOn = mouse == "LeftButton" and buttonUnderMouse() or nil end)
+  mover:SetScript("OnDragStart", function()
+    local f = downOn or buttonUnderMouse(); downOn = nil
+    if not f then return end
+    drag, dragGap = f, slotUnderMouse()
+    realSetLevel(f, bar:GetFrameLevel() + 40)
+    mover:SetScript("OnUpdate", followMouse)
+    layout()
+  end)
+  mover:SetScript("OnDragStop", function() dropDrag(); moverShown() end)
+  -- a Shift-click still reaches the button below (some addons use it)
+  mover:SetScript("OnClick", function(_, mouse)
+    if drag then return end
+    local f = downOn or buttonUnderMouse(); downOn = nil
+    if f and f.Click and f.IsObjectType and f:IsObjectType("Button") then pcall(f.Click, f, mouse) end
+  end)
+  mover:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(L["Shift + Alt + drag: move a button"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Drop it outside the bar to put it back on the minimap."], 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  mover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  mover:SetScript("OnHide", function() GameTooltip:Hide(); if drag then dropDrag() end end)
+  -- Shift pressed / let go: only listened to while the bar is open
+  bar:HookScript("OnShow", function() bar:RegisterEvent("MODIFIER_STATE_CHANGED"); moverShown() end)
+  bar:HookScript("OnHide", function() bar:UnregisterEvent("MODIFIER_STATE_CHANGED"); if drag then dropDrag() end; mover:Hide() end)
+  bar:SetScript("OnEvent", function() moverShown() end)
+end
+
+FLT._mmc = { sorted = function() return sortedFrames() end, drop = function(f, gap) layout(); drag, dragGap = f, gap; dropDrag() end } -- (tests)
+
+-- the buttons kept on the minimap (Quality of Life): their names, and back into the bar
+function FLT.MinimapCollectorKept()
+  local out = {}
+  for name in pairs(keepDB() or {}) do out[#out + 1] = name end
+  table.sort(out)
+  return out
+end
+function FLT.MinimapCollectorUnkeep(name)
+  local d = db(); local keep = d and d.mmKeep
+  if not keep then return end
+  if name then keep[name] = nil else wipe(keep) end
+  if next(keep) == nil then d.mmKeep = nil end
+  if enabled() and bar then scan(); layout() end
 end
 
 local function savePos()
@@ -241,6 +414,7 @@ local function create()
   end
   bar.empty = FLT.NewFS(bar, nil, "OVERLAY", "GameFontDisableSmall"); bar.empty:SetPoint("CENTER")
   bar.empty:SetText(L["No minimap buttons of other addons found."])
+  createMover()
 
   collector:SetScript("OnClick", function(_, mouse)
     if mouse == "RightButton" then
@@ -261,6 +435,7 @@ local function create()
     GameTooltip:AddLine(L["Shift-right-click: Crafting List"], 1, 1, 1)
     GameTooltip:AddLine(L["Alt-right-click: last Skill-Up guide"], 1, 1, 1)
     GameTooltip:AddLine(L["Drag: Move"], 0.75, 0.75, 0.75)
+    GameTooltip:AddLine(L["In the bar: Shift + Alt + drag moves a button, dropped outside it goes back to the minimap."], 0.75, 0.75, 0.75, true)
     GameTooltip:Show()
   end)
   collector:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -296,6 +471,7 @@ function FLT.PrintMinimapCollector()
   local say = FLT.Msg or print
   if not bar then say(L["Minimap button collector is off."]); return end
   say(("Collector bar: strata %s, level %d, shown %s"):format(bar:GetFrameStrata(), bar:GetFrameLevel(), tostring(bar:IsShown())))
+  if lastPick then say("Last Shift-drag: " .. lastPick) end
   for _, f in ipairs(sortedFrames()) do
     local p, _, _, x, y = f:GetPoint(1)
     say(("  %s: shown %s, alpha %.2f, strata %s, level %d, scale %.2f, point %s %.0f %.0f, parent ok %s"):format(
