@@ -731,13 +731,18 @@ local function createProfessionPanel(parent)
     return out
   end
 
-  local homeIntro=FLT.NewFS(homeView, nil,"OVERLAY","GameFontHighlightSmall")
+  local hsf=FLT.SkinBlizz(CreateFrame("ScrollFrame",nil,homeView,"UIPanelScrollFrameTemplate"))
+  hsf:SetPoint("TOPLEFT",0,0); hsf:SetPoint("BOTTOMRIGHT",-22,0)
+  if UI.PlaceScrollBar then UI.PlaceScrollBar(hsf) end
+  local homeChild=CreateFrame("Frame",nil,hsf); homeChild:SetSize(796,1); hsf:SetScrollChild(homeChild)
+
+  local homeIntro=FLT.NewFS(homeChild, nil,"OVERLAY","GameFontHighlightSmall")
   homeIntro:SetPoint("TOPLEFT",8,-8); homeIntro:SetWidth(780); homeIntro:SetJustifyH("LEFT"); homeIntro:SetTextColor(FLT.TextC(0.85,0.82,0.75))
   homeIntro:SetText(L["Pick a profession to browse all of its recipes (where to learn them, reagents, who in your guild knows them) or the Merchant's Favor recipes. Camping Buffs lists the campsite objects of every profession."])
 
-  local function sectionTitle(text, y) return UI.SectionTitle(homeView,text,8,y,-22) end
+  local function sectionTitle(text, y) return UI.SectionTitle(homeChild,text,8,y,-4) end
   local function makeTile(w)
-    local t=CreateFrame("Button",nil,homeView); t:SetSize(w,42)
+    local t=CreateFrame("Button",nil,homeChild); t:SetSize(w,42)
     UI.CardRow(t)
     t.icon=t:CreateTexture(nil,"ARTWORK"); t.icon:SetSize(28,28); t.icon:SetPoint("LEFT",8,0)
     t.name=FLT.NewFS(t, nil,"OVERLAY","GameFontNormal"); t.name:SetPoint("TOPLEFT",44,-6); t.name:SetTextColor(FLT.TextC(1,0.82,0.20))
@@ -747,7 +752,7 @@ local function createProfessionPanel(parent)
 
   sectionTitle(L["Your professions"],-44)
   local ownTiles={}
-  local ownNone=FLT.NewFS(homeView, nil,"OVERLAY","GameFontDisableSmall"); ownNone:SetPoint("TOPLEFT",10,-74)
+  local ownNone=FLT.NewFS(homeChild, nil,"OVERLAY","GameFontDisableSmall"); ownNone:SetPoint("TOPLEFT",10,-74)
   ownNone:SetText(L["No professions found yet - learn one at a trainer or open your profession window once."])
   local allTitle=sectionTitle(L["All professions"],-172)
   local allTiles, allOrder={}, {}
@@ -769,7 +774,7 @@ local function createProfessionPanel(parent)
   local layoutTrainers
   local TRAINER_ORDER={N"Alchemy",N"Blacksmithing",N"Enchanting",N"Engineering",N"Leatherworking",N"Tailoring",N"Cooking",N"First Aid",N"Fishing",N"Herbalism",N"Mining",N"Skinning"}
   local trainerTitle=sectionTitle(L["Nearest trainers"],-520)
-  local trainerBox=CreateFrame("Frame",nil,homeView); trainerBox:SetSize(784,4*24+12)
+  local trainerBox=CreateFrame("Frame",nil,homeChild); trainerBox:SetSize(784,4*24+12)
   UI.FramedPanel(trainerBox)
   -- thin gold lines between the three columns
   for k=1,2 do
@@ -794,8 +799,9 @@ local function createProfessionPanel(parent)
       GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:AddLine(string.format(L["%s trainer"], L[prof]),1,0.82,0)
       local tr=self.trainer
       if tr then
-        GameTooltip:AddLine(tr[2].."  |cff9d9d9d<"..tr[3]..">|r",1,1,1)
-        GameTooltip:AddLine(string.format("%s (%.1f, %.1f)",tr[8],tr[6],tr[7]),0.85,0.82,0.74)
+        local tname = FLT.Name and FLT.Name(tr[2]) or tr[2]
+        GameTooltip:AddLine(tname.."  |cff9d9d9d<"..tr[3]..">|r",1,1,1)
+        GameTooltip:AddLine(string.format("%s (%.1f, %.1f)",ZN(tr[8]),tr[6],tr[7]),0.85,0.82,0.74)
         if self.dist then GameTooltip:AddLine(string.format(L["About %d yards away"],math.floor(self.dist/10+0.5)*10),0.7,0.7,0.7) end
       else
         GameTooltip:AddLine(L["No trainer known on this continent."],0.8,0.8,0.8,true)
@@ -808,8 +814,10 @@ local function createProfessionPanel(parent)
   layoutTrainers=function(top)
     trainerTitle:ClearAllPoints(); trainerTitle:SetPoint("TOPLEFT",8,top)
     trainerBox:ClearAllPoints(); trainerBox:SetPoint("TOPLEFT",8,top-26)
-    -- the navigation ends level with the trainer box on the overview (user 22.10.)
-    nav:SetHeight(math.max(navMinH or 300, 26-top+trainerBox:GetHeight()))
+    local totalH = 26-top+trainerBox:GetHeight()
+    homeChild:SetHeight(math.max(1, totalH+8))
+    local maxNav = math.max(navMinH or 300, (panel:GetHeight() or 617)-78)
+    nav:SetHeight(math.min(maxNav, math.max(navMinH or 300, totalH)))
     for i,r in ipairs(trainerRows) do r:ClearAllPoints(); r:SetPoint("TOPLEFT",8+((i-1)%3)*258,-6-math.floor((i-1)/3)*24) end
   end
   local worldCache={}
@@ -846,8 +854,9 @@ local function createProfessionPanel(parent)
       r.trainer,r.dist=best,bestD
       r.name:SetText(L[r.prof])
       if best then
-        r.sub:SetText(best[2]..", "..best[8]); r.map:Enable(); r.map:SetLook(true)
-        r.map:SetScript("OnClick",function() FLT:ShowOnMap({mapID=best[5],x=best[6],y=best[7],name=best[2].." ("..L[r.prof]..")"}) end)
+        local tname = FLT.Name and FLT.Name(best[2]) or best[2]
+        r.sub:SetText(tname..", "..ZN(best[8])); r.map:Enable(); r.map:SetLook(true)
+        r.map:SetScript("OnClick",function() FLT:ShowOnMap({mapID=best[5],x=best[6],y=best[7],name=tname.." ("..L[r.prof]..")"}) end)
       else
         r.sub:SetText(L["none on this continent"]); r.map:Disable(); r.map:SetLook(false)
       end
@@ -1195,6 +1204,7 @@ local function createProfessionPanel(parent)
   panel:HookScript("OnSizeChanged",layoutNav)
   favorText=FLT.NewFS(favorButton, nil,"OVERLAY","GameFontDisableSmall"); favorText:SetPoint("RIGHT",-5,0)
   do local font,_,flags=favorText:GetFont(); if font then favorText:SetFont(font,10,flags) end end
+  if favorButton._label then favorButton._label:SetPoint("RIGHT", favorText, "LEFT", -4, 0); favorButton._label:SetWordWrap(false) end
   favorButton:SetScript("OnClick",function() showFavorPage() end); navButtons.favor=favorButton
 
   updateFavor()

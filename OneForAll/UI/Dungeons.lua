@@ -845,6 +845,7 @@ local function createDungeonPanel(parent)
       local b; b,ny=UI.NavEntry(nav,ny,"")
       b.count=FLT.NewFS(b,nil,"OVERLAY","GameFontDisableSmall"); b.count:SetPoint("RIGHT",-5,0)
       do local font,_,flags=b.count:GetFont(); if font then b.count:SetFont(font,10,flags) end end
+      if b._label then b._label:SetPoint("RIGHT",b.count,"LEFT",-4,0); b._label:SetWordWrap(false) end
       b:SetScript("OnClick",function(self)
         local sec=self.sec; if not (sec and sec.y) then return end
         local range=sf:GetVerticalScrollRange() or 0
@@ -886,6 +887,7 @@ local function createDungeonPanel(parent)
         local b; b,y=UI.NavEntry(attChild,y,"",nil,24)
         b.count=FLT.NewFS(b,nil,"OVERLAY","GameFontDisableSmall"); b.count:SetPoint("RIGHT",-5,0)
         do local font,_,flags=b.count:GetFont(); if font then b.count:SetFont(font,10,flags) end end
+        if b._label then b._label:SetPoint("RIGHT",b.count,"LEFT",-4,0); b._label:SetWordWrap(false) end
         b.att=e
         b:SetScript("OnClick",function(self) local p=browse._attPane; if p then p.Show1(self.att) end end)
         attBtn[#attBtn+1]=b

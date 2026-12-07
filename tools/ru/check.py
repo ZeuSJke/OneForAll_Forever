@@ -91,6 +91,9 @@ def check_ui_layout(ru_map, de_map, verbose=False):
         ("UI/RunTracker.lua", "local limit = math.max(20, cw - 10)", "RunTracker footer: заголовок колонки ограничен шириной cw"),
         ("AHScan.lua", "btn:SetLabel(t)", "AHScan: кнопка пересчитывает размер через SetLabel"),
         ("UI/AHTab.lua", '{ "lvl", N"Level", 62 }', "AHTab COLS: колонка Уровень расширена (62 px вместо 44 px)"),
+        ("UI/Professions.lua", "hsf:SetScrollChild(homeChild)", "Professions homeView: прокрутка ScrollFrame, чтобы Ближайшие учителя не вылезали за окно"),
+        ("UI/Professions.lua", 'favorButton._label:SetPoint("RIGHT", favorText, "LEFT"', "Professions SideNav: подпись Благосклонности ограничена слева от счётчика"),
+        ("UI/Dungeons.lua", 'b._label:SetPoint("RIGHT",b.count,"LEFT"', "Dungeons SideNav: подпись ограничена слева от счётчика"),
     ]
     for rel, needle, desc in invariants:
         p = ADDON / rel
@@ -200,6 +203,12 @@ def check_ui_layout(ru_map, de_map, verbose=False):
         "Import from Pawn": 16,
         "Export to Pawn": 16,
         "Copy for TSM": 20,
+        "%d recipes": 10,
+        "%d known": 10,
+        "Skill %s  |cff9d9d9d|  %d known|r": 34,
+        "Merchant's Favor": 18,
+        "You have %s Favor": 16,
+        "how to earn it": 14,
     }
     for k, max_len in tight_limits.items():
         val = ru_map.get(k)
