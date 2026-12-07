@@ -164,16 +164,16 @@ local function createProfessionPanel(parent)
   rewardsTitle:SetPoint("TOPLEFT",12,-10); rewardsTitle:SetText(L["Crate rewards"]); rewardsTitle:SetTextColor(FLT.TextC(1,0.82,0.20))
   local rewardHead=CreateFrame("Frame",nil,rewards); rewardHead:SetPoint("TOPLEFT",0,-32); rewardHead:SetPoint("TOPRIGHT",0,-32); rewardHead:SetHeight(22)
   local rhbg=makeTexture(rewardHead,"BACKGROUND",0.075,0.062,0.040,0.96); rhbg:SetPoint("TOPLEFT",4,0); rhbg:SetPoint("BOTTOMRIGHT",-4,0)
-  local headers={{12,N"Crate"},{214,N"Level"},{262,N"Reward"}}
+  local headers={{12,N"Crate"},{208,N"Level"},{266,N"Reward"}}
   for _,h in ipairs(headers) do local f=FLT.NewFS(rewardHead, nil,"OVERLAY","GameFontNormalSmall"); f:SetPoint("LEFT",h[1],0); f:SetText(L[h[2]]); f:SetTextColor(FLT.TextC(0.90,0.78,0.53)) end
   local ry=-56
   for i,g in ipairs(FLT.FAVOR_GUIDE or {}) do
     local row=CreateFrame("Button",nil,rewards); row:SetPoint("TOPLEFT",5,ry); row:SetPoint("TOPRIGHT",-5,ry); row:SetHeight(36); ry=ry-38
     UI.CardRow(row)
-    local a=FLT.NewFS(row, nil,"OVERLAY","GameFontHighlightSmall"); a:SetPoint("TOPLEFT",12,-5); a:SetWidth(196); a:SetJustifyH("LEFT"); a:SetText(L[g.tier])
-    local d=FLT.NewFS(row, nil,"OVERLAY","GameFontDisableSmall"); d:SetPoint("TOPLEFT",12,-20); d:SetWidth(196); d:SetJustifyH("LEFT"); d:SetWordWrap(false); d:SetText(g.note and L[g.note] or "")
-    local b=FLT.NewFS(row, nil,"OVERLAY","GameFontHighlightSmall"); b:SetPoint("LEFT",214,0); b:SetWidth(44); b:SetJustifyH("LEFT"); b:SetText(g.level)
-    local c=FLT.NewFS(row, nil,"OVERLAY","GameFontNormalSmall"); c:SetPoint("LEFT",262,0); c:SetPoint("RIGHT",-6,0); c:SetJustifyH("LEFT"); c:SetText(LN(g.reward)); c:SetTextColor(FLT.TextC(1,0.82,0.20))
+    local a=FLT.NewFS(row, nil,"OVERLAY","GameFontHighlightSmall"); a:SetPoint("TOPLEFT",12,-5); a:SetWidth(190); a:SetJustifyH("LEFT"); a:SetText(L[g.tier])
+    local d=FLT.NewFS(row, nil,"OVERLAY","GameFontDisableSmall"); d:SetPoint("TOPLEFT",12,-20); d:SetWidth(190); d:SetJustifyH("LEFT"); d:SetWordWrap(false); d:SetText(g.note and L[g.note] or "")
+    local b=FLT.NewFS(row, nil,"OVERLAY","GameFontHighlightSmall"); b:SetPoint("LEFT",208,0); b:SetWidth(54); b:SetJustifyH("LEFT"); b:SetText(g.level)
+    local c=FLT.NewFS(row, nil,"OVERLAY","GameFontNormalSmall"); c:SetPoint("LEFT",266,0); c:SetPoint("RIGHT",-6,0); c:SetJustifyH("LEFT"); c:SetText(LN(g.reward)); c:SetTextColor(FLT.TextC(1,0.82,0.20))
     row:EnableMouse(true)
     row:SetScript("OnEnter",function(self)
       GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:AddLine(L[g.tier],1,0.82,0)

@@ -766,13 +766,33 @@ function UI.WheelStep(sf, step)
   end)
 end
 
--- upper() that also handles UTF-8 umlauts and accents (à..þ -> À..Þ, not ÷; ß stays)
+-- upper() that also handles UTF-8 umlauts, accents (à..þ -> À..Þ, not ÷; ß stays) and Cyrillic (а..я, ё -> А..Я, Ё)
 local function upLatin(c) local b = c:byte(2); if b ~= 183 then return "\195" .. string.char(b - 32) end end
-function UI.Upper(s) return (s:upper():gsub("\195[\160-\190]", upLatin)) end
+local function upCyr(c)
+  local b1, b2 = c:byte(1, 2)
+  if b1 == 208 and b2 >= 176 and b2 <= 191 then return "\208" .. string.char(b2 - 32) end
+  if b1 == 209 and b2 >= 128 and b2 <= 143 then return "\208" .. string.char(b2 + 32) end
+  if b1 == 209 and b2 == 145 then return "\208\129" end
+end
+function UI.Upper(s)
+  return (s:upper():gsub("\195[\160-\190]", upLatin):gsub("\208[\176-\191]", upCyr):gsub("\209[\128-\143\145]", upCyr))
+end
 
 -- "Small caps": first letter of every word larger, the rest in capitals.
 function UI.SmallCaps(parent, text, big, small, color, template)
   local holder = CreateFrame("Frame", nil, parent)
+  local str = tostring(text)
+  -- Cyrillic fonts (FRIZQT___CYR) add extra advance on 1-glyph FontStrings, splitting words ("К ЛЮЧ", "У РОВЕНЬ");
+  -- render Cyrillic in a single uppercase FontString with native kerning instead.
+  if str:find("[\208\209]") then
+    local fs = FLT.NewFS(holder, nil, "OVERLAY", template or "GameFontNormal")
+    local size = (small and big and big > small) and math.max(small, big - 2) or (small or big or 10)
+    local font, _, flags = fs:GetFont(); if font then fs:SetFont(font, size, flags) end
+    fs:SetText(UI.Upper(str)); fs:SetTextColor(FLT.TextC(unpack(color)))
+    fs:SetPoint("LEFT", holder, "LEFT", 0, 0)
+    holder:SetSize(math.max(1, math.ceil(fs:GetStringWidth() or 0)), (big or size) + 2)
+    return holder
+  end
   local prev, total, gap = nil, 0, math.floor(small * 0.35 + 0.5)
   local function add(str, size, spacing)
     local fs = FLT.NewFS(holder, nil, "OVERLAY", template or "GameFontNormal")
@@ -841,10 +861,13 @@ function UI.ColumnHeader(parent, cols, width, y)
   local ln = h:CreateTexture(nil, "ARTWORK"); ln:SetColorTexture(0.50, 0.38, 0.19, 0.6); ln:SetHeight(1)
   ln:SetPoint("BOTTOMLEFT", 2, 0); ln:SetPoint("BOTTOMRIGHT", -2, 0)
   for i, c in ipairs(cols) do
-    local holder = CreateFrame("Frame", nil, h); holder:SetPoint("LEFT", c.x, 0); holder:SetSize(c.w or 100, 22)
+    local cw = c.w or 100
+    local holder = CreateFrame("Frame", nil, h); holder:SetPoint("LEFT", c.x, 0); holder:SetSize(cw, 22)
     local label = UI.SmallCaps(holder, c.text, 12, 9, UI.HEAD_GOLD)
+    if label:GetWidth() > cw - 4 then label:Hide(); label = UI.SmallCaps(holder, c.text, 11, 8, UI.HEAD_GOLD) end
+    if label:GetWidth() > cw - 4 then label:Hide(); label = UI.SmallCaps(holder, c.text, 10, 7, UI.HEAD_GOLD) end
     if c.justify == "CENTER" then label:SetPoint("LEFT", holder, "CENTER", -math.floor(label:GetWidth() / 2), 0)
-    else label:SetPoint("LEFT", 10, 0) end
+    else label:SetPoint("LEFT", label:GetWidth() + 10 > cw and 4 or 10, 0) end
     if i > 1 then
       local sep = makeTexture(h, "ARTWORK", 0.72, 0.50, 0.12, 0.25); sep:SetPoint("LEFT", c.x - 2, 0); sep:SetSize(1, 12)
     end

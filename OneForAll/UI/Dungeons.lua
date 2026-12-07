@@ -502,7 +502,12 @@ local function createDungeonPanel(parent)
     do local font,_,flags=nm:GetFont(); if font then nm:SetFont(font,14,flags) end end
     if nm.SetWordWrap then nm:SetWordWrap(false) end
     local nameW=nm:GetStringWidth() or 150
-    local maxName=COL.level-COL.name-(d.betaNew and 44 or 6)-(partial and 20 or 0)
+    local tag, newW = nil, 0
+    if d.betaNew then
+      tag=FLT.NewFS(row, nil,"OVERLAY","GameFontDisableSmall"); tag:SetText(L["NEW"]); tag:SetTextColor(FLT.TextC(0.40,0.95,0.50))
+      newW = math.ceil(tag:GetStringWidth() or 38) + 14
+    end
+    local maxName=COL.level-COL.name-(d.betaNew and math.max(44, newW) or 6)-(partial and 20 or 0)
     if nameW>maxName then nm:SetWidth(maxName); nameW=maxName end
     local afterName=COL.name+nameW+8
     if partial then
@@ -516,8 +521,8 @@ local function createDungeonPanel(parent)
       warn:SetScript("OnLeave",function() GameTooltip:Hide() end)
       afterName=afterName+20
     end
-    if d.betaNew then
-      local tag=FLT.NewFS(row, nil,"OVERLAY","GameFontDisableSmall"); tag:SetPoint("LEFT",afterName,0); tag:SetText(L["NEW"]); tag:SetTextColor(FLT.TextC(0.40,0.95,0.50))
+    if tag then
+      tag:SetPoint("LEFT",afterName,0)
     end
 
     local lv=FLT.NewFS(row, nil,"OVERLAY","GameFontHighlight"); lv:SetPoint("LEFT",COL.level,0); lv:SetWidth(COL_W.level); lv:SetJustifyH("CENTER"); lv:SetText(d.level)

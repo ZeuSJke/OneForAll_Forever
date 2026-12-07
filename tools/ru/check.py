@@ -78,6 +78,8 @@ def check_ui_layout(ru_map, de_map, verbose=False):
     # 1. Инварианты Lua-патчей (защита от потери при merge main -> ru)
     invariants = [
         ("UI/Widgets.lua", "math.max(400, total + 36)", "UI.Confirm: авто-ширина и центрирование 3 кнопок"),
+        ("UI/Widgets.lua", 'if str:find("[\\208\\209]") then', "UI.SmallCaps: кириллица одним FontString без разрыва первой буквы"),
+        ("UI/Widgets.lua", "if label:GetWidth() > cw - 4 then", "UI.ColumnHeader: авто-уменьшение шрифта под ширину колонки"),
         ("UI/CraftList.lua", 'amount:SetPoint("RIGHT", add, "LEFT"', "CL.RecipeBar: привязка amount слева от + Список"),
         ("UI/CraftList.lua", "local W = 410", "CraftList: расширенная ширина окна (410 px)"),
         ("UI/ProfessionRecipes.lua", "recipeBar:GetWidth()", "Details: textW учитывает реальную ширину RecipeBar"),
@@ -94,6 +96,7 @@ def check_ui_layout(ru_map, de_map, verbose=False):
         ("UI/Professions.lua", "hsf:SetScrollChild(homeChild)", "Professions homeView: прокрутка ScrollFrame, чтобы Ближайшие учителя не вылезали за окно"),
         ("UI/Professions.lua", 'favorButton._label:SetPoint("RIGHT", favorText, "LEFT"', "Professions SideNav: подпись Благосклонности ограничена слева от счётчика"),
         ("UI/Dungeons.lua", 'b._label:SetPoint("RIGHT",b.count,"LEFT"', "Dungeons SideNav: подпись ограничена слева от счётчика"),
+        ("UI/Dungeons.lua", "math.max(44, newW)", "Dungeons row: ширина бейджа НОВОЕ учитывается до maxName"),
     ]
     for rel, needle, desc in invariants:
         p = ADDON / rel
@@ -209,6 +212,8 @@ def check_ui_layout(ru_map, de_map, verbose=False):
         "Merchant's Favor": 18,
         "You have %s Favor": 16,
         "how to earn it": 14,
+        "Territory": 9,
+        "Crafts": 7,
     }
     for k, max_len in tight_limits.items():
         val = ru_map.get(k)
