@@ -26,7 +26,11 @@ local function unavailableText(q)
   local kind, a, b = getUnavailableReason(q)
   if kind == "side" then return string.format(L["%s only"], L[a]) end
   if kind == "class" then
-    return string.format(L["%s only"], (type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[a]) or (a:sub(1,1)..a:sub(2):lower()))
+    local names = {}
+    for _, c in ipairs(type(a) == "table" and a or { a }) do -- (q.classes: several)
+      names[#names + 1] = (type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[c]) or (c:sub(1,1)..c:sub(2):lower())
+    end
+    return string.format(L["%s only"], table.concat(names, " / "))
   end
   if kind == "race" then return string.format(L["%s only"], a) end
   if kind == "level" then return string.format(L["Requires level %d (you are level %d)"], a, b) end
@@ -775,30 +779,45 @@ local function createDungeonPanel(parent)
     emptyText:SetShown(shownSections==0)
     child:SetHeight(math.max(1,-y+10))
     if browse._paintNav then browse._paintNav() end
-    if browse._histOn and browse._applyHistory then browse._applyHistory() end
+    if (browse._histOn or browse._attOn) and browse._applyHistory then browse._applyHistory() end
     queueArt()
   end
   -- 6.2.14 (user 23.11.: "History" in the list left): the runs of this character (UI/RunHistory.lua) in place of the list
-  local histPane
+  -- 6.8.0-beta9 (user 02.12.: "einen attune reiter"): "Attunements" below it the same way (UI/Attunements.lua)
+  local histPane,attPane
   local function applyHistory()
-    local on=browse._histOn and true or false
-    if on and not histPane and UI.CreateRunHistory then
+    local hist,att=browse._histOn and true or false,browse._attOn and true or false
+    local on=hist or att
+    if hist and not histPane and UI.CreateRunHistory then
       histPane=UI.CreateRunHistory(browse); histPane:SetPoint("TOPLEFT",182,0); histPane:SetPoint("BOTTOMRIGHT",-8,4)
     end
-    if histPane then histPane:SetShown(on) end
+    if att and not attPane and UI.CreateAttunements then
+      attPane=UI.CreateAttunements(browse); attPane:SetPoint("TOPLEFT",182,0); attPane:SetPoint("BOTTOMRIGHT",-8,4)
+      browse._attPane=attPane
+      attPane.onSelect=function() if browse._paintNav then browse._paintNav() end end
+      attPane.onRefresh=attPane.onSelect
+    end
+    if histPane then histPane:SetShown(hist) end
+    if attPane then attPane:SetShown(att) end
     sf:SetShown(not on)
     for _,o in ipairs({pageHead.icon,pageHead.title,pageHead.sub,pageHead.box}) do o:SetShown(not on) end
     if on then dungeonHeader:Hide(); raidHeader:Hide() end
   end
   browse._applyHistory=applyHistory
   browse._showHistory=function()
-    browse._histOn=true; applyHistory()
+    browse._histOn=true; browse._attOn=nil; applyHistory()
     if browse._paintNav then browse._paintNav() end
   end
+  browse._showAttune=function()
+    browse._attOn=true; browse._histOn=nil; applyHistory()
+    if browse._paintNav then browse._paintNav() end
+  end
+  -- straight to Attunements (the news window's button, 6.8.0)
+  FLT.ShowAttunements=function() detail:Hide(); browse:Show(); browse._showAttune() end
   browse._setView=function(kind)
     local cfg=dungeonSettings()
     local v=(kind=="raids") and "raids" or nil
-    if browse._histOn then browse._histOn=nil; applyHistory(); cfg.view=v; relayout(); return end
+    if browse._histOn or browse._attOn then browse._histOn=nil; browse._attOn=nil; applyHistory(); cfg.view=v; relayout(); return end
     if cfg.view==v then return end
     cfg.view=v
     if PlaySound and type(SOUNDKIT)=="table" and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound,SOUNDKIT.IG_CHARACTER_INFO_TAB) end
@@ -817,7 +836,10 @@ local function createDungeonPanel(parent)
     for k,b in pairs(viewBtn) do b:SetScript("OnClick",function() browse._setView(k) end) end
     viewBtn.history,ny=UI.NavEntry(nav,ny,L["History"],"Interface\\Icons\\INV_Misc_Book_09")
     viewBtn.history:SetScript("OnClick",function() browse._showHistory() end)
+    viewBtn.attune,ny=UI.NavEntry(nav,ny,L["Attunements"],"Interface\\Icons\\INV_Misc_Key_14")
+    viewBtn.attune:SetScript("OnClick",function() browse._showAttune() end)
     ny=UI.NavSeparator(nav,ny)
+    local attTop=ny -- (the attunement list starts here, where the level jumps start)
     local jump={}
     for i=1,math.max(#BRACKETS,#RAID_BRACKETS) do
       local b; b,ny=UI.NavEntry(nav,ny,"")
@@ -830,18 +852,67 @@ local function createDungeonPanel(parent)
       end)
       jump[i]=b
     end
+    -- a long name gets a smaller font so it does not run into the count on the right
+    local function fitLabel(b)
+      local lb=b._label; local font,_,flags=lb:GetFont(); if not font then return end
+      local avail=(UI.NAV.entryW or 156)-18-(b.count:GetStringWidth() or 0)
+      for _,size in ipairs({12,11,10}) do lb:SetFont(font,size,flags); if (lb:GetStringWidth() or 0)<=avail then break end end
+    end
+    -- 6.8.0-beta11/12 (user 03.12.): below "Attunements" the keys and attunements themselves, Raids and Dungeons apart, in a list of
+    -- their own that scrolls with the mouse wheel when the window is low; built when first shown
+    local attSF=CreateFrame("ScrollFrame",nil,browse)
+    attSF:SetPoint("TOPLEFT",nav,"TOPLEFT",0,attTop); attSF:SetPoint("BOTTOMRIGHT",browse,"BOTTOMLEFT",UI.NAV.x+UI.NAV.w,34)
+    local attChild=CreateFrame("Frame",nil,attSF); attChild:SetSize(UI.NAV.w,1); attSF:SetScrollChild(attChild); attSF:Hide()
+    attSF:EnableMouseWheel(true)
+    attSF:SetScript("OnMouseWheel",function(self,d)
+      local range=math.max(0,(attChild:GetHeight() or 0)-(self:GetHeight() or 0))
+      self:SetVerticalScroll(math.max(0,math.min(range,(self:GetVerticalScroll() or 0)-d*30)))
+    end)
+    local attBtn
+    local function buildAtt()
+      attBtn={}
+      local y=-2
+      local lastRaid
+      for _,e in ipairs(FLT.Attune.List()) do
+        if e.raid~=lastRaid then
+          lastRaid=e.raid
+          if y<-2 then y=y-6 end
+          local h=FLT.NewFS(attChild,nil,"OVERLAY","GameFontNormalSmall"); h:SetPoint("TOPLEFT",UI.NAV.entryX+8,y-4)
+          h:SetText(e.raid and L["Raids"] or L["Dungeons"]); h:SetTextColor(FLT.TextC(0.85,0.70,0.40))
+          local ln=attChild:CreateTexture(nil,"ARTWORK"); ln:SetColorTexture(0.55,0.42,0.22,0.6); ln:SetHeight(1)
+          ln:SetPoint("LEFT",h,"RIGHT",6,0); ln:SetPoint("RIGHT",attChild,"LEFT",UI.NAV.entryX+UI.NAV.entryW-4,0)
+          y=y-20
+        end
+        local b; b,y=UI.NavEntry(attChild,y,"",nil,24)
+        b.count=FLT.NewFS(b,nil,"OVERLAY","GameFontDisableSmall"); b.count:SetPoint("RIGHT",-5,0)
+        do local font,_,flags=b.count:GetFont(); if font then b.count:SetFont(font,10,flags) end end
+        b.att=e
+        b:SetScript("OnClick",function(self) local p=browse._attPane; if p then p.Show1(self.att) end end)
+        attBtn[#attBtn+1]=b
+      end
+      attChild:SetHeight(-y+4)
+    end
     browse._paintNav=function()
       local raids=dungeonSettings().view=="raids"
-      local hist=browse._histOn and true or false
-      viewBtn.dungeons:SetActive(not raids and not hist); viewBtn.raids:SetActive(raids and not hist); viewBtn.history:SetActive(hist)
-      if hist then for i=1,#jump do jump[i]:Hide(); jump[i].sec=nil end; return end
+      local hist,att=browse._histOn and true or false,browse._attOn and true or false
+      viewBtn.dungeons:SetActive(not raids and not hist and not att); viewBtn.raids:SetActive(raids and not hist and not att)
+      viewBtn.history:SetActive(hist); viewBtn.attune:SetActive(att)
+      attSF:SetShown(att and browse._attPane and FLT.Attune and true or false)
+      if att and browse._attPane and FLT.Attune then
+        if not attBtn then buildAtt() end
+        local p=browse._attPane
+        for _,b in ipairs(attBtn) do b._label:SetText(p.NavLabel(b.att)); b.count:SetText(p.NavCount(b.att)); fitLabel(b); b:SetActive(p.selected==b.att) end
+        for i=1,#jump do jump[i]:Hide(); jump[i].sec=nil end
+        return
+      end
+      if hist or att then for i=1,#jump do jump[i]:Hide(); jump[i].sec=nil end; return end
       local brackets,secs=raids and RAID_BRACKETS or BRACKETS, raids and raidSections or sections
       local n=0
       for bi,br in ipairs(brackets) do
         local sec=secs[bi]
         if sec and sec.y then
           n=n+1; local b=jump[n]
-          b._label:SetText(L[br.label]); b.count:SetText(tostring(sec.count or "")); b.sec=sec; b:Show()
+          b._label:SetText(L[br.label]); b.count:SetText(tostring(sec.count or "")); fitLabel(b); b.sec=sec; b:Show()
         end
       end
       for i=n+1,#jump do jump[i]:Hide(); jump[i].sec=nil end
@@ -1173,6 +1244,10 @@ local function createDungeonPanel(parent)
     framedPanel(left,7)
     listBand(left)
     local lh=dynText(left,"GameFontNormalLarge"); lh:SetPoint("TOPLEFT",16,-14); lh:SetText(L["Bosses"].."  |  "..#(d.bosses or {})); lh:SetTextColor(FLT.TextC(1,0.82,0.20))
+    -- 6.11.0 (Reals.lua; Discord "Daily Tarnished reals tracker"): how many of the bosses that give a Tarnished Undermine Real gave
+    -- theirs today, and a coin on each of those bosses (bright = still to get, grey = looted today, pale = only a guess)
+    local realHead=dynText(left,"GameFontHighlightSmall"); realHead:SetPoint("TOPRIGHT",-14,-19); realHead:SetTextColor(FLT.TextC(0.92,0.90,0.84))
+    local realIcon=(C_Item and C_Item.GetItemIconByID and FLT.Reals and C_Item.GetItemIconByID(FLT.Reals.ITEM)) or "Interface\\Icons\\INV_Misc_Coin_18"
 
     local bsf=dynFrame("ScrollFrame",left,"UIPanelScrollFrameTemplate"); bsf:SetPoint("TOPLEFT",10,-50); bsf:SetPoint("BOTTOMRIGHT",-3,8); tidyScroll(bsf,left)
     local bchild=dynFrame("Frame",bsf); bchild:SetSize(LAYOUT.QUEST_LIST_WIDTH,1); bsf:SetScrollChild(bchild)
@@ -1207,7 +1282,26 @@ local function createDungeonPanel(parent)
       t.num=num
       -- small ornate corners mark the selected boss
       local orn=OrnateFrame(b,b,10,1,"OVERLAY",2); for _,o in ipairs(orn) do o:Hide() end
-      rows[i]={button=b,bg=bg,text=t,icon=icon,boss=boss,orn=orn,lv=lv}
+      local coin=b:CreateTexture(nil,"OVERLAY"); coin:SetSize(16,16); coin:SetPoint("RIGHT",-12,0); coin:SetTexCoord(0.08,0.92,0.08,0.92)
+      coin:SetTexture(realIcon); coin:Hide()
+      rows[i]={button=b,bg=bg,text=t,icon=icon,boss=boss,orn=orn,lv=lv,real=coin}
+    end
+    local function realMarks()
+      local RL=FLT.Reals
+      if not RL then return end
+      for _,row in ipairs(rows) do
+        if row.real then
+          local n,sure=RL.Gives(d,row.boss)
+          row.real:SetShown(n and true or false)
+          if n then
+            local got=RL.Got(row.boss)
+            if FLT.Desat then FLT.Desat(row.real,got and true or false) end
+            row.real:SetAlpha(got and 0.4 or (sure and 1 or 0.5))
+          end
+        end
+      end
+      local give,got=RL.Dungeon(d)
+      realHead:SetText(give>0 and string.format(L["Reals today: %d / %d"],got,give) or "")
     end
     if #trashLoot>0 then
       local i=#bosses+1
@@ -1236,6 +1330,7 @@ local function createDungeonPanel(parent)
     end
 
     local function selectBoss(newIdx)
+      realMarks() -- (every time the list is shown again: the day may have changed, a Real may have been looted)
       local bosses=d.bosses or {}
       local trashLoot=d.trashLoot or {}
       local maxIdx=#bosses + ((#trashLoot>0) and 1 or 0)
@@ -1258,7 +1353,8 @@ local function createDungeonPanel(parent)
       -- type was learned in game is built again, and the list row shows the learned level
       local rb=rows[newIdx] and rows[newIdx].boss
       if rb and rows[newIdx].lv and FLT.GetBossLevel then
-        local lvNow=FLT:GetBossLevel(rb); if lvNow then rows[newIdx].lv:SetText(string.format(L["Level %s"],lvNow)) end
+        -- (6.11.0-beta36, user 07.12.2026: "Rare" vanished from a rare boss's line on a click - this line was written without it)
+        local lvNow=FLT:GetBossLevel(rb); if lvNow then rows[newIdx].lv:SetText(string.format(L["Level %s"],lvNow)..((type(rb)=="table" and rb.rare) and ("  "..FLT.DOT.."  |cffc8d0e0"..(rb.optional and L["Optional"] or L["Rare"]).."|r") or "")) end
       end
       local stale=detailPanes[newIdx]
       if stale and stale.needsInfo and stale.boss and FLT.GetBossLevel and FLT:GetBossLevel(stale.boss) and FLT.GetBossType and FLT:GetBossType(stale.boss) then
@@ -1564,7 +1660,8 @@ local function createDungeonPanel(parent)
     local hidden=0
     for _,q in ipairs(allQuests) do
       if q.side=="Both" or q.side=="Neutral" or q.side==filter then
-        if showAll or not q.class or q.class==myClass or (q.id and C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q.id)) then
+        -- (6.11.0-beta38, user 07.12.2026: quests that need a profession you do not have are hidden like the other classes' quests)
+        if showAll or (FLT.QuestClassOK(q, myClass) and FLT.QuestProfOK(q)) or (q.id and C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q.id)) then
           quests[#quests+1]=q
         else hidden=hidden+1 end
       end
@@ -1622,8 +1719,8 @@ local function createDungeonPanel(parent)
       end)
       eye:SetScript("OnEnter",function(self)
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
-        GameTooltip:AddLine(showAll and L["Hide quests for other classes"] or L["Show all quests"],1,0.82,0)
-        if hidden>0 then GameTooltip:AddLine(string.format(L["%d quests for other classes are hidden."],hidden),0.75,0.75,0.75,true) end
+        GameTooltip:AddLine(showAll and L["Hide quests for other classes or professions"] or L["Show all quests"],1,0.82,0)
+        if hidden>0 then GameTooltip:AddLine(string.format(L["%d quests for other classes or professions are hidden."],hidden),0.75,0.75,0.75,true) end
         GameTooltip:Show()
       end)
       eye:SetScript("OnLeave",function() GameTooltip:Hide() end)
@@ -1679,14 +1776,24 @@ local function createDungeonPanel(parent)
       local meta=FLT.NewFS(row, nil,"OVERLAY","GameFontHighlightSmall"); meta:SetPoint("TOPLEFT",14,-25); meta:SetJustifyH("LEFT"); meta:SetWordWrap(false)
       local tag=pill(row,"GameFontHighlightSmall"); tag:SetHeight(15); tag:SetPoint("LEFT",meta,"RIGHT",6,0)
       local st=pill(row); st:SetPoint("RIGHT",row,"RIGHT",-10,0)
-      qn:SetPoint("RIGHT",st,"LEFT",-8,0) -- the name ends before the label (long German names)
-      rows[i]={button=row,bg=bg,bar=bar,name=qn,meta=meta,tag=tag,state=st,quest=quest}
+      -- 6.10.0-beta1 (Discord Smiter 05.12., user: "ja mach mal"): the entrance icon on quests that start inside the dungeon. The small
+      -- Map button of beta1 is gone again (beta2, user 05.12. 15:17: "den map button wieder entfernen, den will ich nicht").
+      local nameEnd=st
+      local inside=type(quest.starts)=="string" and (quest.starts:find(" inside ",1,true) or quest.starts:find("dropped by ",1,true)) and true or false
+      if inside then
+        local di=row:CreateTexture(nil,"OVERLAY"); di:SetSize(20,20); di:SetPoint("RIGHT",nameEnd,"LEFT",-6,0)
+        if di.SetAtlas and pcall(di.SetAtlas,di,"dungeon") then nameEnd=di else di:Hide() end
+      end
+      qn:SetPoint("RIGHT",nameEnd,"LEFT",-8,0) -- the name ends before the label (long German names)
+      rows[i]={button=row,bg=bg,bar=bar,name=qn,meta=meta,tag=tag,state=st,quest=quest,inside=inside}
       row:SetScript("OnEnter",function(self)
         local r=rows[i]
         local why=(r.status=="unavailable" or r.status=="missed") and unavailableText(quest) or nil
-        if not why then return end
+        if not (why or inside) then return end
         GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:AddLine(NM(quest.name),1,0.82,0.20)
-        GameTooltip:AddLine(L[QUEST_STATUS_LABELS[r.status] or r.status],0.80,0.78,0.72); GameTooltip:AddLine(why,0.92,0.90,0.86,true)
+        GameTooltip:AddLine(L[QUEST_STATUS_LABELS[r.status] or r.status],0.80,0.78,0.72)
+        if inside then GameTooltip:AddLine(L["Starts inside the dungeon."],0.4,0.8,1) end
+        if why then GameTooltip:AddLine(why,0.92,0.90,0.86,true) end
         GameTooltip:Show()
       end)
       row:SetScript("OnLeave",function() GameTooltip:Hide() end)
@@ -2176,6 +2283,17 @@ local function createDungeonPanel(parent)
         statusChip=makeChip(host,""); chips[#chips+1]=statusChip
       end
       layoutChips(chips,18,-44)
+      -- 6.8.0-beta20 (user 03.12.: "im dungeon bei den keys einen button 'Go to attunements', wo dann gleich dieses attune aufgerufen wird"):
+      -- the key's flow chart on Dungeons & Raids > Attunements
+      local attEntry
+      for _,ae in ipairs(FLT.Attune and FLT.Attune.List() or {}) do if ae.item==k.item then attEntry=ae end end
+      if attEntry and browse._showAttune then
+        local go=UI.GoldButton(host,L["Go to Attunements"],150,22,nil,11); go:SetPoint("TOPRIGHT",-16,-42)
+        go:SetScript("OnClick",function()
+          detail:Hide(); browse:Show(); browse._showAttune()
+          local p=browse._attPane; if p and p.Show1 then p.Show1(attEntry) end
+        end)
+      end
       local dv=host:CreateTexture(nil,"ARTWORK"); FLT.SetTex(dv, ASSET_ROOT.."divider_ornate"); dv:SetPoint("TOPLEFT",14,-70); dv:SetPoint("TOPRIGHT",-24,-70); dv:SetHeight(18)
 
       local sf=dynFrame("ScrollFrame",host,"UIPanelScrollFrameTemplate"); sf:SetPoint("TOPLEFT",10,-92); sf:SetPoint("BOTTOMRIGHT",-2,8); tidyScroll(sf,right)

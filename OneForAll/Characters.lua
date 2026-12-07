@@ -45,13 +45,29 @@ function FLT.MyProfessions()
   return rows
 end
 
+-- resting when the player pressed Logout / Quit (6.9.0-beta9, user 04.12.: "smoergi temp hat sich im gasthaus ausgeloggt, steht aber auf
+-- (out in the world)"): the last pass ran 3 s after the inn's PLAYER_UPDATE_RESTING - logging out at once in an inn never got there,
+-- and the game takes the rest away while logging out. The event now writes "resting" right away; from Logout on it is kept.
+local logoutRest
+local function restNow()
+  if logoutRest ~= nil then return logoutRest or nil end
+  return IsResting and IsResting() and true or nil
+end
+if hooksecurefunc then
+  for _, fn in ipairs({ "Logout", "Quit", "ForceQuit" }) do
+    if type(_G[fn]) == "function" then hooksecurefunc(fn, function() logoutRest = (IsResting and IsResting()) and true or false end) end
+  end
+  if type(CancelLogout) == "function" then hooksecurefunc("CancelLogout", function() logoutRest = nil end) end
+end
+C._restHook = function(v) logoutRest = v end -- (tests)
+
 local function base(d, logout)
   d.seen = time()
   -- 6.7.0-beta2 (user 01.12.: the hunter showed no experience / rested XP): at logout the game gives 0 XP, 0 per level and no rest -
   -- only the time is taken there, the rest comes from the last pass while he played (PLAYER_UPDATE_RESTING keeps "resting" current)
-  if logout then return end
+  if logout then if logoutRest ~= nil then d.resting = logoutRest or nil end return end
   -- (beta4: IsResting() is false at logout too - a character logged out in Thunder Bluff showed "out in the world")
-  d.resting = IsResting and IsResting() and true or nil
+  d.resting = restNow()
   -- some realms give no name (user's screenshot 01.12.: an empty realm heading): the name without spaces then
   if d.realm == "" and GetNormalizedRealmName then d.realm = GetNormalizedRealmName() or "" end
   local lv, xpMax = UnitLevel and UnitLevel("player"), UnitXPMax and UnitXPMax("player")
@@ -160,6 +176,7 @@ local function run()
   if dirty.profs then local p = FLT.MyProfessions(); if #p > 0 then d.profs = p end end
   if dirty.rep then rep(d) end
   if dirty.bags then d.bags = count(BAGS, d.bags) end
+  if dirty.gold and FLT.SaveGold then FLT.SaveGold(dirty.gold == "money") end -- OneForAllDB.infoGold (UI/InfoBar.lua), also with the info bar off
   for k in pairs(dirty) do dirty[k] = nil end
   d.seen = time()
   if C.onChange then FLT.SafeCall("Characters", C.onChange) end
@@ -182,10 +199,12 @@ local EV = {
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("PLAYER_LOGOUT"); f:RegisterEvent("BAG_UPDATE_DELAYED")
 f:RegisterEvent("BANKFRAME_OPENED"); f:RegisterEvent("BANKFRAME_CLOSED"); f:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
+f:RegisterEvent("PLAYER_MONEY")
 for e in pairs(EV) do pcall(f.RegisterEvent, f, e) end
 f:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGIN" then
-    mark("base", "gear", "profs", "rep", "bags", "talents")
+    mark("base", "gear", "profs", "rep", "bags", "talents", "gold")
+    if FLT.Who then FLT.SafeCall("Who", FLT.Who.LoginUnhide) end -- (the GUID is known at PLAYER_LOGIN)
     if type(OneForAllDB) == "table" then OneForAllDB.modelTest = nil end -- (6.7.0-beta8's model check, no longer written)
   elseif event == "PLAYER_LOGOUT" then -- the last place and rest state (bags are not read here: they can be empty at logout)
     local d = db(); if d then base(d, true) end
@@ -193,6 +212,10 @@ f:SetScript("OnEvent", function(_, event)
   elseif event == "BANKFRAME_OPENED" then bankOpen = true; readBank()
   elseif event == "PLAYERBANKSLOTS_CHANGED" then if bankOpen then readBank() end
   elseif event == "BANKFRAME_CLOSED" then bankOpen = false
+  elseif event == "PLAYER_MONEY" then mark("gold"); dirty.gold = "money"
+  elseif event == "PLAYER_UPDATE_RESTING" then -- right away (beta9), the rest of "base" in the next pass
+    local d = db(); if d then d.resting = restNow() end
+    mark("base")
   elseif EV[event] then mark(EV[event]) end
 end)
 
@@ -301,8 +324,29 @@ function Who.Professions()
   end
   return t
 end
--- the characters to plan for: the played one first, then the others of this server and faction with data, highest level first
-function Who.Candidates()
+-- characters taken off the list (6.9.0-beta4, user 03.12.: "eine moeglichkeit charactere links zu entfernen ... bis zum naechsten login
+-- des characters entfernen oder dauerhaft ... wieder aktivieren"): OneForAllDB.whoHidden[key] = "login" (back when he logs in) / "perm"
+local function hiddenDB()
+  if type(OneForAllDB) ~= "table" then return {} end
+  OneForAllDB.whoHidden = OneForAllDB.whoHidden or {}
+  return OneForAllDB.whoHidden
+end
+function Who.Hide(key, mode)
+  if not key or (FLT.IsMyChar and FLT.IsMyChar(key)) then return end -- never the played one
+  hiddenDB()[key] = mode == "perm" and "perm" or "login"
+  if Who.key == key then Who.Set(nil) end
+end
+function Who.Unhide(key) local h = hiddenDB(); h[key] = nil; if next(h) == nil and type(OneForAllDB) == "table" then OneForAllDB.whoHidden = nil end end
+function Who.IsHidden(key) local h = type(OneForAllDB) == "table" and OneForAllDB.whoHidden; return h and h[key] or nil end
+-- at login: a character hidden "until he logs in again" is back
+function Who.LoginUnhide()
+  local h = type(OneForAllDB) == "table" and OneForAllDB.whoHidden
+  local k = FLT.CharKey and FLT.CharKey()
+  if h and k and h[k] == "login" then Who.Unhide(k) end
+end
+-- the characters to plan for: the played one first, then the others of this server and faction with data, highest level first;
+-- hidden = true: only the ones taken off the list (with .mode)
+function Who.Candidates(hidden)
   local out = {}
   local t = type(OneForAllDB) == "table" and OneForAllDB.chars
   if type(t) ~= "table" then return out end
@@ -313,11 +357,14 @@ function Who.Candidates()
   for k, d in pairs(t) do
     if type(d) == "table" and d.class and d.lv then
       if FLT.IsMyChar and FLT.IsMyChar(k) then me = { key = k, d = d, mine = true }
-      elseif tostring(k):match("^Player%-(%d+)%-") == server and (not fac or d.faction == fac) then out[#out + 1] = { key = k, d = d } end
+      elseif tostring(k):match("^Player%-(%d+)%-") == server and (not fac or d.faction == fac) then
+        local m = Who.IsHidden(k)
+        if (m ~= nil) == (hidden == true) then out[#out + 1] = { key = k, d = d, mode = m } end
+      end
     end
   end
   table.sort(out, function(a, b) if (a.d.lv or 0) ~= (b.d.lv or 0) then return (a.d.lv or 0) > (b.d.lv or 0) end return tostring(a.d.name) < tostring(b.d.name) end)
-  if me then table.insert(out, 1, me) end
+  if me and not hidden then table.insert(out, 1, me) end
   return out
 end
 -- plan for a character (nil or the played one = back to him); the Gear Value forgets what it worked out for the other one

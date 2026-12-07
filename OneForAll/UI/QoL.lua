@@ -16,7 +16,7 @@ local openDropDown -- below
 -- Kept for all versions of a minor line (5.7.0 ... 5.7.x); emptied when the next minor line
 -- (5.8.0) starts (TODO.md "Neu-Markierungen").
 local NEW_TAGS = { -- option key = version; since 6.3.0 (user 27.11.2026) a mark lives for one version (and its hotfixes) only
-  bisTip = "6.7.0", bisTipList = "6.7.0", ahScan = "6.7.0", -- (ahScan: the option is the OFA tab now, user 01.12. 17:26)
+  bisTipClass = "6.11.0", bisTipSpec = "6.11.0", gearSets = "6.11.0", gearSetSpec = "6.11.0",
 }
 -- placed left of the checkbox (or of the label when there is none), user 16.10.
 local function newTag(parent, anchor, key, dx)
@@ -285,6 +285,16 @@ local function createQoLPanel(parent)
     cats[#cats + 1] = c
     return c
   end
+  -- 6.9.0-beta2 (user 03.12.: "im qol gerne links in der liste ganz unten 'Tools' ... jeweils als Kachel ... nur mit Namen und dem
+  -- Schieberegler ... Durch klick auf die Kachel oeffnen sich die Optionen ... oben links ein Pfeil zurueck"): the bigger helpers with
+  -- settings of their own are tools - a tile each on the Tools page; their groups show alone when the tile is clicked
+  local tools, openTool = {}, nil
+  local function tool(key, label, icon, desc, mainKey)
+    local t = { key = key, label = label, icon = icon, desc = desc, mainKey = mainKey, groups = {}, checks = {}, isTool = true }
+    t.title = UI.SectionTitle(child, L[label], 8, 0, -8); t.title:Hide(); t.title.divider:Hide()
+    tools[#tools + 1] = t
+    return t
+  end
   local function group(cat, title)
     local g = { cat = cat, rows = {} }
     g.title = UI.SectionTitle(child, L[title], 8, 0, -8); g.title:Hide(); g.title.divider:Hide()
@@ -407,11 +417,13 @@ local function createQoLPanel(parent)
 
   ---------------------------------------------------------------------------------------------------
   -- INTERFACE (first, the tab opens here; user 22.10.)
-  local c = category("iface", N"Interface", "Interface\\Icons\\INV_Misc_Gear_01", N"Bags, windows, the minimap and other helpers for the game's interface.")
+  local c = category("iface", N"Interface", "Interface\\Icons\\INV_Misc_Gear_01", N"Bags, windows and other helpers for the game's interface.")
   local g = group(c, N"General")
   check(g, N"Free bag slots on the backpack", N"Shows the number of free slots on your backpack.", N"Counts all normal bags (quivers, ammo and profession bags are not counted).", "bagSlots")
   check(g, N"All ammo on the quiver", N"Your quiver or ammo pouch shows all arrows / bullets in your bags.", N"Instead of only what it holds; the game shows \"*\" for more than 999. On by default for hunters.", "quiverAmmo")
-  check(g, N"Info bar", N"A band at the top of the screen with the information you choose.", N"Starts empty: right-click the band to add elements (gold, bags, durability, experience, location, clock, FPS, new trainer spells, Library Books, hearthstone, class reagent, guild, friends, mail, Value spec, the tabs of the OneForAll window) or to pin it. Pinned it stays open; else it folds up to a small tab 3 seconds after the mouse left it and opens while the mouse is on it. Click an element to open what belongs to it.", "infoBar")
+  local T_INFO = tool("infobar", N"Info bar", "Interface\\Icons\\INV_Misc_PocketWatch_02", N"A band at the top of the screen with the information you choose.", "infoBar")
+  g = group(T_INFO, N"Info bar")
+  check(g, N"Info bar", N"A band at the top of the screen with the information you choose.", N"Starts empty: right-click the band to add elements (gold, bags, durability, experience, location, clock, FPS, new trainer spells, Library Books, hearthstone, class reagent, guild, friends, mail, Value spec, the tabs of the OneForAll window, the Data Broker elements of your other addons) or to pin it. Pinned it stays open; else it folds up to a small tab 3 seconds after the mouse left it and opens while the mouse is on it. Click an element to open what belongs to it.", "infoBar")
   do -- size of the info bar (user 08.11.)
     local r = row(g, N"Size", N"How large the info bar is.", nil, 24)
     local val = FLT.NewFS(r, nil, "OVERLAY", "GameFontHighlight"); val:SetTextColor(FLT.TextC(1, 0.82, 0.2))
@@ -496,12 +508,18 @@ local function createQoLPanel(parent)
     button(r, N"Reset", 60, N"Resized Blizzard windows go back to their normal size.", function() Q.ResetWindowSizes() end)
   end
   -- the dungeon tracker (6.2.14): here with the other windows of OneForAll, not under World Map (user 23.11.)
-  g = group(c, N"Dungeons & Raids")
+  g = group(tool("tracker", N"Dungeon tracker", "Interface\\Icons\\INV_Misc_Spyglass_02", N"A small window in dungeons and raids: time, bosses, XP, quests.", "runTracker"), N"Dungeon tracker")
   do
     local r = check(g, N"Dungeon tracker", N"A small window in dungeons and raids: time, bosses, XP, quests.", N"Shows the run as a list of its bosses: the next boss on top with a gold bar, the bosses killed folded into one line (with their kill times when unfolded), the rest under \"N more\"; a green triangle when a boss drops an upgrade for you, a star for your wishlist, \"!\" when a quest in your log needs it. The first line counts the bosses killed (3 / 8 defeated), the head holds map, quests and settings; below the time (with your best time), the mobs' XP and the gold. Left-click a boss: target it (a rare also gets a skull) and pick a raid mark in the dropdown, Shift-click: OneForAll on that boss, right-click: its loot (both close by themselves after 5 s). Drag to move, the corner to resize, /ofa tracker hides or shows it. Every run is kept in Dungeons & Raids > History, also with the tracker off.", "runTracker")
     -- test button: the same as /ofa tracker test (user 23.11.)
     button(r, N"Test", 60, N"Shows a test tracker with made-up values; each click shows the next of five dungeons, after the fifth it closes.", function() if FLT.RunTracker then FLT.RunTracker.Test() end end)
+    -- 6.9.0-beta3 (user 03.12.: "beim tracker bitte noch einen setup button ... in die settings vom dungeon tracker")
+    button(r, N"Settings", 90, N"Opens the dungeon tracker's settings window (the same as the cog on the tracker).", function() if FLT.RunTracker and FLT.RunTracker.OpenSettings then FLT.RunTracker.OpenSettings() end end)
   end
+  -- MINIMAP: its own entry in the list, under World Map (6.9.0-beta9, user 04.12.: "die optionen zu 'Minimap' links als separaten
+  -- eintrag in der Liste fuehren unter World Map"; moved there in the list once all categories exist)
+  local iface = c
+  c = category("minimap", N"Minimap", "Interface\\Icons\\INV_Misc_Spyglass_02", N"The OneForAll button, the bar for other addons' minimap buttons and the minimap itself.")
   g = group(c, N"Minimap")
   do -- the logo colours as small logos to click (like the welcome setup; user 31.10.: no drop-down)
     local r = row(g, N"Logo color", N"The color of the OneForAll minimap button.", N"Also the button of the minimap button collector.")
@@ -548,6 +566,22 @@ local function createQoLPanel(parent)
     switch(collectRow, g, "mmCollect", nil, nil, paintMinimap)
     button(collectRow, N"Reset", 60, N"Puts the minimap button collector back to its default place next to the minimap.", function() if FLT.ResetMinimapCollector then FLT.ResetMinimapCollector() end end)
   end
+  do -- 6.9.0-beta5: buttons dropped out of the bar (Shift + drag) stay on the minimap; a click here brings one back
+    local r = row(g, N"Kept on the minimap", N"Buttons you dragged out of the bar (Shift + Alt + drag).", N"They stay on the minimap. Pick one to put it back into the bar.", 24)
+    local b = dropButton(r, 110)
+    local function show()
+      local n = FLT.MinimapCollectorKept and #FLT.MinimapCollectorKept() or 0
+      b:SetLabel(n == 0 and L["None"] or n == 1 and L["1 button"] or string.format(L["%d buttons"], n)); b:SetEnabled(n > 0)
+    end
+    b:SetScript("OnClick", function(self)
+      local opts = { { key = 0, label = L["Click: back into the bar"], header = true } }
+      for _, name in ipairs(FLT.MinimapCollectorKept and FLT.MinimapCollectorKept() or {}) do
+        opts[#opts + 1] = { key = name, label = FLT.MinimapCollectorName and FLT.MinimapCollectorName(name) or name }
+      end
+      UI.OpenDropDown(self, opts, nil, function(k) if k ~= 0 and FLT.MinimapCollectorUnkeep then FLT.MinimapCollectorUnkeep(k) end; show() end, 220)
+    end)
+    refreshers[#refreshers + 1] = show
+  end
   choice(g, N"Bar opens", N"Where the bar opens next to the OneForAll button.", N"Automatic: towards the middle of the screen.", "mmDir", Q.MM_DIR_OPTIONS, nil, 24)
   -- 6.5.0 (Discord, two posts): the bar closes after a few seconds without the mouse on it
   choice(g, N"Bar closes after", N"The bar closes by itself when the mouse is not on it.", N"Counts while the mouse is neither on the bar nor on the OneForAll button. Never: the bar stays open until you click the button again.", "mmAutoClose", Q.MM_CLOSE_OPTIONS, nil, 24)
@@ -557,10 +591,11 @@ local function createQoLPanel(parent)
   -- beta44 (user 07.11.): no own switch any more - the game's Edit Mode moves the minimap (ours fought it)
   row(g, N"Move the minimap", N"Use the game's Edit Mode: Game Menu > Edit Mode, then drag the minimap.", N"OneForAll no longer moves the minimap itself: it fought with the Edit Mode, the minimap jumped back and could not be moved any more.")
   check(g, N"Square minimap", N"A square minimap with a thin black frame.", N"The round border and the compass are hidden; minimap buttons of other addons follow the square edge. Does nothing with ElvUI or when another addon already makes the minimap square.", "mmSquare")
+  c = iface
 
   ---------------------------------------------------------------------------------------------------
   -- LOOT & VENDORS
-  c = category("loot", N"Loot & Vendors", "Interface\\Icons\\INV_Misc_Bag_10", N"Looting, merchants, full bags and the loot feed.")
+  c = category("loot", N"Loot & Vendors", "Interface\\Icons\\INV_Misc_Bag_10", N"Looting, merchants and auction prices.")
   g = group(c, N"Looting")
   check(g, N"Auto loot", N"The game's own Auto Loot setting.", N"Same as Options > Controls > Auto Loot.", nil, nil,
     function() return Q.GetCVarSwitch("autoLoot") end, function(v) Q.SetCVarSwitch("autoLoot", v) end)
@@ -568,6 +603,8 @@ local function createQoLPanel(parent)
   g = group(c, N"Merchants")
   check(g, N"Auto repair", N"Repairs all gear at merchants that can repair.", nil, "autoRepair")
   -- 6.5.0 (Discord .sacco 13 votes, joncold 7 votes): buys what is missing of this character's list
+  local gMerchants = g
+  g = group(tool("restock", N"Restock at merchants", "Interface\\Icons\\INV_Misc_Coin_01", N"Buys what is missing of your restock list at merchants.", "restock"), N"Restock at merchants")
   check(g, N"Restock at merchants", N"Buys what is missing of your restock list at merchants.", N"Your list per character: reagents (Ankh, Symbol of Kings ...), arrows, bullets, food. Drop an item on \"Add item\" while you carry the amount to keep - OneForAll then buys up to that amount at every merchant that sells it for gold. Hold Shift at the merchant to skip.", "restock")
   do
     local r = row(g, N"Restock list", N"Items to keep and how many (this character).", nil, 24)
@@ -586,6 +623,7 @@ local function createQoLPanel(parent)
     add:SetScript("OnReceiveDrag", take)
     refreshers[#refreshers + 1] = show
   end
+  g = gMerchants
   check(g, N"Sell junk", N"Sells all grey items when you open a merchant.", N"Also the items on your own junk list: click an item in your bags with the junk list key (default Alt + right-click) to put it on the list or take it off. Hold Shift at the merchant to skip.", "sellJunk")
   -- the click for the junk list (6.2.12-beta3, user 18.11.: other addons use Alt + right-click too)
   choice(g, N"Junk list key", N"The click that puts an item in your bags on the junk list.", N"Choose another one when an addon of yours uses Alt + right-click on bag items. Clicking again takes the item off the list.", "junkKey", Q.JUNK_KEY_OPTIONS, nil, 24)
@@ -605,7 +643,7 @@ local function createQoLPanel(parent)
   -- 6.2.13-beta19 (user 21.11.: on by default; off = only the button in the auction house is gone)
   -- 6.7.0-beta21 (user 01.12.: "das hier muessen wir anders nennen, da es jetzt ja einen separaten reiter gibt"): the option is the OFA tab now
   check(g, N"OFA tab in the auction house", N"Cheap Upgrades, Suggested items and the wishlist of each of your characters, with the Cheap Upgrade Scan - and buy them there.", N"An \"OFA\" tab at the bottom of the auction house, next to the game's tabs (and Auctionator's / TSM's). Left your characters on this server and faction and the lists; on top the slot, level range and filter; a click on an item shows its listings to buy one. The Cheap Upgrade Scan reads the whole auction house (Blizzard's full scan, once every 15 minutes) and keeps the cheapest price of every Bind on Equip piece of gear, items with a random bonus (\"of the Eagle\") each with their own price - Auctionator has only one price per item. Off: no tab, nothing is read; the Cheap Upgrades then use Auctionator's prices.", "ahScan")
-  g = group(c, N"Full bags")
+  g = group(tool("bagsfull", N"Bags full helper", "Interface\\Icons\\INV_Misc_Bag_08", N"When loot does not fit, offers to destroy the cheapest item.", "bagsFull"), N"Full bags")
   check(g, N"Bags full helper", N"When loot does not fit, offers to destroy the cheapest item.", N"Suggests the cheapest item in your bags (value x stack), destroys it and loots with one click. Quest items, library books, recipes, set pieces, profession tools and items without value are never suggested. Items better than grey need a second click. /ofa cheapest shows it any time.", "bagsFull")
   check(g, N"Only grey and white items", N"The helper only suggests poor and common items.", nil, "bagsLowOnly", 24)
   -- 6.5.0 (Discord, 16 votes): items worth more at the auction house are not suggested before cheaper ones
@@ -648,12 +686,24 @@ local function createQoLPanel(parent)
     scan:SetScript("OnClick", function(self) showNeverList(self, nil, QI) end)
     newTag(r, r.label, "questLeftovers")
   end
-  g = group(c, N"Loot feed")
+  g = group(tool("lootfeed", N"Loot feed", "Interface\\Icons\\INV_Misc_Coin_02", N"Looted items and money float up next to your character.", "lootFeed"), N"Loot feed")
   check(g, N"Show loot feed", N"Looted items and money float up next to your character.", N"Like scrolling combat text.", "lootFeed")
   choice(g, N"Minimum quality", N"Items below this quality are not shown.", nil, "lootFeedQuality", Q.QUALITY_OPTIONS, nil, 24)
   check(g, N"Show money", N"Also shows looted money.", nil, "lootFeedMoney", 24)
   check(g, N"Show weapon skill-ups", N"Weapon and Defense skill increases.", nil, "lootFeedSkillWeapon", 24)
   check(g, N"Show profession skill-ups", N"Skill increases of your professions, also Cooking, First Aid and Fishing.", nil, "lootFeedSkillProf", 24)
+  do -- 6.9.0-beta20 (Discord Czar 05.12.): the size of the feed
+    local r = row(g, N"Size", N"How big the loot feed is.", nil, 24)
+    local val = FLT.NewFS(r, nil, "OVERLAY", "GameFontHighlight"); val:SetTextColor(FLT.TextC(1, 0.82, 0.2))
+    val:SetWidth(46); val:SetJustifyH("RIGHT"); place(r, val)
+    local sl = UI.Slider(r, 130, 60, 200, 10, function(v)
+      val:SetText(v .. " %")
+      if Q.Get("lootFeedScale") ~= v then Q.Set("lootFeedScale", v) end
+    end)
+    place(r, sl, 10)
+    hint(sl, N"Size", N"From 60 % to 200 %. Mouse wheel or drag; the Test button below shows sample entries.")
+    refreshers[#refreshers + 1] = function() local v = Q.Get("lootFeedScale") or 100; sl:SetValue(v); val:SetText(v .. " %") end
+  end
   do
     local r = row(g, N"Position", N"Move the feed, show sample entries or put it back.", nil, 24)
     button(r, N"Reset", 70, N"Puts the loot feed back to its default place right of your character.", function() Q.ResetLootFeed() end)
@@ -683,6 +733,8 @@ local function createQoLPanel(parent)
   g = group(c, N"Quest givers")
   check(g, N"Accept quests automatically", N"Accepts quests when you talk to a quest giver. Hold Shift to do it by hand.", nil, "autoAccept")
   check(g, N"Turn in quests automatically", N"Turns in finished quests. Hold Shift to do it by hand.", N"If you can choose between rewards, you still pick yourself.", "autoTurnIn")
+  -- 6.9.0-beta7 (Discord appleberries, 5 votes): the other way round - by hand unless Shift is held
+  check(g, N"Only while holding Shift", N"Accepts and turns in on its own only while you hold Shift.", N"Turns the Shift rule around: without Shift you read and handle quests yourself, with Shift held the two switches above do it for you.", "questShiftOnly", 24)
   g = group(c, N"Experience")
   check(g, N"Quest XP on the experience bar", N"Shows the XP of your finished quests on the experience bar.", N"Marks on the experience bar how much XP your finished quests give when you turn them in. The amount is also shown in the bar's tooltip.", "questXP")
   check(g, N"Only tracked quests", N"Counts only the finished quests you track.", N"Quests you do not track (e.g. ones for later or in a dungeon) are left out.", "questXPTracked", 24)
@@ -690,6 +742,8 @@ local function createQoLPanel(parent)
   check(g, N"Best sell price on rewards", N"A gold coin on the quest reward choice that sells for the most.", N"In the quest log and when you turn in a quest with two or more rewards to choose from: the one with the highest vendor price (times the count) gets a gold coin at its top right. The green upgrade arrow stays at the top left, so an item can have both.", "questSellCoin")
   check(g, N"Quest loot sparkles", N"Quest items in the world sparkle again.", N"The game's loot glow. Quest givers and some other NPCs glow too - that comes with this game setting. Changes only this one setting - your outline settings stay as they are. After switching it off, restart the game.", "questSparkles")
   check(g, N"Quest marks on nameplates", N"A sword or a bag with your progress on mobs you need for a quest.", N"Sword: you must kill it for a quest. Bag: it drops a quest item. With the progress (3/10); nothing once that part is done. Uses the quest lines the game shows in the mob's tooltip. Not inside dungeons yet.", "questMarks")
+  -- 6.8.0-beta18 (user 03.12.: "es war eigentlich ganz gut dass auch gruppenziele angezeigt wurden ... einen schalter in qol")
+  check(g, N"Only my own objectives", N"In a group the marks leave out what party members still need.", N"Off: in a group a mob also gets a mark for your party members' quests (the game lists their objectives in its tooltip). On: only your own objectives count.", "questMarkOwn", 24)
   if FLT.QuestMarks then -- mark position: drag the mark anywhere around a sample nameplate (6.2.11, user 17.11.: no drop-down, "360 grad um
     -- die nameplate", also below it). The sample is fixed; the place is saved like QuestMarks.lua reads it (QM.At).
     local QM = FLT.QuestMarks
@@ -760,10 +814,38 @@ local function createQoLPanel(parent)
   check(g, N"Boss drops", N"Shows which dungeon boss drops an item.", nil, "bossDrops")
   check(g, N"BiS lists", N"Shows for which classes and specs an item is BiS.", N"Every class and spec whose BiS list (chosen below) has the item among its first five: BiS, 2nd BiS ... 5th BiS, your class first. The lists are the ones of Armory > Gear Planner > BiS List.", "bisTip")
   choice(g, N"BiS list", N"Which BiS list the tooltips show.", N"Only \"Pre Raid\" for now; more lists follow when the BiS lists get them.", "bisTipList", Q.BIS_TIP_LISTS, "bisTip", 24)
+  -- 6.11.0-beta3 (user 06.12.2026: "show only my class / show only my spec - nur eins der beiden kann aktiv sein. beide aus standard"):
+  -- Q.Set switches the other one off, the row here shows it at once
+  do
+    local rc, rs
+    rc = check(g, N"Only my class", N"The BiS lines show only your own class.", N"Items that are in none of your class's lists get no BiS lines. Only one of \"Only my class\" and \"Only my spec\" can be on.", "bisTipClass", 24, nil,
+      function(v) Q.Set("bisTipClass", v); if rs then rs.cb:SetChecked(Q.Get("bisTipSpec") and true or false) end end)
+    rs = check(g, N"Only my spec", N"The BiS lines show only your own spec.", N"Your spec is the talent tree with the most points, as for the Gear Value. A feral druid sees Feral DPS and Feral Tank, a Survival hunter both Survival lists, a Holy paladin Holy and Shockadin. Only one of \"Only my class\" and \"Only my spec\" can be on.", "bisTipSpec", 24, nil,
+      function(v) Q.Set("bisTipSpec", v); rc.cb:SetChecked(Q.Get("bisTipClass") and true or false) end)
+  end
+  -- 6.11.0-beta12 (user 06.12.2026: "den ganzen block rund um gearplaner zu 'Tools' rein machen. das wird immer groesser"): the Gear
+  -- Value and its sub-options are a tool with a tile of its own; the Tooltips page goes on below with the other item lines
+  local gItems = g
+  g = group(tool("gearvalue", N"Gear Value", "Interface\\Icons\\INV_Chest_Plate04", N"Upgrade or downgrade in % against what you wear.", "gearValue"), N"Gear Value")
   check(g, N"Gear Value", N"Upgrade or downgrade in % against what you wear.", N"On gear you can use: how much better (green) or worse (red) it is than what you wear, weighted for your talent spec like Armory > Gear Planner. Also a green arrow on upgrades in your bags, the loot roll window and quest rewards, and a gold star for wishlist items (/ofa rolltest shows an example).", "gearValue")
   choice(g, N"Gear Value shows", N"Which change in % the tooltip line shows.", N"Whole gear: how much the item changes all the gear you wear. Item against item: against the item it replaces (bigger numbers). Both: \"65% (overall 6%)\". The arrows stay the same.", "gvMode", Q.GV_MODE_OPTIONS, nil, 24)
   -- more specs / own weight profiles as extra lines (6.5.0-beta19, user 29.11.: "show other specs als dropdown ... standard ist immer der
   -- aktive ... nicht veraenderbar ... dann alle zur auswahl die angelegt sind"), per character (the specs are the class's)
+  -- "Show other specs" and "Gear sets" exclude each other (6.11.0-beta10, user 06.12.2026: "man sollte dann die jeweils andere funktion
+  -- ausgrauen wenn man sich fuer eine entscheidet"): with a spec on a gear set the sets' lines are drawn and "Show other specs" is
+  -- greyed; with other specs picked (and no set) "Gear sets" is greyed - empty the one in use to get the other back
+  local specRows = {}
+  function specRows.sync()
+    local GV = FLT.GearValue
+    local nSets = GV and GV.SetPairs and #GV.SetPairs() or 0
+    local nOther = specRows.otherCount and specRows.otherCount() or 0
+    local function look(t, on)
+      if not t then return end
+      t.b:SetEnabled(on); if t.b.SetLook then t.b:SetLook(on) else t.b:SetAlpha(on and 1 or 0.45) end
+      t.r.label:SetAlpha(on and 1 or 0.45); t.r.desc:SetAlpha(on and 1 or 0.45)
+    end
+    look(specRows.other, nSets == 0) -- (the Gear sets row only opens the page: it is never greyed)
+  end
   do
     local r = row(g, N"Show other specs", N"More specs or own weight profiles as extra lines in the tooltip.", N"The line of your active spec (the one the Gear Planner uses) is always there. Pick more specs or own weight profiles (Armory > Gear Planner > Edit custom weights) here: each gets its own line below it. For this character.", 24)
     local b = dropButton(r, 140)
@@ -779,6 +861,17 @@ local function createQoLPanel(parent)
         for _, o in ipairs(GV.OtherSpecs()) do if t[o.key] and o.key ~= active then n = n + 1 end end
       end
       b:SetLabel(n == 0 and L["None"] or string.format(L["%d more"], n))
+      specRows.sync()
+      return n
+    end
+    specRows.other = { r = r, b = b }
+    specRows.otherCount = function()
+      local GV, n = FLT.GearValue, 0
+      if GV and GV.OtherSpecs then
+        local active, t = GV.ActiveKey(), chosen()
+        for _, o in ipairs(GV.OtherSpecs()) do if t[o.key] and o.key ~= active then n = n + 1 end end
+      end
+      return n
     end
     local function open(self)
       local GV = FLT.GearValue; if not (GV and GV.OtherSpecs) then return end
@@ -795,11 +888,34 @@ local function createQoLPanel(parent)
     b:SetScript("OnClick", open)
     refreshers[#refreshers + 1] = show
   end
+  -- Gear sets (6.11.0-beta13): our own sets of Armory > Gear Sets - the row shows how many (set, spec) pairs there are and opens the page.
+  -- (beta7-beta12: a dropdown that hung specs on the sets of the game's equipment manager.)
+  do
+    local r = row(g, N"Gear sets", N"Your own gear sets with a spec: tooltip lines and blue arrows compare with that set.", N"Make gear sets in Armory > Gear Sets and give each a spec or an own weight profile. For every such spec you are not playing, item tooltips get a line that compares an item with what that SET has in the slot, not with what you wear - so you see upgrades for your off spec too. An item that is an upgrade only for such a set gets a blue arrow instead of the green one. As soon as one set has a spec, these lines replace \"Show other specs\". The spec you play is always compared with what you wear. For this character only.", 24)
+    newTag(r, r.label, "gearSets")
+    local b = button(r, N"Open", 80, nil, function() if FLT.OpenPanel then FLT:OpenPanel("armory") end; if UI.ArmoryGearSets then UI.ArmoryGearSets() end end)
+    local count = FLT.NewFS(r, nil, "OVERLAY", "GameFontHighlightSmall"); count:SetPoint("RIGHT", b, "LEFT", -10, 0)
+    local function show()
+      local GV, n = FLT.GearValue, 0
+      if GV and GV.SetPairs then n = #GV.SetPairs() end
+      count:SetText(n == 0 and L["None"] or string.format(L["%d assigned"], n))
+      specRows.sync()
+    end
+    specRows.sets = { r = r, b = b }
+    refreshers[#refreshers + 1] = show
+  end
+  -- beta22 (user 07.12.2026: "den button bitte dort bei Gear Value rein machen unter gear sets"; on by default)
+  check(g, N"Equipping a set also picks its spec", N"Equip makes the set's spec the one the Gear Value compares for.", N"When you equip a gear set, its spec becomes the one the Gear Value compares for - in tooltips, the bags and the Gear Planner.", "gearSetSpec", 24)
   check(g, N"Arrow color by armor type", N"Yellow arrow for upgrades in a lighter armor type.", N"The green arrow stays for upgrades in the best armor type of your class. Upgrades in a lighter type get a yellow arrow: warriors and paladins wear plate from level 40 (mail before), hunters and shamans mail from 40 (leather before), rogues and druids leather. Cloaks, jewelry, shields and weapons are not affected. Needs \"Gear Value\".", "arrowTiers", 24)
+  g = gItems
   check(g, N"Short green stats", N"Long \"Equip:\" lines as short stats, e.g. \"+1% Hit\".", N"\"Equip: Improves your chance to hit by 1%.\" becomes \"+1% Hit\", spell damage and healing get a line each, and \"Enchanted:\" lines put the number first. Lines it does not know stay as they are. Hover the item again after switching.", "shortStats")
   check(g, N"Hide \"appearance not collected\"", N"No more blue \"You haven't collected this appearance\" line on items.", N"Also hides \"You've collected this appearance, but not from this item\". Hover the item again after switching.", "hideAppearance")
   -- off until the user decides (CLAUDE.md "Fixed rules"), 6.2.6-beta33
   check(g, N"Disenchant value", N"What an item is worth disenchanted, at auction house prices.", N"Needs Auctionator or TSM (the prices come from them); without them the line stays away. Green, blue and purple weapons and armor: the dust, essences and shards it usually gives, from the known disenchant chances by quality and item level - an estimate.", "deValue")
+  -- 6.9.0-beta9 (Discord theb00gieman, 10 votes)
+  check(g, N"Disenchant materials", N"Which dust, essences and shards an item can give when disenchanted.", N"Lists the materials with their chance and amount in the tooltip of green, blue and purple weapons and armor. An estimate from the classic disenchant rules; needs no auction addon.", "deMats")
+  -- 6.9.0-beta9 (Discord leahuk, 7 votes)
+  check(g, N"Skill needed on herbs and ore", N"The Herbalism / Mining skill a herb or ore vein needs, in its tooltip.", N"When you point at a herb or an ore vein in the world, its tooltip shows the skill it needs and your own skill - red while yours is too low. Not on the minimap: the game does not let addons read that tooltip.", "nodeSkillTip")
   check(g, N"Recipes: who knows it", N"Whether you, an alt or a guild member knows a recipe.", nil, "recipeTip")
   check(g, N"Disable automatic compare tooltip", N"Hold Shift to see your equipped item next to the tooltip.", N"Item tooltips no longer show your equipped item next to them automatically.", nil, nil,
     function() return Q.GetCompareShift() end, function(v) Q.SetCompareShift(v) end)
@@ -808,6 +924,8 @@ local function createQoLPanel(parent)
   choice(g, N"Tooltip at the mouse", N"Tooltips that normally appear at the bottom right show at your mouse.", N"Choose on which side of the mouse it opens. Tooltips that addons or windows place themselves stay where they are.", "tipMousePos", Q.TIP_ANCHORS, "tipMouse")
   check2(g, { N"Not in dungeons and raids", N"There the tooltip stays at its usual place.", nil, "tipMouseNoDungeon" },
     { N"Not in battlegrounds", N"There the tooltip stays at its usual place.", nil, "tipMouseNoPvP" }, 24)
+  check2(g, { N"Not in combat", N"In combat the tooltip stays at its usual place.", nil, "tipMouseNoCombat" },
+    { N"Don't fade", N"The tooltip at the mouse disappears at once when you move the mouse away, instead of fading out.", nil, "tipMouseNoFade" }, 24)
   g = group(c, N"Units")
   check(g, N"Target of players", N"Shows who a player or NPC under your mouse is targeting.", N"\"You\" when it is you.", "unitTarget")
   check(g, N"Quests on NPCs", N"Quests you can take (!) or turn in (?) at the NPC under your mouse.", N"The same quests as the quest icons on the world map: for your level, side, race and class, pre-quests done. Off while Questie is loaded (it shows its own).", "npcQuestTip")
@@ -831,15 +949,18 @@ local function createQoLPanel(parent)
   g = group(c, N"Thanks")
   check(g, N"Thank players who buff you", N"Sends a /thank to players outside your group who buff you.", N"For buffs that last longer than 2 minutes. It comes 1 second later, not in combat, at most once every 5 minutes per player. Your target is not changed. /ofa thanks shows the last buffs.", "thanksBuff")
   do -- the emote it sends (6.2.17-beta28, user 25.11.): /thank when empty, another emote or an own text
-    local r = row(g, N"Thank emote", N"Empty = /thank. Or another emote (/hello) or your own text (/emote says thank you, %n!).", N"An emote command like /hello, /bow or /cheer is done at the player. /emote, /e, /me or text without a slash becomes an emote line in the chat; %n is the player's name.", 24)
+    local r = row(g, N"Thank emote", N"Empty = /thank. Or another emote: /hello, /bow, /cheer ...", N"The emote is done at the player. Your own text (/emote ...) can not be sent: the game lets addons write in the chat only on a key press or click, so /thank is used instead.", 24)
     local eb = FLT.SkinBlizz(CreateFrame("EditBox", nil, r, "InputBoxTemplate"))
     eb:SetSize(200, 20); eb:SetAutoFocus(false); eb:SetMaxLetters(120); place(r, eb)
     eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     eb:SetScript("OnEscapePressed", function(self) self:SetText(Q.Get("thanksText") or ""); self:ClearFocus() end)
     eb:SetScript("OnEditFocusLost", function(self)
       local t = self:GetText() or ""
-      if Q.ThankAction and not Q.ThankAction(t) then
+      local kind = Q.ThankAction and Q.ThankAction(t)
+      if Q.ThankAction and not kind then
         if FLT.Msg then FLT.Msg(string.format(L["Unknown emote: %s - /thank is used instead."], t)) end
+      elseif kind == "text" and FLT.Msg then
+        FLT.Msg(L["Own text can not be sent by an addon without a key press - /thank is used instead."])
       end
       Q.Set("thanksText", t)
     end)
@@ -878,6 +999,8 @@ local function createQoLPanel(parent)
   check(g, N"Map Landmarks", N"Dungeon entrances, flight masters, ships, the tram and Library Books on the map.", N"Your faction and neutral ones. Click an entrance to open that dungeon in OneForAll. Zeppelins, ships, the tram and flight masters show where they go.", "mapLandmarks")
   check2(g, { N"Dungeon & raid entrances", N"Click to open the dungeon in OneForAll.", nil, "lmDungeons" },
     { N"Flight masters", N"Shows where they fly to.", nil, "lmFlight" }, 24)
+  check(g, N"Flight masters on the continent map", N"Also shows the flight masters when the map is zoomed out to a continent.", N"Smaller icons, with the zone in the tooltip. Flight masters you have not learned yet are red there too.", "lmFlightCont", 24)
+  check(g, N"Flight master reminder", N"A chat line when you enter a zone whose flight master you have not learned yet.", N"Once per zone and session. Flight masters you lack are also red on the map and say so in their tooltip. OneForAll learns what you know whenever you open a flight map - until then nothing is marked for that continent.", "flightRemind", 24)
   check2(g, { N"Zeppelins, ships & tram", N"Shows where they go.", nil, "lmTransport" },
     { N"Zone transitions", N"A signpost where a road leads into the next zone.", N"The tooltip names the other zone; a click shows it on the map. Places from the addon Carbonite (GPL).", "lmTransitions" }, 24)
   check2(g, { N"Library Books", N"A book icon where each Library Book you still need lies.", N"Books in your bags or bank, turned in or marked by you are not shown. Click a book to see it in the Library Books tab.", "mapBooks" },
@@ -910,6 +1033,23 @@ local function createQoLPanel(parent)
     refreshers[#refreshers + 1] = show
     r.cb:HookScript("OnClick", show) -- greyed out while Remove Fog is off
   end
+  do -- 6.9.0-beta7 (Discord apricus_, 4 votes): the map see-through while you move, with a slider
+    local r = check(g, N"See-through map while moving", N"The world map turns see-through while you move.", N"While you walk, ride or fly with the world map open, it becomes see-through so you see where you are going; it is solid again when you stop. The slider sets how visible it stays.", "mapFade")
+    local val = FLT.NewFS(r, nil, "OVERLAY", "GameFontHighlight"); val:SetTextColor(FLT.TextC(1, 0.82, 0.2))
+    val:SetWidth(40); val:SetJustifyH("RIGHT"); place(r, val)
+    local sl = UI.Slider(r, 130, 10, 90, 5, function(v)
+      val:SetText(v .. " %")
+      if Q.Get("mapFadeAlpha") ~= v then Q.Set("mapFadeAlpha", v) end
+    end)
+    place(r, sl, 10)
+    hint(sl, N"Map while moving", N"How visible the world map stays while you move: 10 % nearly gone, 90 % nearly solid. Mouse wheel or drag.")
+    local function show()
+      local v = Q.Get("mapFadeAlpha") or 50; sl:SetValue(v); val:SetText(v .. " %")
+      local on = Q.Get("mapFade") and true or false; sl:SetAlpha(on and 1 or 0.4); sl:EnableMouse(on); sl:EnableMouseWheel(on)
+    end
+    refreshers[#refreshers + 1] = show
+    r.cb:HookScript("OnClick", show)
+  end
   -- 6.5.0 (Discord, three posts): the unexplored parts in a colour, so they stand out
   choice(g, N"Tint unexplored areas", N"Colours the parts you have not explored yet.", N"The unexplored parts of a zone map are shown in the chosen colour (also without Remove Fog; its slider sets how visible they are), so you see at a glance where you have not been.", "mapFogTint", Q.FOG_TINT_OPTIONS, nil, 24)
   check(g, N"Zone level range", N"The zone's level range at the top right of the world map and when you hover a zone.", N"At the top right of a zone map, and behind the zone name when you hover a zone on the continent map. Gold: your level, red: still too low, grey: you are above it.", "mapZoneLevel")
@@ -921,8 +1061,15 @@ local function createQoLPanel(parent)
   -- 6.4.0-beta10 (user 28.11.: "smaller Dungeon Map"): only the map in its own small window on M
   check(g, N"Smaller dungeon map", N"M in a dungeon opens only the map, in its own small window.", N"Instead of OneForAll's window, M opens just the dungeon map in a small window: drag it by its title, size it at the bottom right corner (both are kept). It stays open while you play until you close it or leave the dungeon. Clicking a boss opens its loot in OneForAll.", "miniDungeonMap")
   -- (its opacity slider of 6.4.0-beta11 was removed again in beta12, user 28.11.)
-  -- 6.4.0-beta7 (user 28.11.: test version): own position on the dungeon map, on by default since beta15 (user 28.11. 14:51)
-  check(g, N"Your position on the dungeon map", N"An arrow shows where you are on OneForAll's dungeon map.", N"Inside a dungeon an arrow on its map shows where you are, and the floor you are on stays bright. While the map is open, the game's navigation arrow cannot show your quest or waypoint - it comes back when you close the map. Also on the map itself: \"Show own position\".", "dungeonPos")
+  -- Your position on the dungeon map (6.4.0 - 6.10.0-beta16): Blizzard's game update of 05.12.2026 ended it, the feature and its code
+  -- were taken out in 6.10.0-beta17 (user 06.12.2026). The switch stays in its place for now, greyed out with a note why.
+  do
+    local r = check(g, N"Your position on the dungeon map", N"Not working at the moment: a game update by Blizzard blocks it.",
+      N"Since Blizzard's game update of 5 December 2026 addons can no longer find your position inside dungeons, so this was taken out of OneForAll. The dungeon map itself, its bosses and the path work as before.",
+      nil, nil, function() return false end, function() end)
+    r.cb:Disable(); r.cb:SetAlpha(0.4); r:SetScript("OnClick", nil)
+    r.label:SetTextColor(0.5, 0.5, 0.5); r.desc:SetTextColor(0.85, 0.55, 0.30)
+  end
   -- 6.6.0-beta5 (user 30.11.: Forever Dungeon Routes' paths, "standardmaessig an")
   check(g, N"Path on the dungeon map (beta)", N"The usual way through the dungeon on OneForAll's dungeon map.", N"A gold line shows the main way from the entrance past the bosses, thinner lines the side ways. Known for most dungeons, approximate for the new WoW Forever dungeons. Also on the map itself (cog): \"Show path (beta)\". Paths: Forever Dungeon Routes by Checkov23.", "dungeonPath")
 
@@ -939,7 +1086,7 @@ local function createQoLPanel(parent)
 
   -- SPELLS
   c = category("spells", N"Spells", "Interface\\Icons\\INV_Misc_Book_11", N"Your action bars and the spellbook.")
-  g = group(c, N"Action bars")
+  g = group(tool("lowrank", N"Check low spell ranks", "Interface\\Icons\\INV_Misc_Book_09", N"Offers the highest rank for spells on your bars.", "lowRank"), N"Action bars")
   do
     local LR = FLT.LowRank
     local r = check(g, N"Check low spell ranks", N"Offers the highest rank for spells on your bars.", N"Looks for spells on your action bars that use a lower rank than one you already know, and offers to put the highest rank there. After a trainer visit it waits until you close the trainer window. Macros are not checked.", "lowRank")
@@ -965,7 +1112,7 @@ local function createQoLPanel(parent)
     nil, nil, function(v) Q.Set("spellbookTrainer", v); local psf = rawget(_G, "PlayerSpellsFrame"); local b = type(psf) == "table" and psf.ofaTrainerButton; if b then b:SetShown(v) end end)
   -- POPUPS & ALERTS (moved from Settings, 5.6.8, user 22.10.)
   c = category("alerts", N"Popups & Alerts", "Interface\\Icons\\INV_Misc_Bell_01", N"Popups that come up on their own while you play.")
-  g = group(c, N"Buff reminder")
+  g = group(tool("buffs", N"Buff reminder", "Interface\\Icons\\Spell_Holy_WordFortitude", N"A small popup when one of your buffs runs out.", "buffReminder"), N"Buff reminder")
   check(g, N"Buff reminder", N"A small popup when one of your buffs runs out.", N"Add your own buffs below (e.g. Demon Skin) with the time in seconds. When the buff has less time left, or has run out, a small popup says so; click its icon to cast the buff again (not in combat - there it only shows). It goes away by itself once you renew the buff. Drag the popup to move it.", "buffReminder")
   check2(g, { N"Sleep in cities", N"No buff reminder in the capitals.", N"Stormwind, Ironforge, Darnassus, Orgrimmar, Thunder Bluff and Undercity. Buffs that ran out there are shown once you leave.", "buffSleepCities" },
     { N"Show icon only", N"Only the icon with the time left on it.", N"The time bar under it is as wide as the icon. Several icons sit next to each other.", "buffIconOnly" }, 24)
@@ -1031,35 +1178,100 @@ local function createQoLPanel(parent)
     nameBox:SetScript("OnEditFocusLost", paintHint)
     paintHint()
     r:SetScript("OnClick", function() nameBox:SetFocus() end)
-    -- the watched buffs: a click on one removes it
-    local lr = row(g, N"Watched buffs", N"Click a buff in the list to remove it.", nil, 24)
-    local b, arrow = dropButton(lr, 200)
+    -- the watched buffs: a small window with one row per buff - where it reminds you (6.10.0-beta15, user 06.12.2026: "pro buff vier
+    -- schalter": world / dungeon / raid / PvP) and an X to remove it. Before: a list where a click removed the buff.
+    local lr = row(g, N"Watched buffs", N"Open the list: remove a buff or choose where it reminds you.", nil, 24)
+    local b = button(lr, N"None yet", 200, nil, function() end)
+    local win
+    local PLACES = { { 1, N"World" }, { 2, N"Dungeon" }, { 4, N"Raid" }, { 8, N"PvP" } }
+    local MAXROWS = 18
     local function show()
       local n = #Q.GetBuffReminders()
       b:SetLabel(n == 0 and L["None yet"] or (n == 1 and L["1 buff"] or string.format(L["%d buffs"], n)))
+      if win and win:IsShown() then win.fill() end
     end
-    b:SetScript("OnClick", function(self)
-      local opts = {}
-      for _, e in ipairs(Q.GetBuffReminders()) do
-        opts[#opts + 1] = { key = e.name, label = "|T" .. Q.BuffIcon(e.name) .. ":14:14|t " .. (e.label or e.name) .. "  |cff9d9d9d" .. e.sec .. " s|r", remove = true }
+    local function buildWin()
+      win = CreateFrame("Frame", "OneForAllBuffList", UIParent); win:SetSize(600, 120); win:SetPoint("CENTER", 0, 60)
+      win:SetFrameStrata("DIALOG"); win:SetToplevel(true); win:EnableMouse(true); win:SetMovable(true); win:SetClampedToScreen(true)
+      win:RegisterForDrag("LeftButton"); win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
+      UI.FramedPanel(win)
+      for _, t in ipairs(UI.OrnateFrame(win, win, 16, 3, "OVERLAY", 4) or {}) do t:SetVertexColor(FLT.SkinC(1, 1, 1, 1)) end
+      local x = UI.CloseButton(win, function() win:Hide() end); x:SetPoint("TOPRIGHT", -8, -8)
+      local head = FLT.NewFS(win, nil, "OVERLAY", "GameFontNormalLarge"); head:SetPoint("TOPLEFT", 18, -14); head:SetText(L["Watched buffs"])
+      head:SetTextColor(FLT.TextC(1, 0.82, 0.2))
+      local note = FLT.NewFS(win, nil, "OVERLAY", "GameFontDisableSmall"); note:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -6)
+      note:SetWidth(540); note:SetJustifyH("LEFT")
+      note:SetText(L["Where each buff reminds you: in the open world, in dungeons, in raids, in battlegrounds. One place always stays on."])
+      win.empty = FLT.NewFS(win, nil, "OVERLAY", "GameFontDisable"); win.empty:SetPoint("TOPLEFT", 18, -72); win.empty:SetText(L["No buffs yet"])
+      win.all = UI.GoldButton(win, L["Remove all"], 110, 22, nil, 11); win.all:SetPoint("BOTTOMRIGHT", -16, 14)
+      win.all:SetScript("OnClick", function() Q.ClearBuffReminders(); show() end)
+      win.rows = {}
+      local function newRow(i)
+        local r = CreateFrame("Frame", nil, win); r:SetSize(564, 24); r:SetPoint("TOPLEFT", 18, -66 - (i - 1) * 26)
+        r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(18, 18); r.icon:SetPoint("LEFT", 0, 0); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.name = FLT.NewFS(r, nil, "OVERLAY", "GameFontHighlight"); r.name:SetPoint("LEFT", 26, 0); r.name:SetWidth(190); r.name:SetJustifyH("LEFT")
+        if r.name.SetWordWrap then r.name:SetWordWrap(false) end
+        r.sec = FLT.NewFS(r, nil, "OVERLAY", "GameFontDisableSmall"); r.sec:SetPoint("LEFT", 222, 0); r.sec:SetWidth(44); r.sec:SetJustifyH("RIGHT")
+        r.del = UI.GoldButton(r, "X", 20, 20, nil, 10); r.del:SetPoint("RIGHT", 0, 0)
+        r.del:SetScript("OnClick", function() if r.key then Q.RemoveBuffReminder(r.key); show() end end)
+        r.chips = {}
+        local prev
+        for k = #PLACES, 1, -1 do -- right to left, in front of the X
+          local bit = PLACES[k][1]
+          local c = UI.GoldButton(r, L[PLACES[k][2]], 60, 20, nil, 10)
+          if prev then c:SetPoint("RIGHT", prev, "LEFT", -6, 0) else c:SetPoint("RIGHT", r.del, "LEFT", -12, 0) end
+          c:SetScript("OnClick", function()
+            if r.key then Q.SetBuffWhere(r.key, bit, math.floor(Q.BuffWhere(r.key) / bit) % 2 == 0); win.fill() end
+          end)
+          r.chips[bit] = c; prev = c
+        end
+        win.rows[i] = r
+        return r
       end
-      if #opts == 0 then opts = { { key = "__none", label = "|cff9d9d9d" .. L["No buffs yet"] .. "|r" } }
-      else opts[#opts + 1] = { key = "__all", label = FLT.SkinHex("ffd35a") .. L["Remove all"] .. "|r" } end
-      openDropDown(self, opts, nil, function(k)
-        if k == "__all" then Q.ClearBuffReminders() elseif k ~= "__none" then Q.RemoveBuffReminder(k) end
-        show()
-      end, 340) -- room for "... (main hand)  60 s" (user 01.11.)
+      function win.fill()
+        local listed = Q.GetBuffReminders()
+        local n = math.min(#listed, MAXROWS)
+        for i = 1, n do
+          local e, r = listed[i], win.rows[i] or newRow(i)
+          r.key = e.name
+          FLT.SetTex(r.icon, Q.BuffIcon(e.name)); r.name:SetText(e.label or e.name); r.sec:SetText(e.sec .. " s")
+          local m = Q.BuffWhere(e.name)
+          for bit, c in pairs(r.chips) do
+            local on = math.floor(m / bit) % 2 == 1
+            c:SetActive(on); c:SetAlpha(on and 1 or 0.45)
+          end
+          r:Show()
+        end
+        for i = n + 1, #win.rows do win.rows[i]:Hide(); win.rows[i].key = nil end
+        win.empty:SetShown(n == 0); win.all:SetShown(n > 0)
+        win:SetHeight(66 + math.max(1, n) * 26 + 44)
+      end
+      if UISpecialFrames then table.insert(UISpecialFrames, "OneForAllBuffList") end
+    end
+    b:SetScript("OnClick", function()
+      if win and win:IsShown() then win:Hide(); return end
+      if not win then buildWin() end
+      win.fill(); win:Show()
     end)
     b.show = show; list = b
     refreshers[#refreshers + 1] = show
   end
   g = group(c, N"Popups")
   check(g, N"Durability warning", N"Warns when your gear drops to 20% durability.", nil, "durability")
+  -- 6.9.0-beta7 (Discord _emmie / tarballqc, 16 votes)
+  do
+    local r = check(g, N"Profession cooldown alert", N"Tells you when a profession cooldown of one of your characters is ready.", N"A chat line and a message in the middle of the screen, once per cooldown: when it gets ready while you play, and after login for the ones that got ready while you were away (transmutes, Mooncloth, Salt Shaker ...). The cooldowns are noted when a character crafts one or logs in.", "profCdAlert")
+    -- which cooldowns count (user 04.12.2026: the one-hour transmutes alerted all the time); also a click on the info bar element
+    button(r, N"Choose...", 90, N"Which cooldowns are tracked: untick the ones you do not care about (the one-hour transmutes, for example). They are left out of the alert, the info bar and Characters, for all characters.", function(self) if FLT.CraftCdMenu then FLT.CraftCdMenu(self) end end)
+  end
+  -- 6.9.0-beta7 (Discord deaders, 5 votes)
+  check(g, N"Time left while crafting", N"Shows how many crafts are left and how long they take, above the cast bar.", N"When you craft several items in a row (Create All, a number in the box): \"12 left - 0:36\" above your cast bar, worked out again with every craft. An open Skill-Up guide shows it at its current step too.", "craftTimeLeft")
   check(g, N"Nearby Library Book alerts", N"Popup when you are close to a missing library book.", nil, nil, nil,
     function() return FLT.IsNearbyAlertsEnabled and FLT:IsNearbyAlertsEnabled() and true or false end,
     function(v) if FLT.SetNearbyAlertsEnabled then FLT:SetNearbyAlertsEnabled(v) end end)
   -- 6.2.7 (user 13.11.: "damit man es ausschalten kann waehrend man fliegt")
   check(g, N"Not while flying", N"No book popup while you are on a flight path or flying mount.", nil, "bookAlertNoFlying", 24)
+  check(g, N"Boat and zeppelin timer", N"A small window with the times while you stand at a ship dock or zeppelin tower.", N"Shows when the boat, zeppelin or airship of that dock arrives and leaves, counting down. It appears by itself near the dock and goes when you walk away; drag it where you like. The times are estimates from the server clock.", "dockTimer")
   check(g, N"Pet ability alerts (Hunter)", N"Popup when a beast nearby teaches a higher ability rank your pets can learn.", nil, nil, nil,
     function() return FLT.IsPetTeachAlertsEnabled and FLT:IsPetTeachAlertsEnabled() and true or false end,
     function(v) if FLT.SetPetTeachAlertsEnabled then FLT:SetPetTeachAlertsEnabled(v) end end)
@@ -1133,10 +1345,77 @@ local function createQoLPanel(parent)
   check(g, N"Message history", N"Arrow up / down in the chat box brings back your last 5 messages.", N"Type, send, open the chat again and press arrow up: the message is there again, Enter sends it. While typing, the arrow keys no longer turn your character.", "chatHistory")
 
   ---------------------------------------------------------------------------------------------------
+  -- TOOLS (6.9.0-beta2): last in the list; a tile per tool with its name and its main switch, a click opens its options alone
+  do -- Minimap under World Map in the list (beta9)
+    local mm, at
+    for i, x in ipairs(cats) do if x.key == "minimap" then mm = table.remove(cats, i); break end end
+    for i, x in ipairs(cats) do if x.key == "map" then at = i + 1; break end end
+    if mm then table.insert(cats, at or #cats + 1, mm) end
+  end
+  local toolsCat = category("tools", N"Tools", "Interface\\Icons\\INV_Misc_Wrench_01", N"Bigger helpers with settings of their own: click a tile for its options.")
+  -- 6.9.0-beta3 (user 03.12.: "die uebersicht habe ich mir huebscher vorgestellt. vielleicht kacheln +50% in der hoehe und etwas farbe oder
+  -- ein bild/icon"): taller tiles with the tool's icon in a gold frame, its name and one line, a colour wash and stripe of its own
+  local TILE_W, TILE_H, TILE_GAP = math.floor((ROW_W - 2 * 12) / 3), 78, 12
+  local TILE_COLOR = { infobar = { 0.95, 0.75, 0.30 }, tracker = { 0.35, 0.60, 1.00 }, restock = { 0.35, 0.85, 0.40 },
+    bagsfull = { 1.00, 0.55, 0.20 }, lootfeed = { 1.00, 0.85, 0.25 }, lowrank = { 0.70, 0.45, 1.00 }, buffs = { 0.30, 0.85, 0.85 }, gearvalue = { 0.35, 0.90, 0.45 } }
+  local tiles = {}
+  for _, t in ipairs(tools) do
+    local get = function() return Q.Get(t.mainKey) and true or false end
+    toolsCat.checks[#toolsCat.checks + 1] = get
+    local col = TILE_COLOR[t.key] or { 0.9, 0.7, 0.3 }
+    local b = CreateFrame("Button", nil, child); b:SetSize(TILE_W, TILE_H); b:Hide()
+    b.card = UI.Card(b, b, 8, { col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 0.95 }, { FLT.SkinC(0.070, 0.064, 0.058, 0.96) })
+    local wash = b:CreateTexture(nil, "BORDER"); wash:SetPoint("TOPLEFT", 3, -3); wash:SetPoint("BOTTOMRIGHT", -3, 3)
+    wash:SetColorTexture(col[1], col[2], col[3], 1)
+    if not (UI.AlphaFade and UI.AlphaFade(wash, "HORIZONTAL", 0.22, 0)) then wash:SetAlpha(0.10) end
+    local stripe = b:CreateTexture(nil, "ARTWORK"); stripe:SetSize(3, TILE_H - 20); stripe:SetPoint("LEFT", 5, 0)
+    stripe:SetColorTexture(col[1], col[2], col[3], 0.9)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetPoint("TOPLEFT", 3, -3); hl:SetPoint("BOTTOMRIGHT", -3, 3)
+    hl:SetColorTexture(col[1], col[2], col[3], 0.10)
+    local frame = CreateFrame("Frame", nil, b); frame:SetSize(46, 46); frame:SetPoint("LEFT", 16, 0)
+    UI.Card(frame, frame, 6, { 0.85, 0.68, 0.32, 1 }, { 0, 0, 0, 1 }, "BACKGROUND", 0)
+    local icon = frame:CreateTexture(nil, "ARTWORK"); icon:SetPoint("TOPLEFT", 3, -3); icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    FLT.SetTex(icon, t.icon); icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    -- the switch sits in the bottom right corner, the name gets the whole width (6.9.0-beta4, user 03.12.: "Dungeon trac..." was cut)
+    b.label = FLT.NewFS(b, nil, "OVERLAY", "GameFontNormal"); b.label:SetPoint("TOPLEFT", frame, "TOPRIGHT", 12, -2); b.label:SetPoint("RIGHT", -14, 0)
+    b.label:SetJustifyH("LEFT"); b.label:SetText(L[t.label]); if b.label.SetWordWrap then b.label:SetWordWrap(false) end
+    do local font, _, flags = b.label:GetFont(); if font then b.label:SetFont(font, 13, flags) end end
+    b.label:SetTextColor(FLT.TextC(1, 0.88, 0.55))
+    b.desc = FLT.NewFS(b, nil, "OVERLAY", "GameFontDisableSmall"); b.desc:SetPoint("TOPLEFT", b.label, "BOTTOMLEFT", 0, -4); b.desc:SetPoint("RIGHT", -52, 0)
+    b.desc:SetJustifyH("LEFT"); b.desc:SetJustifyV("TOP"); b.desc:SetHeight(26); b.desc:SetText(L[t.desc])
+    if b.desc.SetWordWrap then b.desc:SetWordWrap(true) end
+    if b.desc.SetMaxLines then b.desc:SetMaxLines(2) end
+    local cb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, b, "UICheckButtonTemplate"))
+    cb:SetSize(24, 24); cb:SetPoint("BOTTOMRIGHT", -12, 8)
+    cb:SetScript("OnClick", function(self)
+      Q.Set(t.mainKey, self:GetChecked() and true or false)
+      for _, f in ipairs(refreshers) do pcall(f) end -- the same switch inside the tool's page
+      updateCounts()
+    end)
+    refreshers[#refreshers + 1] = function() cb:SetChecked(get()); icon:SetDesaturated(not get()) end
+    b:SetScript("OnClick", function() openTool = t; layout() end)
+    -- the full name and line on mouseover (6.9.0-beta4, user 03.12.: "tooltip beim mouseover ... mit dem vollen Namen")
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(L[t.label], FLT.SkinC(1, 0.82, 0))
+      GameTooltip:AddLine(L[t.desc], 1, 1, 1, true)
+      GameTooltip:AddLine(L["Click: its options."], 0.6, 0.6, 0.6)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b.cb, b.tool, b.icon = cb, t, icon
+    t.tile = b
+    tiles[#tiles + 1] = b
+  end
+  local back = UI.GoldButton(child, L["Tools"], 90, 24, nil, 11); back:SetArrow("prev"); back:Hide()
+  back:SetScript("OnClick", function() openTool = nil; layout() end)
+  hint(back, N"Tools", N"Back to all tools.")
+  UI._qolTools = { tools = tools, tiles = tiles, back = back, open = function() return openTool end } -- (tests)
 
   -- left: one button per group with "on / switches"
   local navButtons = {}
   local function selectCat(key)
+    if key ~= current or key == "tools" then openTool = nil end
     current = key
     for _, b in ipairs(navButtons) do b:SetActive(b.key == key) end
     layout()
@@ -1190,14 +1469,35 @@ local function createQoLPanel(parent)
     return y - (r:GetHeight() + 2) -- 34 + 2; taller rows (the quest mark sample) take their height
   end
   layout = function()
-    for _, cat in ipairs(cats) do
-      cat.title:Hide(); cat.title.divider:Hide()
-      for _, gr in ipairs(cat.groups) do gr.title:Hide(); gr.title.divider:Hide(); for _, r in ipairs(gr.rows) do r:Hide() end end
+    for _, list in ipairs({ cats, tools }) do
+      for _, cat in ipairs(list) do
+        cat.title:Hide(); cat.title.divider:Hide()
+        for _, gr in ipairs(cat.groups) do gr.title:Hide(); gr.title.divider:Hide(); for _, r in ipairs(gr.rows) do r:Hide() end end
+      end
     end
+    for _, b in ipairs(tiles) do b:Hide() end
+    back:Hide()
     local y = -6
-    if search == "" then
+    if search == "" and current == "tools" and not openTool then
+      -- the tiles, three in a row
+      FLT.SetTex(hIcon, toolsCat.icon); hTitle:SetText(L[toolsCat.label]); hSub:SetText(L[toolsCat.desc])
+      for i, b in ipairs(tiles) do
+        local col, rw = (i - 1) % 3, math.floor((i - 1) / 3)
+        b:ClearAllPoints(); b:SetPoint("TOPLEFT", 4 + col * (TILE_W + TILE_GAP), y - 4 - rw * (TILE_H + TILE_GAP)); b:Show()
+        local on = Q.Get(b.tool.mainKey) and true or false -- switched inside the tool's page meanwhile
+        b.cb:SetChecked(on); b.icon:SetDesaturated(not on)
+      end
+      y = y - 4 - math.ceil(#tiles / 3) * (TILE_H + TILE_GAP)
+      empty:Hide()
+    elseif search == "" then
       local cat
-      for _, x in ipairs(cats) do if x.key == current then cat = x end end
+      if current == "tools" then
+        cat = openTool -- one tool alone, the way back on top
+        back:ClearAllPoints(); back:SetPoint("TOPLEFT", 4, y); back:Show()
+        y = y - 34
+      else
+        for _, x in ipairs(cats) do if x.key == current then cat = x end end
+      end
       FLT.SetTex(hIcon, cat.icon); hTitle:SetText(L[cat.label]); hSub:SetText(L[cat.desc])
       for _, gr in ipairs(cat.groups) do
         y = heading(gr.title, y)
@@ -1207,7 +1507,10 @@ local function createQoLPanel(parent)
       empty:Hide()
     else
       local n = 0
-      for _, cat in ipairs(cats) do
+      local all = {}
+      for _, x in ipairs(cats) do all[#all + 1] = x end
+      for _, x in ipairs(tools) do all[#all + 1] = x end -- the tools' options are found too
+      for _, cat in ipairs(all) do
         local first = true
         for _, gr in ipairs(cat.groups) do
           for _, r in ipairs(gr.rows) do
@@ -1228,7 +1531,11 @@ local function createQoLPanel(parent)
   end
   selectCat("iface")
   -- open one group from elsewhere (the Noteworthy changes buttons, 6.2.2)
-  UI.QoLSelect = function(key) if search ~= "" then searchBox:SetText("") end; selectCat(key) end
+  UI.QoLSelect = function(key)
+    if search ~= "" then searchBox:SetText("") end
+    for _, t in ipairs(tools) do if t.key == key then selectCat("tools"); openTool = t; layout(); return end end -- a tool: straight to it
+    selectCat(key)
+  end
 
   panel:SetScript("OnShow", function() for _, f in ipairs(refreshers) do f() end; updateCounts() end)
   panel:SetScript("OnHide", function() UI.CloseDropDown(); if neverMenu then neverMenu:Hide() end end)

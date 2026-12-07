@@ -45,7 +45,8 @@ local function ago(t, mine)
   if s < 172800 then return L["1 day ago"] end
   return string.format(L["%d days ago"], math.floor(s / 86400))
 end
-local function cdName(g)
+local function cdName(g, entry)
+  if FLT.CraftCdName then return FLT.CraftCdName(g, entry) end -- (UI/InfoBar.lua: the transmute's own name, beta9)
   if g == "transmute" then return L["Transmute"] end
   local ok, n = pcall(function() return (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(g)) or (GetSpellInfo and GetSpellInfo(g)) end)
   return ok and n or tostring(g)
@@ -108,9 +109,21 @@ local function allChars()
     local server = tostring(key):match("^Player%-(%d+)%-")
     -- some realms give no name (beta2): "Server 6855"
     if not realm or realm == "" then realm = server and string.format(L["Server %s"], server) or "?" end
+    local mine = FLT.IsMyChar and FLT.IsMyChar(key) or false
+    -- only the cooldowns the player tracks (FLT.CraftCdOff, UI/InfoBar.lua; 6.9.0-beta10)
+    local cds = type(cd) == "table" and cd.cds or nil
+    if cds and FLT.CraftCdOff then
+      local keep
+      for g, t in pairs(cds) do if not FLT.CraftCdOff(g) then keep = keep or {}; keep[g] = t end end
+      cds = keep
+    end
+    local gold = type(g) == "table" and g[1] or nil
+    -- the character we play: his money now (6.8.0-beta17, Discord elbarto 02.12.: 42g shown, 329g in the bags - the stored
+    -- amount is only written when the gold of the info bar updates)
+    local live = mine and GetMoney and GetMoney() or 0
+    if live > 0 then gold = live end
     out[#out + 1] = { key = key, d = d, name = name, realm = realm, class = cls, full = (d or src).full,
-      gold = type(g) == "table" and g[1] or nil, cds = type(cd) == "table" and cd.cds or nil,
-      mine = FLT.IsMyChar and FLT.IsMyChar(key) or false, server = server }
+      gold = gold, cds = cds, cdEntry = type(cd) == "table" and cd or nil, mine = mine, server = server }
   end
   for _, t in ipairs({ "chars", "infoGold", "profCD" }) do
     if type(DB[t]) == "table" then for k, v in pairs(DB[t]) do add(k, v) end end
@@ -144,9 +157,35 @@ function UI.CreateCharView(body)
     r.sub = newText(r, "GameFontHighlightSmall", ROW_W - 54, TEXT); r.sub:SetPoint("TOPLEFT", 46, -22)
     r.sub2 = newText(r, "GameFontHighlightSmall", ROW_W - 54, DIM); r.sub2:SetPoint("TOPLEFT", 46, -37)
     r.bar = newBar(r, ROW_W - 56, 8); r.bar:SetPoint("BOTTOMLEFT", 46, 6)
-    -- a profession cooldown of this character is ready
-    r.cd = r:CreateTexture(nil, "OVERLAY"); r.cd:SetSize(16, 16); r.cd:SetPoint("TOPRIGHT", -6, -6)
-    r.cd:SetTexture("Interface\\Icons\\INV_Fabric_Moonrag_01")
+    -- small marks at the top right, each with a tooltip (6.9.0-beta9, user 04.12.: "das Transmute icon ... nicht ganz klar ... beim drueber
+    -- hovern zeigen, welche transmutes auf CD sind" / "ob er rested ... ausgeloggt hat ... mit einem schlaf icon ZZz"); a click selects the row
+    local function mark(tex, coords)
+      local m = CreateFrame("Frame", nil, r); m:SetSize(16, 16); m:EnableMouse(true)
+      m.t = m:CreateTexture(nil, "OVERLAY"); m.t:SetAllPoints(); m.t:SetTexture(tex)
+      if coords then m.t:SetTexCoord(coords[1], coords[2], coords[3], coords[4]) end
+      m:SetScript("OnMouseUp", function() if r.Click then r:Click() end end)
+      m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      return m
+    end
+    -- a profession cooldown of this character is ready: the tooltip lists them all
+    r.cd = mark("Interface\\Icons\\INV_Fabric_Moonrag_01"); r.cd:SetPoint("TOPRIGHT", -6, -6)
+    r.cd:SetScript("OnEnter", function(self)
+      local c = r.char; if not (c and c.cds) then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Profession cooldowns"])
+      local cl = {}
+      for g, ready in pairs(c.cds) do cl[#cl + 1] = { cdName(g, c.cdEntry), ready } end
+      table.sort(cl, function(a, b) return a[2] < b[2] end)
+      for _, x in ipairs(cl) do GameTooltip:AddDoubleLine(x[1], cdText(x[2]), 1, 1, 1, 1, 1, 1) end
+      GameTooltip:Show()
+    end)
+    -- logged out resting (inn or city): the game's own Zzz of the player portrait
+    r.rest = mark("Interface\\CharacterFrame\\UI-StateIcon", { 0, 0.5, 0, 0.421875 })
+    r.rest:SetScript("OnEnter", function(self)
+      local c = r.char; if not c then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(L["Resting"])
+      GameTooltip:AddLine(c.mine and L["In an inn or a city right now: rested XP grows."] or L["Logged out in an inn or a city: rested XP grows four times as fast as out in the world."], 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
     r:SetScript("OnClick", function(self) selected = self.key; view:Refresh(true) end)
     rows[i] = r
     return r
@@ -296,7 +335,7 @@ function UI.CreateCharView(body)
       for _, p in ipairs(d and d.profs or {}) do textLine(p[1], (p[3] and p[3] > 0) and (p[2] .. " / " .. p[3]) or tostring(p[2])) end
       if hasCd then
         local cl = {}
-        for g, ready in pairs(c.cds) do cl[#cl + 1] = { cdName(g), ready } end
+        for g, ready in pairs(c.cds) do cl[#cl + 1] = { cdName(g, c.cdEntry), ready } end
         table.sort(cl, function(a, b) return a[2] < b[2] end)
         for _, x in ipairs(cl) do textLine("|cff9d9d9d" .. L["Cooldown"] .. ":|r " .. x[1], cdText(x[2])) end
       end
@@ -410,7 +449,7 @@ function UI.CreateCharView(body)
       h.gold:SetText(g.gold > 0 and money(g.gold - g.gold % 100) or "")
       for _, c in ipairs(g.list) do
         nr = nr + 1; local r = row(nr); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, y); r:Show(); y = y - 65
-        r.key = c.key
+        r.key, r.char = c.key, c
         classIcon(r.icon, c.class)
         local nm = (type(c.full) == "string" and c.full:gsub("%-.*$", "")) or c.name
         r.name:SetText(classHex(c.class) .. tostring(nm) .. "|r")
@@ -434,6 +473,9 @@ function UI.CreateCharView(body)
         local ready = false
         for _, t in pairs(c.cds or {}) do if (t or 0) <= time() then ready = true end end
         r.cd:SetShown(ready)
+        local resting = leveling and (c.mine and (IsResting and IsResting()) or (not c.mine and d.resting)) and true or false
+        r.rest:SetShown(resting)
+        r.rest:ClearAllPoints(); r.rest:SetPoint("TOPRIGHT", ready and -26 or -6, -6)
         r.card:SetSelected(c == sel)
       end
       y = y - 4

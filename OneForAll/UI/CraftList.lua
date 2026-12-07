@@ -100,7 +100,8 @@ local function knownBy(prof, spell)
   if x and CL.ICanCraft(prof, x.r) then return UnitName("player") end
   local all = type(OneForAllDB) == "table" and OneForAllDB.altRecipes or {}
   for key, data in pairs(all) do
-    if not FLT.IsMyChar(key) and type(data) == "table" and type(data[prof]) == "table" and data[prof][spell] then
+    if not FLT.IsMyChar(key) and type(data) == "table" and type(data[prof]) == "table" and data[prof][spell]
+      and FLT.SameWorld(key, select(2, FLT.CharOf(key, data))) then
       return FLT.CharLabel(all, key, data)
     end
   end
@@ -170,27 +171,34 @@ end
 local places = {} -- reused
 -- exactly what is in the bags incl. the reagent bag (6.2.6-beta16/17: the 60 Soul Dust were in the reagent bag, which the
 -- old bank list also counted as bank - so they counted twice)
+-- One walk through the bags per frame (6.9.0-beta4, Discord Nightxoxo: stutters while crafting with the Skill-Up guide open - a
+-- guide refresh asked for 50+ items and walked all bags for each): the counts are kept while GetTime() stands still (= this frame)
+local bagCount, bagAt = {}, nil
 function CL.InBags(id)
   if not ((C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots) then return GetItemCount and GetItemCount(id) or 0 end
-  local n = 0
-  for _, bag in ipairs(BAGS) do
-    for slot = 1, numSlots(bag) do
-      local i, k = slotItem(bag, slot)
-      if i == id then n = n + (k or 1) end
+  local now = GetTime and GetTime() or nil
+  if now == nil or now ~= bagAt then
+    bagAt = now
+    wipe(bagCount)
+    for _, bag in ipairs(BAGS) do
+      for slot = 1, numSlots(bag) do
+        local i, k = slotItem(bag, slot)
+        if i then bagCount[i] = (bagCount[i] or 0) + (k or 1) end
+      end
     end
   end
-  return n
+  return bagCount[id] or 0
 end
+CL._bagsChanged = function() bagAt = nil end -- (tests: bags changed within the same mock time)
 -- this character's bank as last seen (6.2.7-beta2, user 13.11.: Profit's shopping list should look at the bank too)
 function CL.InBank(id) local c = me(); return c and c.bank[id] or 0 end
 -- the other characters of this realm and faction that have the item: fn(inv, key, entry, bags, bank)
 local function forAlts(c, id, fn)
   local inv = db("craftInv")
-  local realm = GetRealmName and GetRealmName() or ""
   local fac = c and c.faction
   for k, o in pairs(inv) do
     local _, r = FLT.CharOf(k, o)
-    if not FLT.IsMyChar(k) and r == realm and type(o) == "table" and (not fac or not o.faction or o.faction == fac) then
+    if not FLT.IsMyChar(k) and FLT.SameWorld(k, r) and type(o) == "table" and (not fac or not o.faction or o.faction == fac) then
       local b, k2 = o.bags and o.bags[id] or 0, o.bank and o.bank[id] or 0
       if b + k2 > 0 then fn(inv, k, o, b, k2) end
     end
@@ -518,10 +526,15 @@ refresh = function()
       b.name:SetPoint("RIGHT", b.craftBtn, "LEFT", -4, 0)
     end
     b.data = r and r.i and { id = r.i } or nil
-    b.count:SetText(e.n); b.count:Show(); b.minus:Show(); b.plus:Show(); b.del:Show()
+    b.count:SetText(math.ceil(e.n / (r and r.c or 1))); b.count:Show() -- crafts (the same as items unless a craft makes several)
+    -- (6.9.0-beta22, Discord lorcan / packleaders 04.12.: "stopped showing +/- buttons" - these three had slipped behind the comment above)
+    b.minus:Show(); b.plus:Show(); b.del:Show()
     b.ok:SetShown(next(shop) == nil) -- everything for the list is there
-    b.minus:SetScript("OnClick", function() if e.n > 1 then e.n = e.n - 1; changed() end end)
-    b.plus:SetScript("OnClick", function() e.n = e.n + 1; changed() end)
+    -- one craft per click (6.8.0-beta17, Discord razator 02.12.: 21 Mithril Gyro-Shot planned = 21 shots = one craft - the list
+    -- counts items, a craft of ammunition makes 200)
+    local per = r and r.c or 1
+    b.minus:SetScript("OnClick", function() if e.n > per then e.n = e.n - per; changed() end end)
+    b.plus:SetScript("OnClick", function() e.n = e.n + per; changed() end)
     b.del:SetScript("OnClick", function() for j, x in ipairs(l) do if x == e then table.remove(l, j); break end end changed() end)
   end
   -- materials (tree)
@@ -914,6 +927,8 @@ function CL.CraftOverlay(frame, name)
   local hover
   -- the small button grows with its text ("Craft now" ran over its edge, user 05.11.), the secure one follows it
   secureCraft(ov, function() if ov.t then return ov.t.prof, ov.t.r, ov.t.n end end, function(t)
+    -- (ov.onCraft: told when a craft was started with this button - the Skill-Up guide watches its step, 6.10.0-beta12)
+    if t == L["Craft"] and ov.onCraft and ov.t then ov.onCraft(ov.t) end
     local fake = ov.fake
     if not fake then return end
     fake:SetLabel(t == L["Craft"] and (fake.label0 or t) or t)
@@ -940,7 +955,7 @@ function CL.CraftOverlay(frame, name)
     ov.t, ov.fake = fake.target, fake
     ov:Show()
   end
-  return hover
+  return hover, ov
 end
 
 function CL.RecipeBar(parent)
@@ -961,7 +976,7 @@ function CL.RecipeBar(parent)
     local r, prof, cnt = cur.r, cur.prof, n()
     amount:ClearFocus()
     CL.AddAsk(function()
-      CL.Add(prof, r.s, cnt)
+      CL.Add(prof, r.s, cnt * (r.c or 1)) -- the amount is crafts (like the Craft button), the list counts items
       if cur and cur.r == r then onList:SetText(string.format(L["%d on the list"], CL.Count(r.s))) end
       CL.Show()
       if bar.onChange then bar.onChange() end -- the recipe view makes room for the "on the list" line
@@ -1110,6 +1125,7 @@ for _, e in ipairs({ "MERCHANT_SHOW", "MERCHANT_CLOSED", "MERCHANT_UPDATE" }) do
 for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
 if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player") end
 ev:SetScript("OnEvent", function(_, event, _, _, spell)
+  if event == "BAG_UPDATE_DELAYED" then CL._bagsChanged() end -- (the per-frame bag counts)
   if event == "MERCHANT_SHOW" or event == "MERCHANT_UPDATE" or event == "MERCHANT_CLOSED" then
     if event == "MERCHANT_UPDATE" and not merchantOpen then return end
     merchantOpen = event ~= "MERCHANT_CLOSED"

@@ -195,6 +195,7 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             level = 60,
             id = 5306,
             name = "Snakestone of the Shadow Huntress",
+            profession = { "Blacksmithing", 250 }, -- 6.11.0-beta38 (QuestieDB requiredSkill; user 07.12.2026)
             requires = 50,
             faction = "Both",
             pickup = "Kilram, Winterspring (61.3, 37.1)",

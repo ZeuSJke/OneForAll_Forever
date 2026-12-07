@@ -4,7 +4,7 @@ local L = FLT.L or setmetatable({}, { __index = function(_, k) return k end }) -
 local function N(s) return s end -- marks an English text translated where it is shown (tools/locale/extract.py)
 local makeTexture, makeButton = UI.makeTexture, UI.makeButton
 
--- Settings tab (gear icon, leftmost). Collects all options of the addon.
+-- Settings page (the gear button in the title bar since 6.10.0-beta5; before: the gear tab). Collects all options of the addon.
 -- Layout: two columns of sections. Every section has a header band with an
 -- icon; options show a short grey description under their label. Sections
 -- size themselves to their content, so the columns stay tidy.
@@ -100,19 +100,24 @@ local function createSettingsPanel(parent)
 
   -- LEFT COLUMN ----------------------------------------------------------------
   -- Tabs (per character), two per row in tab-bar order. The arrows move a
-  -- tab left / right in the tab bar; Settings stays at the right edge.
+  -- tab left / right in the tab bar; the "3rd party plugins" tab stays at the right edge (6.10.0-beta5: shown / hidden only,
+  -- no arrows; Settings itself is the gear button in the title bar).
   local tabs = section(1, L["Shown tabs"], "Interface\\Icons\\INV_Misc_Book_09")
   local cells = {}
-  local function sortable() return UI.SortableTabs and UI.SortableTabs() or {} end
+  local function sortable()
+    if UI.ListedTabs then return UI.ListedTabs() end
+    return {}, 0
+  end
   local function refreshCells()
-    local list = sortable()
+    local list, movable = sortable()
     for i, c in ipairs(cells) do
       local spec = list[i]
       c.key = spec and spec.key
       c.label:SetText(spec and L[spec.label] or "")
       c.cb:SetChecked(spec and UI.IsTabVisible(spec.key) or false)
-      c.left:SetEnabled(i > 1); c.right:SetEnabled(i < #list)
-      c.left:SetAlpha(i > 1 and 1 or 0.3); c.right:SetAlpha(i < #list and 1 or 0.3)
+      c.left:SetShown(i <= movable); c.right:SetShown(i <= movable)
+      c.left:SetEnabled(i > 1); c.right:SetEnabled(i < movable)
+      c.left:SetAlpha(i > 1 and 1 or 0.3); c.right:SetAlpha(i < movable and 1 or 0.3)
     end
   end
   local function arrow(parent, x, y, tex, tip, dir, cell)
@@ -194,6 +199,13 @@ local function createSettingsPanel(parent)
     dun:nextRow()
   end
   dun:finish()
+
+  -- 6.11.0-beta39 (user 07.12.2026: "in den settings unten links einen Haken fuer 'seasonal Banner', standardmaessig an")
+  local look = section(1, L["Banner"], "Interface\\Icons\\INV_Holiday_Christmas_Present_01")
+  look:check(L["Seasonal banner"], L["Shows a banner for the season at the top of the window (winter: 1 December to 6 January). Off: always the regular banner."],
+    function() return db().seasonalBanner ~= false end,
+    function(v) db().seasonalBanner = v; if UI.RefreshBanner then UI.RefreshBanner() end end); look:nextRow()
+  look:finish()
 
   -- RIGHT COLUMN ---------------------------------------------------------------
   local gen = section(2, L["General"], "Interface\\Icons\\INV_Misc_Gear_01")

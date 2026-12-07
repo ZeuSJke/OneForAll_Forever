@@ -63,16 +63,43 @@ local function isUpgrade(id, nowOnly, link)
     if minLevel and UnitLevel and minLevel > UnitLevel("player") then return false end
   end
   local kind = FLT.GearValue.Change(id, link)
-  if kind ~= "up" and kind ~= "new" then return false end
-  return true, FLT.QoL.Get("arrowTiers") and lighterArmor(loc, cid, sub) or false
+  if kind ~= "up" and kind ~= "new" then
+    -- no upgrade for the spec in use, but for another spec of a gear set (6.11.0-beta7, user 06.12.2026: "aufwertung fuer den second
+    -- spec ... dann blauer pfeil"): 2nd value "spec" = the blue arrow
+    if FLT.GearValue.OtherUp and FLT.GearValue.OtherUp(id, link) then return true, "spec" end
+    return false
+  end
+  local lighter = FLT.QoL.Get("arrowTiers") and lighterArmor(loc, cid, sub) or false
+  -- beta20 (user 07.12.2026: "bitte gruen und blau anzeigen wenn es fuer beide specs besser ist ... rechts daneben den blauen"):
+  -- an upgrade for the spec in use AND for another spec of a gear set - "both" / "ybot" (yellow + blue) = one picture, two arrows
+  if FLT.GearValue.OtherUp and FLT.GearValue.OtherUp(id, link) then return true, lighter and "ybot" or "both" end
+  return true, lighter
 end
-local function arrowFile(lighter) return lighter and "icon_arrow_up_yellow" or "icon_arrow_up" end
+local ARROW = { spec = "icon_arrow_up_blue", both = "icon_arrow_up_both", ybot = "icon_arrow_up_yellow_both" }
+local function arrowFile(lighter) return ARROW[lighter] or (lighter and "icon_arrow_up_yellow") or "icon_arrow_up" end
+-- sets a mark's arrow picture; the two-arrow pictures are twice as wide (h = the mark's height)
+local function setArrow(t, lighter, h)
+  local f = arrowFile(lighter)
+  if t.ofaFile == f then return end
+  t.ofaFile = f; FLT.SetTex(t, ASSET .. f)
+  local wide = (lighter == "both" or lighter == "ybot") and true or false
+  if wide ~= (t.ofaWide or false) and t.SetWidth then t.ofaWide = wide; t:SetWidth(h * (wide and 2 or 1)) end
+end
 -- the arrow texture of a mark, green or yellow
 local function upMark(parent, size, point, x, y, up, lighter)
   local t = mark(parent, "ofaUp", "icon_arrow_up", size, point, x, y)
-  if up and t.ofaFile ~= arrowFile(lighter) then t.ofaFile = arrowFile(lighter); FLT.SetTex(t, ASSET .. t.ofaFile) end
+  if up then setArrow(t, lighter, size) end
   t:SetShown(up and true or false)
   return t
+end
+
+-- beta19 (user 07.12.2026: "wenn ein item in einem set gespeichert ist, sollte das in der tasche auch mit einem symbol verdeutlicht
+-- werden ... gelb"): a small yellow shield at the bottom left of a bag item that is part of one of the player's gear sets (the
+-- place the game's own equipment manager uses; our arrow is top left, the stack count bottom right)
+local function inSet(link) local GV = FLT.GearValue; return (link and GV and GV.InSet and GV.InSet(link)) and true or false end
+local function setMark(b, link)
+  local show = inSet(link)
+  if show or b.ofaSet then mark(b, "ofaSet", "icon_set_mark", 13, "BOTTOMLEFT", 1, 1):SetShown(show) end
 end
 
 -- Our own item lists (6.2.10, user 16.11.: Dungeons & Raids boss loot and quest rewards): a green arrow at the top
@@ -106,7 +133,7 @@ function GM.IconArrow(icon, id)
     row.ofaUp = t
   end
   local t = row.ofaUp
-  if up and t.ofaFile ~= arrowFile(lighter) then t.ofaFile = arrowFile(lighter); FLT.SetTex(t, ASSET .. t.ofaFile) end
+  if up then setArrow(t, lighter, 16) end
   t:SetShown(up and true or false)
 end
 
@@ -153,13 +180,15 @@ local function markBag(frame)
   if not (frame and frame:IsShown()) then return end
   local active = on()
   for _, b in ipairs(buttonsOf(frame)) do
-    local up, lighter = false, false
-    if active and b:IsShown() then
+    local up, lighter, link = false, false, nil
+    if b:IsShown() then
       local bag = b.GetBagID and b:GetBagID() or frame:GetID()
       local slot = b:GetID()
-      up, lighter = isUpgrade(getContainerItemID and getContainerItemID(bag, slot), true, getContainerItemLink and getContainerItemLink(bag, slot))
+      link = getContainerItemLink and FLT.Str(getContainerItemLink(bag, slot))
+      if active then up, lighter = isUpgrade(getContainerItemID and getContainerItemID(bag, slot), true, link) end
     end
     if up or b.ofaUp then upMark(b, 15, "TOPLEFT", 1, -1, up, lighter) end
+    setMark(b, link)
   end
 end
 local function bagFrames()
@@ -186,14 +215,18 @@ local function hookBaganator()
     -- with the link: random suffix items ("of the Owl") have their stats only in the link (user 09.11.: an upgrade with
     -- 12 % in the tooltip had no arrow in Baganator)
     local up, lighter = isUpgrade(id, true, details.itemLink)
-    if up and type(t) == "table" and t.SetTexture and t.ofaFile ~= arrowFile(lighter) then
-      t.ofaFile = arrowFile(lighter); FLT.SetTex(t, ASSET .. t.ofaFile)
-    end
+    if up and type(t) == "table" and t.SetTexture then setArrow(t, lighter, 15) end
     return up
   end, function(button)
     local t = button:CreateTexture(nil, "OVERLAY"); t:SetSize(15, 15); FLT.SetTex(t, ASSET .. "icon_arrow_up")
     return t
   end, { corner = "top_left", priority = 1 })
+  pcall(api.RegisterCornerWidget, L["OneForAll: gear set"], "oneforall_gearset", function(_, details)
+    return inSet(details and FLT.Str(details.itemLink))
+  end, function(button)
+    local t = button:CreateTexture(nil, "OVERLAY"); t:SetSize(13, 13); FLT.SetTex(t, ASSET .. "icon_set_mark")
+    return t
+  end, { corner = "bottom_left", priority = 1 })
 end
 
 -- Bagnon (6.5.0, user 30.11.: "da funktionieren die pfeile nicht in der übersicht"): its item buttons are its own class
@@ -205,10 +238,10 @@ local function markBagnon(b)
   if type(b) ~= "table" or not b.CreateTexture then return end
   bagnonSeen[b] = true
   local info, up, lighter = b.info, false, false
-  if on() and type(info) == "table" and info.itemID and not (b.IsCached and b:IsCached()) then
-    up, lighter = isUpgrade(info.itemID, true, FLT.Str(info.hyperlink))
-  end
+  local mine = type(info) == "table" and info.itemID and not (b.IsCached and b:IsCached())
+  if mine and on() then up, lighter = isUpgrade(info.itemID, true, FLT.Str(info.hyperlink)) end
   if up or b.ofaUp then upMark(b, 15, "TOPLEFT", 1, -1, up, lighter) end
+  setMark(b, mine and FLT.Str(info.hyperlink) or nil)
 end
 local bagnon
 local function hookBagnon()

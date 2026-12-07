@@ -50,7 +50,9 @@ local META = {
   ["Dire Maul: West"] = {key="dmw", instanceID=429, short="DM: West", territory="Contested", mapZone="Feralas", mapX=59.2, mapY=45.1, minLevel=56, coordsUnverified=true},
   ["Dire Maul: North"] = {key="dmn", instanceID=429, short="DM: North", territory="Contested", mapZone="Feralas", mapX=59.2, mapY=45.1, minLevel=56, coordsUnverified=true},
   ["Scholomance"] = {key="scholo", instanceID=289, territory="Contested", mapZone="Western Plaguelands", mapX=69.7, mapY=73.2, minLevel=58, coordsUnverified=true},
-  ["Stratholme"] = {key="strat", instanceID=329, territory="Contested", mapZone="Eastern Plaguelands", mapX=26.5, mapY=10.4, minLevel=58, coordsUnverified=true},
+  -- two dungeons of one instance (6.11.0-beta37, user 07.12.2026); uiMaps: the client's map of each half (as Scarlet Monastery)
+  ["Stratholme: Living"] = {key="stratlive", instanceID=329, uiMaps={317}, short="Strat: Living", territory="Contested", mapZone="Eastern Plaguelands", mapX=26.5, mapY=10.4, minLevel=58, coordsUnverified=true},
+  ["Stratholme: Undead"] = {key="stratud", instanceID=329, uiMaps={318}, short="Strat: Undead", territory="Contested", mapZone="Eastern Plaguelands", mapX=26.5, mapY=10.4, minLevel=58, coordsUnverified=true},
   ["Shaper's Terrace"] = {key="shapers", instanceID=3001, territory="Contested", mapZone="Un'Goro Crater", mapX=48.1, mapY=6.1, coordsUnverified=true, betaNew=true, minLevel=58},
   ["Upper Blackrock Spire"] = {key="ubrs", instanceID=229, short="UBRS", territory="Contested", mapZone="Searing Gorge", mapX=34.8, mapY=85.3, minLevel=59, coordsUnverified=true},
   -- Raids (Raids view of the Dungeons tab): size = players, raidStatus as announced by Blizzard,

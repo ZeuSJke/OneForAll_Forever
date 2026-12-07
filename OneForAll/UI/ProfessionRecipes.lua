@@ -39,6 +39,43 @@ local function recipeName(r)
   return n
 end
 FLT.RecipeName = recipeName
+-- The specialization a recipe needs (6.9.0-beta9, Discord harooooo 17.11., 9 votes: "Helm of Fire is strictly an Elemental LW
+-- specialisation, but its not noted anywhere"; user 04.12.: "ja bitte"): from the pattern item (FLT.RECIPE_SPEC) or the trainer data
+-- (fees[spell][3]) of Data/ProfessionFees.lua. Returns the specialization's spell, its name (the client's) and whether this
+-- character has it; nil for ordinary recipes.
+local SPEC_EN = { [9787] = "Weaponsmith", [9788] = "Armorsmith", [17039] = "Master Swordsmith", [17040] = "Master Hammersmith",
+  [17041] = "Master Axesmith", [10656] = "Dragonscale Leatherworking", [10658] = "Elemental Leatherworking",
+  [10660] = "Tribal Leatherworking", [20219] = "Gnomish Engineering", [20222] = "Goblin Engineering" }
+local specOf = setmetatable({}, { __mode = "k" })
+function FLT.RecipeSpec(prof, r)
+  if type(r) ~= "table" then return nil end
+  local sp = specOf[r]
+  if sp == nil then
+    sp = (r.ri and FLT.RECIPE_SPEC and FLT.RECIPE_SPEC[r.ri]) or false
+    if not sp and prof then
+      local f = FLT.PROFESSION_FEES and FLT.PROFESSION_FEES[prof]
+      f = f and f.fees and f.fees[r.s]
+      sp = f and f[3] or false
+    end
+    specOf[r] = sp
+  end
+  if not sp then return nil end
+  local n
+  pcall(function() n = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(sp)) or (GetSpellInfo and GetSpellInfo(sp)) end)
+  if type(n) ~= "string" or n == "" then n = SPEC_EN[sp] or "?" end
+  local have = ((IsPlayerSpell and IsPlayerSpell(sp)) or (IsSpellKnown and IsSpellKnown(sp))) and true or false
+  return sp, n, have
+end
+-- a short coloured tag behind a recipe's name: "Elemental" (gold when the character has the specialization, red when not)
+function FLT.RecipeSpecTag(prof, r)
+  local sp, n, have = FLT.RecipeSpec(prof, r)
+  if not sp then return "" end
+  if prof then -- "Elemental Leatherworking" -> "Elemental"
+    local short = n:gsub("%s*" .. prof:gsub("%p", "%%%0") .. "%s*", ""):gsub("%s*" .. tostring(L[prof]):gsub("%p", "%%%0") .. "%s*", "")
+    if short ~= "" then n = short end
+  end
+  return "  " .. (have and "|cffffc040" or "|cffff6060") .. n .. "|r"
+end
 -- the reagents of a recipe as one lower-case text for the search (6.2.2, user 09.11.: "coarse thread" finds every
 -- recipe that needs it): our English names + the client's names; kept once all client names are loaded
 local rhay = setmetatable({}, { __mode = "k" })
@@ -165,6 +202,12 @@ local function refreshBrowser(onlyShown)
   browser:Refresh(true)
 end
 local lastScan = {}
+-- 6.9.0-beta4 (Discord Nightxoxo 04.12.: "Stutters from 200 to 500ms every single item crafted"; user: "unglaublich viel Leistung"):
+-- TRADE_SKILL_UPDATE comes with every craft, and each one read the whole window again - the info of every recipe, the reagents of
+-- every known one. Once a scan of the open window worked, updates are skipped until something can have changed: the window is
+-- opened again / shows another profession, a recipe was learned, or the number of its lines changed (old window: headers, filters).
+local scanGood -- the number of lines of the old window at the last good scan (0 without it); nil = scan again
+local function listSize() return GetNumTradeSkills and (GetNumTradeSkills() or 0) or 0 end
 
 -- Which of our professions does a set of recipe spell IDs belong to?
 local function profFromSpells(spells)
@@ -289,7 +332,7 @@ local function readReagents(recipeBySpell, knownNew)
 end
 
 local function scanTradeSkill()
-  if foreignTradeSkill() then lastScan = {foreign = true}; return end
+  if foreignTradeSkill() then lastScan = {foreign = true}; scanGood = listSize(); return end -- (someone else's: nothing to read again)
   local prof, rank, maxRank, hint
   local known = {}
   local fullList = false -- the new API lists every recipe, independent of the window's filters
@@ -412,6 +455,7 @@ local function scanTradeSkill()
   p.scanned = true
   readReagents(recipeBySpell, fullList and known)
   lastScan = {prof = prof, count = #known, matched = n, skill = rank, stats = stats}
+  scanGood = n > 0 and listSize() or nil
   readSkillLines()
   if FLT.OnProfessionScan then FLT.OnProfessionScan() end
   refreshBrowser()
@@ -422,7 +466,10 @@ FLT.RefreshRecipeBrowser = function()
 end
 
 local scanPending = false
-local function scanSoon()
+local function scanSoon(event)
+  if event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" then
+    if scanGood and scanGood == listSize() then return end -- crafting: nothing new to read (beta4)
+  elseif event then scanGood = nil end
   if scanPending then return end
   if C_Timer and C_Timer.After then
     scanPending = true
@@ -446,16 +493,23 @@ end
 do
   local ev = CreateFrame("Frame")
   for _, e in ipairs({"TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
-                      "NEW_RECIPE_LEARNED", "SKILL_LINES_CHANGED", "PLAYER_LOGIN"}) do pcall(ev.RegisterEvent, ev, e) end
-  ev:SetScript("OnEvent", function(_, event)
+                      "NEW_RECIPE_LEARNED", "LEARNED_SPELL_IN_TAB", "TRADE_SKILL_CLOSE", "SKILL_LINES_CHANGED", "PLAYER_LOGIN"}) do pcall(ev.RegisterEvent, ev, e) end
+  local function onEvent(_, event)
     if event == "SKILL_LINES_CHANGED" or event == "PLAYER_LOGIN" then
       if event == "PLAYER_LOGIN" then applyReagentFixes() end
       readSkillLines(); cleanAllProfessions(); refreshBrowser(true)
       if FLT.SkillUp and FLT.SkillUp.OnSkill then FLT.SkillUp.OnSkill() end -- the Skill-Up guide ticks its steps
+    elseif event == "TRADE_SKILL_CLOSE" then scanGood = nil
+    elseif event == "LEARNED_SPELL_IN_TAB" then
+      -- a recipe learned from a scroll / trainer: read again when the window is open (else the next opening does)
+      scanGood = nil
+      if (TradeSkillFrame and TradeSkillFrame:IsShown()) or (ProfessionsFrame and ProfessionsFrame:IsShown()) then scanSoon(event) end
     else
-      scanSoon()
+      scanSoon(event)
     end
-  end)
+  end
+  ev:SetScript("OnEvent", onEvent)
+  FLT._profEvent = onEvent -- (tests)
 end
 
 -- Recipes of a profession for the player's faction (side="A"/"H" = one faction only).
@@ -949,6 +1003,10 @@ function UI.CreateRecipeBrowser(parent)
     local guild = FLT.GetGuildRecipeKnowers and FLT.GetGuildRecipeKnowers(prof, r.s)
     local others = onlineOthers(prof, r.s)
     sub:SetText((r.cat or "") .. (p.known[r.s] and "   " .. FLT.SkinHex("ffd926") .. L["Known"] .. "|r" or (guild and "   |cff59ff73" .. L["Known in your guild"] .. "|r" or (others and "   |cff5ab3ff" .. L["Known by other players"] .. "|r" or ""))))
+    do -- "Requires Elemental Leatherworking" (beta9)
+      local sp, sn, have = FLT.RecipeSpec(prof, r)
+      if sp then sub:SetText((sub:GetText() or "") .. "   " .. (have and "|cffffc040" or "|cffff6060") .. string.format(L["Requires %s"], sn) .. "|r") end
+    end
     big:EnableMouse(true)
     big:SetScript("OnMouseUp", function(_, button)
       if button == "LeftButton" and IsShiftKeyDown and IsShiftKeyDown() then linkRecipe(r, button, H) end
@@ -1249,7 +1307,7 @@ function UI.CreateRecipeBrowser(parent)
       local d = difficulty(r, skill)
       local pct = skillUpChance(r, d, skill)
       local n = knownT[r.s] and canMake(r) or 0
-      b.name:SetText(recipeName(r) .. (n > 0 and (" (" .. n .. ")") or "") .. (pct and ("  " .. pct .. "%") or ""))
+      b.name:SetText(recipeName(r) .. (n > 0 and (" (" .. n .. ")") or "") .. (pct and ("  " .. pct .. "%") or "") .. FLT.RecipeSpecTag(prof, r))
       local col = d and DIFF[d] or {0.92, 0.90, 0.84}
       b.name:SetTextColor(FLT.TextC(col[1], col[2], col[3]))
       -- learn level; "?" when not known yet (6.1.5: the yellow level was shown here and read like the learn level)

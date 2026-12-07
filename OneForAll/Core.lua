@@ -25,6 +25,16 @@ function FLT.ProfKey(name)
       pcall(function() n = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id)) end)
       if type(n) == "string" then t[n] = key else all = false end
     end
+    -- 6.11.0-beta35 (Discord pintoresco 05.12.2026: "Herbalism (Botany) not detected in Spanish client"): Herbalism's spell 2366 is
+    -- "Herb Gathering", not the profession's name - in other languages the skill line is called differently ("Botánica" /
+    -- "Herboristería", "Kräuterkunde" ...). Its names by hand, plus the client's own name of the skill line where it tells it.
+    for _, n in ipairs({ "Kräuterkunde", "Herboristerie", "Herboristería", "Botánica", "Herborismo", "Herbalismo", "Erbalismo", "Травничество", "약초채집", "草药学", "草藥學" }) do
+      t[n] = t[n] or "Herbalism"
+    end
+    pcall(function()
+      local n = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName and C_TradeSkillUI.GetTradeSkillDisplayName(182)
+      if type(n) == "string" and n ~= "" then t[n] = t[n] or "Herbalism" end
+    end)
     if not all then return t[name] end -- spell data not ready yet: try again next time
     profByName = t
   end
@@ -53,6 +63,11 @@ local function logError(tag, err)
   end
 end
 function FLT.SafeCall(tag, fn, ...)
+  -- (6.11.0-beta3: "attempt to call a nil value" alone said nothing - when no function is handed over, the log names the caller)
+  if type(fn) ~= "function" then
+    logError(tag, "SafeCall got a " .. type(fn) .. (debugstack and (" @ " .. tostring(debugstack(2, 1, 0)):gsub("%s+", " "):sub(1, 200)) or ""))
+    return false
+  end
   local ok, err = pcall(fn, ...)
   if not ok then logError(tag, err) end
   return ok
@@ -81,6 +96,40 @@ local function oldKey()
 end
 function FLT.CharKey() return (UnitGUID and UnitGUID("player")) or oldKey() end
 function FLT.IsMyChar(key) return key == FLT.CharKey() or key == oldKey() end
+-- a character of the same world as the one we play (6.8.0-beta17, Discord zuklar 02.12.: Silk Cloth of his PvP character counted
+-- for his normal one): same realm name and - the realms of both rule sets carry the same name (6.2.18) - the same server number
+-- in the GUID ("Player-<server>-<id>"); old name keys only by the realm name
+function FLT.SameWorld(key, realm)
+  if realm ~= (GetRealmName and GetRealmName() or "") then return false end
+  local s = tostring(FLT.CharKey() or ""):match("^Player%-(%d+)%-")
+  local ks = tostring(key):match("^Player%-(%d+)%-")
+  return not (s and ks and s ~= ks)
+end
+-- this character's full name with surname ("Smörgi Bank"), learned from the guild roster or our own status echo; set = store it.
+-- Kept per GUID (6.9.0-beta5, Discord silverwf 04.12. "all my alts has wrong names ... from already deleted characters"): characters
+-- that share a first name share OneForAllCharDB (the game names the per-character file by the first name), so one name for the file
+-- gave every "Licher" the surname of whoever learned his last. The old field fullName is no longer read.
+function FLT.FullName(set)
+  local c = OneForAllCharDB
+  if type(c) ~= "table" then return nil end
+  local g = (UnitGUID and UnitGUID("player")) or "?"
+  if set ~= nil then
+    if type(c.fullNames) ~= "table" then c.fullNames = {} end
+    c.fullNames[g] = set or nil; c.fullName = nil
+  end
+  return type(c.fullNames) == "table" and c.fullNames[g] or nil
+end
+-- the same surname on two characters of a realm can only be the old mix-up: taken off both (each learns his own again when played)
+function FLT.DropDoubleNames(tbl)
+  if type(tbl) ~= "table" then return end
+  local seen = {}
+  for k, d in pairs(tbl) do
+    if type(d) == "table" and type(d.full) == "string" then
+      local id = d.full .. "|" .. tostring(d.realm) .. "|" .. tostring(tostring(k):match("^Player%-(%d+)%-"))
+      if seen[id] then seen[id].full = nil; d.full = nil else seen[id] = d end
+    end
+  end
+end
 -- name, realm, class token of an entry
 function FLT.CharOf(key, d)
   local t = type(d) == "table"
@@ -94,7 +143,7 @@ function FLT.CharSave(tbl, d, legacy)
   local key = FLT.CharKey(); if not key then return end
   local _, cls = UnitClass("player")
   d.name, d.realm, d.class = UnitName("player"), GetRealmName and GetRealmName() or "", cls
-  if type(OneForAllCharDB) == "table" and OneForAllCharDB.fullName then d.full = OneForAllCharDB.fullName end -- with surname
+  d.full = FLT.FullName() -- with surname; nil until it is known for THIS character (clears a wrong one, beta5)
   tbl[key] = d
   local old = legacy or oldKey()
   if old and old ~= key then tbl[old] = nil end
@@ -323,6 +372,9 @@ f:SetScript("OnEvent", function(_, event, arg1)
     -- 5.7.3: one skin only (Gold Modern, user 27.10.); old skin choices are not read any more - clear them
     OneForAllDB.skin, OneForAllDB.frameStyle, OneForAllDB.skinDefault561 = nil, nil, nil
   elseif event == "PLAYER_LOGIN" then
+    if type(OneForAllDB) == "table" then -- (6.9.0-beta5: surnames mixed up between characters with the same first name)
+      for _, k in ipairs({ "chars", "craftInv", "altRecipes", "infoGold" }) do FLT.DropDoubleNames(OneForAllDB[k]) end
+    end
     FLT:Refresh()
     if FLT.CreateMinimapButton then FLT:CreateMinimapButton() end
     if FLT.StartNearbyMonitor then FLT:StartNearbyMonitor() end
@@ -416,6 +468,30 @@ SlashCmdList.ONEFORALL = function(cmd)
     msg(L["Caught errors cleared."])
   elseif cmd == "bug" then
     if FLT.UI and FLT.UI.ShowBugReport then FLT.UI.ShowBugReport() end
+  elseif cmd == "set" or cmd:match("^set%s") then
+    -- /ofa set <name> (6.11.0-beta50, user 07.12.2026: "viele spieler legen sich makros an zum gear tauschen ... z.B /ofa set feral"):
+    -- puts one of the own gear sets on, by its name (any case; the start of the name is enough when only one set fits)
+    local GV = FLT.GearValue
+    local sets, want = GV and GV.Sets and GV.Sets() or {}, cmd:match("^set%s+(.+)$")
+    local hit, n, names = nil, 0, {}
+    for _, set in ipairs(sets) do
+      local name = tostring(set.name or ""):lower()
+      names[#names + 1] = set.name
+      if want and name == want then hit, n = set, 1; break end
+      if want and name:sub(1, #want) == want then hit, n = set, n + 1 end
+    end
+    if #names == 0 then msg(L["You have no gear sets yet. Make them in Armory > Gear Sets."])
+    elseif n ~= 1 then
+      if want then msg(string.format(L["No gear set (or more than one) for \"%s\"."], want)) end
+      msg(string.format(L["Your gear sets: %s. Put one on with /ofa set <name>."], table.concat(names, ", ")))
+    else
+      local missing, stuck = GV.EquipSet(hit)
+      if stuck == "combat" then msg(L["You cannot change gear sets in combat."])
+      else
+        if missing and missing > 0 then msg(string.format(L["%d item(s) of the set are not in your bags."], missing)) end
+        if type(stuck) == "number" and stuck > 0 then msg(string.format(L["%d item(s) could not be taken off: your bags are full."], stuck)) end
+      end
+    end
   elseif cmd == "play" then
     if FLT.GuildGames then FLT.GuildGames.Toggle() end
   elseif cmd == "play invite" then
@@ -462,9 +538,6 @@ SlashCmdList.ONEFORALL = function(cmd)
       if st.lastErr then msg("Last message the game refused: result " .. st.lastErr .. " (7 = channel refused, 3/8 = throttled).") end
       if st.refused then msg("The game refuses the channel for this character right now (low level?).") end
     end
-  elseif cmd == "dpos" then -- position on the dungeon map (6.4.0-beta7, test): what the locator sees
-    local DL = FLT.DungeonLocator
-    if DL and DL.Status then for _, line in ipairs(DL.Status()) do print("|cff33ccffOneForAll|r " .. line) end end
   elseif cmd == "dmap" then -- the dungeon map as on M (outside a dungeon: the first one with a map), for testing
     if FLT.ToggleDungeonMap then FLT.ToggleDungeonMap(true) end
   elseif cmd == "profscan" then

@@ -101,11 +101,19 @@ local function objective(unit)
   if not (C_TooltipInfo and C_TooltipInfo.GetUnit and Enum and Enum.TooltipDataLineType) then return lootObjective(unit) end
   local ok, data = pcall(C_TooltipInfo.GetUnit, unit)
   if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return lootObjective(unit) end
-  local want = Enum.TooltipDataLineType.QuestObjective
+  local T = Enum.TooltipDataLineType
+  local want = T.QuestObjective
+  -- in a group the tooltip lists every member's objectives under his name (a QuestPlayer line) - with QoL "questMarkOwn" only mine count
+  -- (6.8.0-beta17, Discord oftiel 02.12.: "the plate shows 0/8 from my partner's quest"; a switch since beta18, user 03.12.: "es war
+  -- eigentlich ganz gut dass auch gruppenziele angezeigt wurden")
+  local own = FLT.QoL and FLT.QoL.Get("questMarkOwn")
+  local me, other = UnitName and FLT.Str((UnitName("player"))), false
   for _, line in ipairs(data.lines) do
     if TooltipUtil and TooltipUtil.SurfaceArgs and line.leftText == nil then pcall(TooltipUtil.SurfaceArgs, line) end
     local text = line.leftText
-    if line.type == want and type(text) == "string" and not FLT.IsSecret(text) then
+    if T.QuestTitle and line.type == T.QuestTitle then other = false
+    elseif T.QuestPlayer and line.type == T.QuestPlayer then other = not (me and FLT.Str(text) == me) end
+    if line.type == want and not (own and other) and type(text) == "string" and not FLT.IsSecret(text) then
       local have, need = text:match("(%d+)%s*/%s*(%d+)")
       have, need = tonumber(have), tonumber(need)
       if have and need and have < need then
@@ -296,4 +304,5 @@ boot:SetScript("OnEvent", function() if on() then QM.Apply() end end)
 if FLT.QoL and FLT.QoL.On then
   FLT.QoL.On("questMarks", function() QM.Apply() end)
   FLT.QoL.On("questMarkAt", function() updateAll() end)
+  FLT.QoL.On("questMarkOwn", function() updateAll() end)
 end

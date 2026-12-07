@@ -45,8 +45,40 @@ local byMap
 local function add(mapID, e)
   local l = byMap[mapID]
   if not l then l = {}; byMap[mapID] = l end
+  e.mapID = e.mapID or mapID
   l[#l + 1] = e
 end
+
+-- When the boat / zeppelin / tram of a landmark leaves (6.9.0-beta23, user 05.12.2026; data: Data/TransportTimes.lua from Azeroth
+-- Tripview, GPL-3.0). Every vessel follows the server's millisecond counter - Unix time in 32 bits, wrapping every 49.7 days: its
+-- place in its loop is the time since the last wrap modulo the loop's length. No ride or sync needed; q = how far off (seconds) the
+-- known loop length can leave it. Returns "dock" (it is here), seconds until it leaves, q - or "away", seconds until it arrives, q.
+-- Several routes at one landmark (the tram's two tracks): the one that leaves first.
+local WRAP = 4294967.296
+function FLT.TransportTime(mapID, dest, now)
+  local T = FLT.TRANSPORT_TIMES
+  local list = T and mapID and dest and T.at[mapID .. ":" .. dest]
+  if not list then return end
+  now = now or (GetServerTime and GetServerTime())
+  if not now then return end
+  local since = now - math.floor((now - 1) / WRAP) * WRAP
+  local state, secs, q, bestLeave
+  for _, h in ipairs(list) do
+    local r = T.routes[h[1]]
+    local d = r and r[h[2]]
+    if d then
+      local t = since % r.period
+      local stay, into = (d[2] - d[1]) % r.period, (t - d[1]) % r.period
+      local leave = into <= stay and (stay - into) or ((d[1] - t) % r.period + stay)
+      if not bestLeave or leave < bestLeave then
+        bestLeave, q = leave, r.q
+        if into <= stay then state, secs = "dock", stay - into else state, secs = "away", (d[1] - t) % r.period end
+      end
+    end
+  end
+  return state, secs, q
+end
+local function clock(s) s = math.max(0, math.floor(s + 0.5)); return string.format("%d:%02d", math.floor(s / 60), s % 60) end
 
 local function buildIndex()
   byMap = {}
@@ -101,6 +133,47 @@ local function buildIndex()
   end
 end
 
+-- The flight masters of a continent's zones on the continent map (QoL "lmFlightCont", off; 6.9.0-beta16, user 04.12.2026: "ueber
+-- einen toggle schaltbar auch fuer herausgezoomte karte"): each zone's place on the continent from C_Map.GetMapRectOnMap, built once
+-- per continent; smaller icons, the zone's name in the tooltip. false = not a continent / nothing there.
+local contFlights = {}
+local function continentFlights(mapID)
+  local c = contFlights[mapID]
+  if c ~= nil then return c end
+  c = false
+  local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
+  local CONT = Enum and Enum.UIMapType and Enum.UIMapType.Continent or 2
+  if info and info.mapType == CONT and C_Map.GetMapRectOnMap then
+    if not byMap then buildIndex() end
+    c = {}
+    local rects = {}
+    for zone, list in pairs(byMap) do
+      for _, e in ipairs(list) do
+        if e.kind == "flight" then
+          local r = rects[zone]
+          if r == nil then
+            r = false
+            local ok, x0, x1, y0, y1 = pcall(C_Map.GetMapRectOnMap, zone, mapID)
+            -- (a zone of another continent gives a rectangle outside 0-1)
+            if ok and x0 and x1 and y0 and y1 and x1 > x0 and y1 > y0 and x0 >= 0 and x1 <= 1 and y0 >= 0 and y1 <= 1 then
+              local zi = C_Map.GetMapInfo(zone)
+              r = { x0, y0, x1 - x0, y1 - y0, zi and zi.name }
+            end
+            rects[zone] = r
+          end
+          if r then
+            c[#c + 1] = { kind = "flight", small = true, mapID = zone, name = e.name, zone = r[5],
+              x = (r[1] + e.x / 100 * r[3]) * 100, y = (r[2] + e.y / 100 * r[4]) * 100 }
+          end
+        end
+      end
+    end
+    if #c == 0 then c = false end
+  end
+  contFlights[mapID] = c
+  return c
+end
+
 -- Pins ------------------------------------------------------------------------
 local pool, used = {}, 0
 local tops = {} -- reused: x, y of the entrances on the shown map
@@ -128,7 +201,29 @@ local function onClick(pin)
       if FLT.Msg then FLT.Msg(L["With the controller the map is not switched from OneForAll (it would block the controller) - pick the zone on the map yourself."]) end
       return
     end
+    if InCombatLockdown and InCombatLockdown() then if FLT.Msg then FLT.Msg(L["Not available in combat"]) end return end -- (see below)
     if WorldMapFrame and WorldMapFrame.SetMapID then WorldMapFrame:SetMapID(e.to) end
+    return
+  end
+  if e and e.dest and not e.list then -- boat / zeppelin / tram: show where it goes (6.9.0-beta25, user 05.12.2026 - a Discord wish too)
+    local T = FLT.TRANSPORT_TIMES
+    local options = {}
+    for _, d in ipairs(e.dest) do
+      local at = T and T.at[tostring(e.mapID) .. ":" .. d]
+      if at and at.map then options[#options + 1] = { key = at.map, label = FLT.PlaceText and FLT.PlaceText(d) or d } end
+    end
+    if #options == 0 then return end
+    if FLT.PadCursor and FLT.PadCursor() then -- (as for the zone transitions above)
+      if FLT.Msg then FLT.Msg(L["With the controller the map is not switched from OneForAll (it would block the controller) - pick the zone on the map yourself."]) end
+      return
+    end
+    -- not in combat (beta26, user 05.12.2026, BugGrabber "tried to call the protected function Button:SetPassThroughButtons()"): the
+    -- game's own map pins may not be rebuilt from addon code during a fight
+    local function go(map)
+      if InCombatLockdown and InCombatLockdown() then if FLT.Msg then FLT.Msg(L["Not available in combat"]) end return end
+      if WorldMapFrame and WorldMapFrame.SetMapID then WorldMapFrame:SetMapID(map) end
+    end
+    if #options == 1 then go(options[1].key) else FLT.UI.OpenDropDown(pin, options, nil, go, 230) end
     return
   end
   if not (e and e.list) then return end
@@ -176,13 +271,44 @@ local function onEnter(pin)
     if e.only then title = title .. "  |cffff6060(" .. string.format(L["%s only"], L[e.only]) .. ")|r" end
     GameTooltip:AddLine(title, 1, 0.82, 0.2)
     if e.name and KIND_LABEL[e.kind] then GameTooltip:AddLine(L[KIND_LABEL[e.kind]], 0.8, 0.8, 0.8) end
-    for _, d in ipairs(e.dest or {}) do GameTooltip:AddLine(string.format(L["To %s"], FLT.PlaceText and FLT.PlaceText(d) or d), 1, 1, 1) end
+    if e.zone then GameTooltip:AddLine(e.zone, 1, 1, 1) end
+    if e.kind == "flight" and FLT.QoLExtras and FLT.QoLExtras.TaxiKnown then -- learned or not (QoLExtras.lua, 6.9.0-beta9)
+      local k = FLT.QoLExtras.TaxiKnown(e.mapID, e.name)
+      if k then GameTooltip:AddLine(L["Learned"], 0.3, 1, 0.3) elseif k == false then GameTooltip:AddLine(L["Not learned yet"], 1, 0.3, 0.3) end
+    end
+    local worst
+    for _, d in ipairs(e.dest or {}) do
+      local to = string.format(L["To %s"], FLT.PlaceText and FLT.PlaceText(d) or d)
+      local state, secs, q = FLT.TransportTime(e.mapID, d)
+      GameTooltip:AddLine(to, 1, 1, 1)
+      -- (its own line under the destination: user 05.12.2026 "eine zeile weiter runter, dann sieht es uebersichtlicher aus")
+      if state == "dock" then GameTooltip:AddLine(string.format(L["leaves in %s"], clock(secs)), 0.45, 1, 0.45)
+      elseif state then GameTooltip:AddLine(string.format(L["arrives in %s"], clock(secs)), 0.75, 0.75, 0.75) end
+      if q and (not worst or q > worst) then worst = q end
+    end
+    if worst then GameTooltip:AddLine(string.format(L["Estimated times, up to about %d s off."], worst), 0.6, 0.6, 0.6) end
     if KIND_HINT[e.kind] then GameTooltip:AddLine(L[KIND_HINT[e.kind]], 1, 1, 1, true) end
-    if e.to then GameTooltip:AddLine(L["Click: show that zone"], 0.4, 0.8, 1) end
+    if e.to or (e.dest and FLT.TRANSPORT_TIMES and FLT.TRANSPORT_TIMES.at[tostring(e.mapID) .. ":" .. tostring(e.dest[1])]) then
+      GameTooltip:AddLine(L["Click: show that zone"], 0.4, 0.8, 1)
+    end
   end
   GameTooltip:Show()
 end
-local function onLeave() if GameTooltip then GameTooltip:Hide() end end
+-- a transport's times run: its tooltip is drawn again once a second while the mouse is on the pin (no OnUpdate otherwise)
+local function tickTip(pin, el)
+  pin._tipAcc = (pin._tipAcc or 0) + (el or 0)
+  if pin._tipAcc < 1 then return end
+  pin._tipAcc = 0
+  if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(pin) then onEnter(pin) else pin:SetScript("OnUpdate", nil) end
+end
+local function onEnterPin(pin)
+  onEnter(pin)
+  local e = pin.entry
+  local live = e and e.dest and e.dest[1] and FLT.TransportTime(e.mapID, e.dest[1])
+  pin._tipAcc = 0
+  pin:SetScript("OnUpdate", live and tickTip or nil)
+end
+local function onLeave(pin) if pin and pin.SetScript then pin:SetScript("OnUpdate", nil) end; if GameTooltip then GameTooltip:Hide() end end
 
 local function acquire(parent)
   used = used + 1
@@ -191,7 +317,7 @@ local function acquire(parent)
     pin = CreateFrame("Button", nil, parent)
     pin.tex = pin:CreateTexture(nil, "OVERLAY"); pin.tex:SetAllPoints()
     pin:RegisterForClicks("LeftButtonUp")
-    pin:SetScript("OnClick", onClick); pin:SetScript("OnEnter", onEnter); pin:SetScript("OnLeave", onLeave)
+    pin:SetScript("OnClick", onClick); pin:SetScript("OnEnter", onEnterPin); pin:SetScript("OnLeave", onLeave)
     pool[used] = pin
   end
   return pin
@@ -248,7 +374,7 @@ function LM.Refresh()
   local mapID = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
   if not mapID then return end
   if not byMap then buildIndex() end
-  local list = byMap[mapID]
+  local list = byMap[mapID] or (Q("lmFlightCont") and continentFlights(mapID))
   if not list then return end
   local child, w, h, scale, level = LM.Canvas()
   if not child then return end
@@ -269,7 +395,11 @@ function LM.Refresh()
         local pin = acquire(child)
         setIcon(pin, e.kind)
         pin.entry = e
-        pin:SetSize(k.w, k.h); pin:SetScale(scale)
+        -- a flight master this character has not learned yet is tinted red (pins are reused: always set)
+        local lack = e.kind == "flight" and FLT.QoLExtras and FLT.QoLExtras.TaxiKnown and FLT.QoLExtras.TaxiKnown(e.mapID, e.name) == false
+        if pin.tex.SetVertexColor then pin.tex:SetVertexColor(1, lack and 0.35 or 1, lack and 0.35 or 1) end
+        if e.small then pin:SetSize(14, 14) else pin:SetSize(k.w, k.h) end
+        pin:SetScale(scale)
         pin:SetFrameLevel(k.top and level + 5 or level) -- entrances above books and the rest
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", child, "TOPLEFT", x, y)
@@ -313,7 +443,135 @@ function LM.BooksChanged()
 end
 
 LM._pool = pool -- for tools/tests/t_landmarks.lua
-function LM._reset() byMap = nil end
+-- Dock timer (QoL "dockTimer", on; 6.9.0-beta24, user 05.12.2026: "so ein popup waere gut, standardmaessig AN, mit switch in qol"):
+-- a small window with the vessel's times while you stand at a ship dock, zeppelin tower or airship dock (within 100 yards of our
+-- landmark, the vessel's stop). Looks once a second, and only while the zone you are in has such a dock at all; the tram is left
+-- out (its landmark is the entrance in the city, not the platform). Closing it hides it until you leave the dock.
+local DOCK_YD = 100
+local dockFrame, dockTicker, dockClosed
+local hasDock, mapSize = {}, {}
+local function isDock(e) return e.dest and e.dest[1] and e.kind ~= "tram" and not e.only and FLT.TransportTime(e.mapID, e.dest[1], 0) end
+local function mapYards(mapID) -- the map's width and height in yards (false: not known)
+  local sz = mapSize[mapID]
+  if sz ~= nil then return sz end
+  sz = false
+  if C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D then
+    local ok1, _, a = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(0, 0))
+    local ok2, _, b = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(1, 1))
+    -- (the world's x runs north = the map's height, its y west = the map's width)
+    if ok1 and ok2 and a and b and a.x and b.x then sz = { math.abs(b.y - a.y), math.abs(b.x - a.x) } end
+  end
+  mapSize[mapID] = sz
+  return sz
+end
+local function dockNear()
+  local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  local list = mapID and byMap and byMap[mapID]
+  local pos = list and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(mapID, "player")
+  if not (pos and pos.x) then return end
+  local sz = mapYards(mapID)
+  local best, bestD
+  for _, e in ipairs(list) do
+    if isDock(e) then
+      local dx, dy = e.x / 100 - pos.x, e.y / 100 - pos.y
+      local d = sz and ((dx * sz[1]) ^ 2 + (dy * sz[2]) ^ 2) or ((dx * 100) ^ 2 + (dy * 100) ^ 2) * 2500 -- (no size: 1 % = 50 yards)
+      if d <= DOCK_YD * DOCK_YD and (not bestD or d < bestD) then best, bestD = e, d end
+    end
+  end
+  return best
+end
+LM._dockNear = dockNear
+local function dockWindow()
+  if dockFrame then return dockFrame end
+  local UI = FLT.UI
+  local f = CreateFrame("Frame", "OneForAllDockTimer", UIParent)
+  f:SetSize(250, 60); f:SetPoint("TOP", UIParent, "TOP", 0, -285) -- (under the book / pet alerts' place)
+  local pos = type(OneForAllDB) == "table" and OneForAllDB.dockTimerPos
+  if type(pos) == "table" and pos[1] then f:ClearAllPoints(); f:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0) end
+  f:SetFrameStrata("HIGH"); f:SetClampedToScreen(true); f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    if self.SetUserPlaced then self:SetUserPlaced(false) end
+    local p1, _, p2, x, y = self:GetPoint()
+    if type(OneForAllDB) == "table" and p1 then OneForAllDB.dockTimerPos = { p1, p2, math.floor((x or 0) + 0.5), math.floor((y or 0) + 0.5) } end
+  end)
+  if UI and UI.FramedPanel then
+    UI.FramedPanel(f)
+    for _, t in ipairs(UI.OrnateFrame(f, f, 16, 3, "OVERLAY", 4)) do t:SetVertexColor(FLT.SkinC(1, 1, 1, 1)) end
+    local close = UI.CloseButton(f, function() dockClosed = f.entry; f:Hide() end); close:SetPoint("TOPRIGHT", -8, -8)
+  end
+  f.title = FLT.NewFS(f, nil, "OVERLAY", "GameFontNormal"); f.title:SetPoint("TOPLEFT", 14, -12)
+  f.title:SetTextColor(FLT.TextC(1, 0.82, 0.2))
+  f.lines = {}
+  dockFrame = f
+  return f
+end
+local function dockLine(f, i)
+  local l = f.lines[i]
+  if not l then
+    l = FLT.NewFS(f, nil, "OVERLAY", "GameFontHighlight"); l:SetPoint("TOPLEFT", 14, -14 - i * 17); l:SetPoint("RIGHT", -14, 0)
+    l:SetJustifyH("LEFT"); l:SetWordWrap(false)
+    f.lines[i] = l
+  end
+  return l
+end
+local function dockTick()
+  if not (Q("dockTimer")) then if dockFrame then dockFrame:Hide() end return end
+  local e = dockNear()
+  if not e then dockClosed = nil; if dockFrame then dockFrame:Hide() end return end
+  if dockClosed == e then return end
+  local f = dockWindow()
+  f.entry = e
+  f.title:SetText(L[KIND_LABEL[e.kind]])
+  local n = 0
+  for _, d in ipairs(e.dest) do
+    local state, secs = FLT.TransportTime(e.mapID, d)
+    n = n + 1
+    local to = dockLine(f, n); to:SetText(string.format(L["To %s"], FLT.PlaceText and FLT.PlaceText(d) or d)); to:SetTextColor(FLT.TextC(1, 1, 1)); to:Show()
+    if state then
+      n = n + 1
+      local tl = dockLine(f, n)
+      tl:SetText(string.format(state == "dock" and L["leaves in %s"] or L["arrives in %s"], clock(secs))) -- (flush left, user 05.12.)
+      if state == "dock" then tl:SetTextColor(0.45, 1, 0.45) else tl:SetTextColor(0.75, 0.75, 0.75) end
+      tl:Show()
+    end
+  end
+  for i = n + 1, #f.lines do f.lines[i]:Hide() end
+  f:SetHeight(36 + n * 17)
+  f:Show()
+end
+LM._dockTick = dockTick
+local function dockZone() -- start / stop looking: only in a zone with a dock
+  local on = Q("dockTimer") and true or false
+  local mapID = on and C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  local any = false
+  if mapID then
+    if not byMap then buildIndex() end
+    any = hasDock[mapID]
+    if any == nil then
+      any = false
+      for _, e in ipairs(byMap[mapID] or {}) do if isDock(e) then any = true; break end end
+      hasDock[mapID] = any
+    end
+  end
+  if any then
+    if not dockTicker and C_Timer and C_Timer.NewTicker then dockTicker = C_Timer.NewTicker(1, function() FLT.SafeCall("DockTimer", dockTick) end) end
+  else
+    if dockTicker then dockTicker:Cancel(); dockTicker = nil end
+    dockClosed = nil
+    if dockFrame then dockFrame:Hide() end
+  end
+end
+LM._dockZone = dockZone
+do
+  local ev = CreateFrame("Frame")
+  ev:RegisterEvent("PLAYER_ENTERING_WORLD"); ev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+  ev:SetScript("OnEvent", function() if C_Timer and C_Timer.After then C_Timer.After(2, dockZone) else dockZone() end end) -- (the map follows a moment later)
+  if FLT.QoL and FLT.QoL.On then FLT.QoL.On("dockTimer", dockZone) end
+end
+
+function LM._reset() byMap = nil; wipe(contFlights); wipe(hasDock) end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
@@ -322,7 +580,7 @@ ev:SetScript("OnEvent", function(self)
   local Qo = FLT.QoL
   if Qo and Qo.On then
     Qo.On("mapLandmarks", LM.Apply)
-    Qo.On("lmDungeons", LM.Refresh); Qo.On("lmFlight", LM.Refresh); Qo.On("lmTransport", LM.Refresh); Qo.On("mapBooks", LM.Refresh); Qo.On("lmSkyborne", LM.Refresh); Qo.On("lmTransitions", LM.Refresh)
+    Qo.On("lmDungeons", LM.Refresh); Qo.On("lmFlight", LM.Refresh); Qo.On("lmFlightCont", LM.Refresh); Qo.On("lmTransport", LM.Refresh); Qo.On("mapBooks", LM.Refresh); Qo.On("lmSkyborne", LM.Refresh); Qo.On("lmTransitions", LM.Refresh)
   end
   if FLT.SafeCall then FLT.SafeCall("MapLandmarks", LM.Apply) else pcall(LM.Apply) end
 end)

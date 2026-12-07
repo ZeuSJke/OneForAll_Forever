@@ -104,12 +104,23 @@ local function professionOK(q)
   return skill ~= nil and skill >= (p[2] or 0)
 end
 
+-- q.class = one class token; q.classes = { tokens } when several classes can do it (6.11.0-beta38: the Quel'Serrar quests of Dire
+-- Maul West are for warriors and paladins - QuestieDB requiredClasses)
+function FLT.QuestClassOK(q, token)
+  if not token then return true end
+  if type(q.classes) == "table" then
+    for _, c in ipairs(q.classes) do if c == token then return true end end
+    return false
+  end
+  return not q.class or q.class == token
+end
+FLT.QuestProfOK = professionOK
 local function dungeonQuestEligible(q)
   local faction = UnitFactionGroup and UnitFactionGroup("player") or nil
   local classToken
   if UnitClass then local _, token = UnitClass("player"); classToken = token end
   local sideOK = (not q.side or q.side == "Both" or q.side == "Neutral" or not faction or q.side == faction)
-  local classOK = (not q.class or not classToken or q.class == classToken)
+  local classOK = FLT.QuestClassOK(q, classToken)
   return sideOK and classOK and raceOK(q)
 end
 
@@ -152,10 +163,15 @@ end
 -- 6.2.14 (Discord mini_mimz 22.11.: "Trouble in the Deeps" stayed open after "The Essence of Aku'Mai" - "6 out of 7" for
 -- ever; fallenactual 22.11.: Zul'Farrak): a quest a done quest closes (a lead-in to it, or QuestieDB exclusiveTo) can no
 -- longer be taken - "No longer available", not counted
+-- 6.8.0-beta17 (Discord wirhl 02.12.: "The Brassbolts Brothers" listed as Available, the quest giver did not offer it - Gahz'rilla
+-- was in his log): the closing quest in the log closes it too (the game offers no breadcrumb whose target is already taken)
 local function missed(q)
   local m = q.id and FLT.QUEST_MISSABLE and FLT.QUEST_MISSABLE[q.id]
   if not m or not FLT.IsQuestDone then return false end
-  for id in m:gmatch("%d+") do if FLT:IsQuestDone(tonumber(id)) then return true end end
+  for id in m:gmatch("%d+") do
+    id = tonumber(id)
+    if FLT:IsQuestDone(id) or getQuestLogInfo({ id = id }) then return true end
+  end
   return false
 end
 
@@ -198,9 +214,9 @@ local function getUnavailableReason(q)
   if q.notInForever then return "forever" end
   local faction = UnitFactionGroup and UnitFactionGroup("player") or nil
   if q.side and q.side ~= "Both" and q.side ~= "Neutral" and faction and q.side ~= faction then return "side", q.side end
-  if q.class and UnitClass then
+  if (q.class or q.classes) and UnitClass then
     local _, token = UnitClass("player")
-    if token and q.class ~= token then return "class", q.class end
+    if token and not FLT.QuestClassOK(q, token) then return "class", q.classes or q.class end
   end
   if not raceOK(q) then return "race", raceNames(q.races) end
   local playerLevel = UnitLevel and tonumber(UnitLevel("player")) or nil
@@ -330,7 +346,28 @@ if TooltipComparisonManager and TooltipComparisonManager.AnchorShoppingTooltips 
   hooksecurefunc(TooltipComparisonManager, "AnchorShoppingTooltips", function() if not noCompare() then placeItemTooltips() end end)
 end
 
-GameTooltip:HookScript("OnHide", function() tipAnchor.owner = nil; GameTooltip.ofaNoCompare = nil end)
+-- Shift pressed while the mouse is already on one of our item rows (6.9.0-beta5, Discord esoderic 04.12.: with "Disable automatic
+-- compare tooltip" on, Shift did not compare in the OneForAll window - the game looks at Shift only when the tooltip is set, its own
+-- item buttons listen for the key themselves): listened to only while such a tooltip is up
+local shiftWatch = CreateFrame("Frame")
+local function compareOnShift()
+  local owner = tipAnchor.owner
+  if not owner or GameTooltip.ofaNoCompare or not GameTooltip:IsShown() or GameTooltip:GetOwner() ~= owner then return end
+  local down = (IsModifiedClick and IsModifiedClick("COMPAREITEMS")) or (not IsModifiedClick and IsShiftKeyDown and IsShiftKeyDown())
+  if down then
+    if type(GameTooltip_ShowCompareItem) == "function" then pcall(GameTooltip_ShowCompareItem, GameTooltip); placeItemTooltips() end
+  elseif not (GetCVarBool and GetCVarBool("alwaysCompareItems")) then
+    if type(ShoppingTooltip1) == "table" then ShoppingTooltip1:Hide() end
+    if type(ShoppingTooltip2) == "table" then ShoppingTooltip2:Hide() end
+  end
+end
+shiftWatch:SetScript("OnEvent", compareOnShift)
+FLT._compareOnShift = compareOnShift -- (tests)
+
+GameTooltip:HookScript("OnHide", function()
+  tipAnchor.owner = nil; GameTooltip.ofaNoCompare = nil
+  shiftWatch:UnregisterEvent("MODIFIER_STATE_CHANGED")
+end)
 
 -- Position does not depend on where the mouse entered the row: right of the
 -- item's text (name / slot line), or left of the whole row if there is no room.
@@ -353,6 +390,7 @@ local function anchorItemTooltip(owner)
     end
   end
   tipAnchor.owner = owner
+  shiftWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
   tipAnchor.xr = textRight * os + 16
   tipAnchor.xl = left * os - 8
   tipAnchor.top = top * os

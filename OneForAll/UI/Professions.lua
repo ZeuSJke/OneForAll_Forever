@@ -938,7 +938,8 @@ local function createProfessionPanel(parent)
   local subButtons, subRow, subW = {}, {}, {}
   for _,spec in ipairs({{"all",N"All recipes"},{"fav",N"Favorites"},{"skillup",N"Skill-Up Helper"},{"profit",N"Profit"},{"favor",N"Merchant's Favor"},{"trainers",N"Trainers"}}) do
     local w=(spec[1]=="favor" or spec[1]=="skillup") and 150 or (spec[1]=="trainers" and 110) or 120
-    local b=UI.GoldButton(subnav,L[spec[2]],w,26,nil,13); subRow[#subRow+1]=b; subW[#subW+1]=w
+    -- beta25 (user 07.12.2026: "das dann bitte auch auf die professions uebertragen"): page tabs as in the Gear Planner
+    local b=UI.TabButton and UI.TabButton(subnav,L[spec[2]],w,27) or UI.GoldButton(subnav,L[spec[2]],w,26,nil,13); subRow[#subRow+1]=b; subW[#subW+1]=w
     b:SetScript("OnClick",function()
       if currentProfession then showProfession(currentProfession, spec[1]) end
     end)
@@ -946,6 +947,10 @@ local function createProfessionPanel(parent)
   end
   -- 6.2.14 (Discord miti86 21.11., French): one after the other, a smaller text when the row is wider than the window
   UI.ButtonRow(subnav, subRow, subW, 6, 0, -2, { 13, 12, 11 })
+  if UI.TabButton then -- the line the tabs stand on
+    local tabLine=UI.makeTexture(subnav,"ARTWORK",0.36,0.28,0.16,1); tabLine:SetHeight(1)
+    tabLine:SetPoint("TOPLEFT",0,-28); tabLine:SetPoint("RIGHT",subnav,"RIGHT",0,0)
+  end
   -- 6.2.6: the Skill-Up Helper (UI/SkillUpUI.lua, logic SkillUp.lua) - new in this version (TODO.md "Neu-Markierungen")
   -- 6.2.6-beta28: the Profit page (UI/ProfitUI.lua) - new in this version; the Crafting List button moved into
   -- All recipes / Favorites (UI/ProfessionRecipes.lua, user 12.11.: "dort besser aufgehoben")
@@ -993,9 +998,13 @@ local function createProfessionPanel(parent)
   end
   local function packSubs(order, sub)
     local x=0
+    -- (beta26: the first / last VISIBLE tab has no foot on its outer side - gathering professions show only two of them)
+    local first, last
+    for _,k in ipairs(order) do local b=subButtons[k]; if b:IsShown() then first=first or b; last=b end end
     for _,k in ipairs(order) do
       local b=subButtons[k]
       if b:IsShown() then b:ClearAllPoints(); b:SetPoint("TOPLEFT",x,-2); x=x+b:GetWidth()+6 end
+      b.footLeft, b.footRight = b~=first, b~=last
       paintActive(b, k==sub)
     end
   end
@@ -1098,11 +1107,17 @@ local function createProfessionPanel(parent)
   do
     local x=0
     for _,spec in ipairs({{"overview",N"Overview"},{"calc",N"Calculator"}}) do
-      local b=UI.GoldButton(favorPage,L[spec[2]],120,26,nil,13); b:SetPoint("TOPLEFT",x,-2); x=x+126
+      -- beta26 (user 07.12.2026: "die zwei hast du vergessen"): page tabs here too
+      local b=UI.TabButton and UI.TabButton(favorPage,L[spec[2]],120,27) or UI.GoldButton(favorPage,L[spec[2]],120,26,nil,13); b:SetPoint("TOPLEFT",x,-2); x=x+126
       b:SetScript("OnClick",function() showFavorPage(spec[1]) end)
       favorSub[spec[1]]=b
     end
     favorSub.calc:SetShown(UI.CreateFavorCalc and FLT.FavorCalc and true or false)
+    if UI.TabButton then
+      local tabLine=UI.makeTexture(favorPage,"ARTWORK",0.36,0.28,0.16,1); tabLine:SetHeight(1)
+      tabLine:SetPoint("TOPLEFT",0,-28); tabLine:SetPoint("RIGHT",favorPage,"RIGHT",0,0)
+      favorSub.overview.footLeft=false; favorSub.calc.footRight=false
+    end
   end
 
   showCamping=function()

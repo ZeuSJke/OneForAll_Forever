@@ -19,6 +19,7 @@ local ROWS = {
   { key = "mapLandmarks", label = N"Map Landmarks" },
   { key = "lmDungeons", label = N"Dungeon & raid entrances", sub = true },
   { key = "lmFlight", label = N"Flight masters", sub = true },
+  { key = "lmFlightCont", label = N"Flight masters on the continent map", sub = true }, -- 6.9.0-beta17 (user 04.12.: "in dem menue nicht drin?")
   { key = "lmTransport", label = N"Zeppelins, ships & tram", sub = true },
   { key = "lmTransitions", label = N"Zone transitions", sub = true },
   { key = "mapBooks", label = N"Library Books", sub = true },

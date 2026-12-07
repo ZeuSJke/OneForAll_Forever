@@ -36,7 +36,8 @@ local _, myToken, myClass = UnitClass("player")
 myClass = tonumber(myClass)
 local viewClass = myClass
 local viewMode = "spells" -- "spells" (the class trainer), "weapons" (weapon masters, 5.7.3, user 25.10.), "quests",
--- "pet" (hunters only: Pet Trainer skills and the pet trainers, 6.2.2, user 09.11.)
+-- "pet" (hunters only: Pet Trainer skills and the pet trainers, 6.2.2, user 09.11.), "demon" (warlocks only: the demon
+-- grimoires and the demon trainers, 6.8.0-beta2, user 02.12.2026)
 
 local function classIconCoords(token)
   local tc = type(CLASS_ICON_TCOORDS) == "table" and CLASS_ICON_TCOORDS[token]
@@ -396,7 +397,9 @@ local function createFrame()
   for _, m in ipairs({ { "spells", "Interface\\Icons\\INV_Misc_Book_09", N"Spells", N"What the class trainer teaches." },
       { "weapons", "Interface\\Icons\\INV_Sword_04", N"Weapon skills", N"Weapon skills this class can learn and where the weapon masters of your faction are." },
       { "quests", "Interface\\Icons\\INV_Scroll_03", N"Class quests", N"The important class quests (abilities, pets, class items): what you have done and where the next quest starts." },
-      { "pet", "Interface\\Icons\\Ability_Hunter_BeastTraining", N"Pet training", N"What the pet trainers teach (Growl, Great Stamina, Natural Armor, resistances ...) and where the pet trainers of your faction are." } }) do
+      { "pet", "Interface\\Icons\\Ability_Hunter_BeastTraining", N"Pet training", N"What the pet trainers teach (Growl, Great Stamina, Natural Armor, resistances ...) and where the pet trainers of your faction are." },
+      { "demon", "Interface\\Icons\\INV_Misc_Book_06", N"Grimoires", N"The demon grimoires: what your Imp, Voidwalker, Succubus and Felhunter can still learn, and where the demon trainers of your faction are." } }) do
+    if m[1] == "demon" then x = x - 32 end -- in the place of "pet" (a class has only one of the two)
     local b = CreateFrame("Button", nil, f); b:SetSize(26, 26); b:SetPoint("TOPLEFT", x, -116); x = x + 32
     local ic = b:CreateTexture(nil, "ARTWORK"); ic:SetPoint("TOPLEFT", 3, -3); ic:SetPoint("BOTTOMRIGHT", -3, 3)
     ic:SetTexture(m[2]); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -474,7 +477,7 @@ local function getRow(f, i)
     if not (t and FLT.ShowOnMap) then return end
     local nm = FLT.Name and FLT.Name(t.name) or t.name
     FLT:ShowOnMap({ mapID = t.map, x = t.x, y = t.y, name = t.quest and string.format(L["%s (quest: %s)"], t.name, t.quest)
-      or string.format(t.pet and L["%s (Pet Trainer)"] or L["%s (Weapon Master)"], nm) })
+      or string.format(t.pet and L["%s (Pet Trainer)"] or t.demon and L["%s (Demon Trainer)"] or L["%s (Weapon Master)"], nm) })
   end)
   r:SetScript("OnEnter", function(self)
     if self.cq then
@@ -492,9 +495,10 @@ local function getRow(f, i)
     end
     if self.trainer then
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(FLT.Name and FLT.Name(self.trainer.name) or self.trainer.name, 1, 0.82, 0)
-      GameTooltip:AddLine(string.format(self.trainer.pet and L["Pet Trainer, %s"] or L["Weapon Master, %s"], FLT.ZoneName and FLT.ZoneName(self.trainer.city) or self.trainer.city), 1, 1, 1); GameTooltip:Show()
+      GameTooltip:AddLine(string.format(self.trainer.pet and L["Pet Trainer, %s"] or self.trainer.demon and L["Demon Trainer, %s"] or L["Weapon Master, %s"], FLT.ZoneName and FLT.ZoneName(self.trainer.city) or self.trainer.city), 1, 1, 1); GameTooltip:Show()
       return
     end
+    if self.gr then FLT._grimoireTip(self, self.gr); return end
     if self.pa then -- a Pet Trainer skill rank (no spell ID in our data)
       local a, rk = self.pa.a, self.pa.r
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L[a.name] .. "  " .. string.format(L["Rank %s"], rk.rank), 1, 0.82, 0)
@@ -814,6 +818,190 @@ local function refreshPet(f, c, own)
   else f.total:SetText(L["Nothing to learn at the trainer right now"]) end
 end
 
+-- Grimoires (6.8.0-beta2, user 02.12.2026: "die buecher fuer die warlock pets ... separat bitte mit eigenem icon"):
+-- warlocks only. The demon grimoires (Data/WarlockGrimoires.lua) by level like the pet training - your own: what your
+-- demons have not learned yet (read from the summoned demon, OneForAllCharDB.demonKnown) - then the demon trainers of
+-- your faction with a Map button.
+local function _demonWords() return N"Imp", N"Voidwalker", N"Succubus", N"Felhunter" end
+-- rank 1 that every demon knows from the start (tells which demon is out) and the warlock's summon spell
+local DEMON_BASE = { Imp = 3110, Voidwalker = 3716, Succubus = 7814, Felhunter = 19505 }
+local DEMON_SUMMON = { Imp = 688, Voidwalker = 697, Succubus = 712, Felhunter = 691 }
+local DEMON_ORDER = { "Imp", "Voidwalker", "Succubus", "Felhunter" }
+local function petKnows(id)
+  if not IsSpellKnown then return false end
+  local ok, v = pcall(IsSpellKnown, id, true)
+  return ok and v and true or false
+end
+-- the spell IDs of the demon that is out: its spellbook and its action bar (6.9.0-beta5, Discord puz0tron 04.12.: grimoires learned
+-- earlier stayed on the list and "Summon once: Imp, Voidwalker" stayed after summoning - the client calls only the highest rank
+-- "known", so asking for rank 1 (which told us the demon) or a lower rank said no)
+local petIds = {}
+local function readPetSpells()
+  wipe(petIds)
+  local SB = type(C_SpellBook) == "table" and C_SpellBook or nil
+  local bank = type(Enum) == "table" and type(Enum.SpellBookSpellBank) == "table" and Enum.SpellBookSpellBank.Pet or nil
+  local okN, n = pcall(function() return (SB and SB.HasPetSpells and SB.HasPetSpells()) or (HasPetSpells and HasPetSpells()) or 0 end)
+  n = okN and tonumber(n) or 0
+  for i = 1, n do
+    local id
+    if SB and SB.GetSpellBookItemInfo and bank then
+      local ok, info = pcall(SB.GetSpellBookItemInfo, i, bank)
+      if ok and type(info) == "table" then id = info.spellID or (info.actionID and info.actionID % 0x1000000) end
+    elseif GetSpellBookItemInfo then
+      local ok, _, sid = pcall(GetSpellBookItemInfo, i, "pet")
+      if ok and type(sid) == "number" then id = sid % 0x1000000 end
+    end
+    if type(id) == "number" then petIds[id] = true end
+  end
+  if GetPetActionInfo then
+    for i = 1, tonumber(NUM_PET_ACTION_SLOTS) or 10 do
+      local ok, _, _, _, _, _, _, sid = pcall(GetPetActionInfo, i)
+      if ok and type(sid) == "number" then petIds[sid] = true end
+    end
+  end
+end
+-- what the summoned demon knows, kept per character (each demon only while it is out)
+local function scanDemon()
+  local db = OneForAllCharDB
+  if type(db) ~= "table" or not FLT.WARLOCK_GRIMOIRES then return end
+  db.demonKnown, db.demonSeen = db.demonKnown or {}, db.demonSeen or {}
+  readPetSpells()
+  local function has(id) return petIds[id] or petKnows(id) end
+  -- which demon: its rank 1 spell, or any of its grimoire spells (a higher rank replaced rank 1)
+  local seen
+  for demon, id in pairs(DEMON_BASE) do if has(id) then seen = demon end end
+  if not seen then
+    for _, e in ipairs(FLT.WARLOCK_GRIMOIRES) do if has(e.spell) then seen = e.demon; break end end
+  end
+  if not seen then return end
+  db.demonSeen[seen] = true
+  for _, e in ipairs(FLT.WARLOCK_GRIMOIRES) do
+    if e.demon == seen and not db.demonKnown[e.spell] and has(e.spell) then db.demonKnown[e.spell] = true end
+  end
+end
+FLT._scanDemon = scanDemon -- test hook
+local function sideOf() return UnitFactionGroup and UnitFactionGroup("player") == "Horde" and "H" or "A" end
+
+function FLT._grimoireTip(owner, e)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  if not (GameTooltip.SetItemByID and pcall(GameTooltip.SetItemByID, GameTooltip, e.item)) then GameTooltip:SetText(spellName(e.spell) or e.name) end
+  GameTooltip:AddLine(" ")
+  GameTooltip:AddLine(string.format(L["Teaches your %s. From level %d."], L[e.demon], e.lvl), 1, 0.82, 0, true)
+  local side, names = sideOf(), {}
+  for _, i in ipairs(e.v or {}) do
+    local t = FLT.DEMON_TRAINERS and FLT.DEMON_TRAINERS[i]
+    if t and t.side:find(side, 1, true) then names[#names + 1] = (FLT.Name and FLT.Name(t.name) or t.name) .. " (" .. (FLT.ZoneName and FLT.ZoneName(t.city) or t.city) .. ")" end
+  end
+  if #names > 0 then GameTooltip:AddLine(string.format(L["Sold by: %s"], table.concat(names, ", ")), 1, 1, 1, true) end
+  local db = type(OneForAllCharDB) == "table" and OneForAllCharDB or {}
+  if e.own and not (db.demonSeen or {})[e.demon] then
+    GameTooltip:AddLine(string.format(L["Summon your %s once so OneForAll knows what it has learned."], L[e.demon]), 0.65, 0.85, 1, true)
+  end
+  GameTooltip:Show()
+end
+
+local function refreshDemon(f, c, own)
+  local level = UnitLevel and UnitLevel("player") or 1
+  local db = type(OneForAllCharDB) == "table" and OneForAllCharDB or {}
+  local known = own and db.demonKnown or {}
+  -- a known rank means the lower ranks are known too
+  local top = {}
+  for _, e in ipairs(FLT.WARLOCK_GRIMOIRES or {}) do
+    if known[e.spell] and e.rank > (top[e.name] or -1) then top[e.name] = e.rank end
+  end
+  local list = {}
+  for _, e in ipairs(FLT.WARLOCK_GRIMOIRES or {}) do -- (sorted by level in the data file)
+    if not (top[e.name] and e.rank <= top[e.name]) then e.own = own; list[#list + 1] = e end
+  end
+  local y, ri, hi, lastGroup, stripe = 0, 0, 0, nil, 0
+  local nowCount, nowCost = 0, 0
+  local function head(text, r, g, b)
+    hi = hi + 1
+    if hi > 1 then y = y - 6 end
+    local h = getHead(f, hi)
+    h:ClearAllPoints(); h:SetPoint("TOPLEFT", 0, y); y = y - HEAD_H - 2
+    h.text:SetText(text); h.text:SetTextColor(r, g, b); h.right:SetText(""); h:Show()
+    stripe = 0
+  end
+  local function nextRow()
+    ri = ri + 1; stripe = stripe + 1
+    local row = getRow(f, ri)
+    row:ClearAllPoints(); row:SetPoint("TOPLEFT", 0, y); y = y - ROW_H
+    row.bg:SetAlpha(stripe % 2 == 1 and 1 or 0)
+    row.id, row.questName, row.talent = nil, nil, nil
+    row.quest:Hide()
+    return row
+  end
+  -- your own demons you have but never summoned since: their ranks are not known yet
+  if own then
+    local miss = {}
+    for _, d in ipairs(DEMON_ORDER) do
+      if not (db.demonSeen or {})[d] and knowsSpell(DEMON_SUMMON[d]) then miss[#miss + 1] = L[d] end
+    end
+    if #miss > 0 then head(string.format(L["Summon once: %s"], table.concat(miss, ", ")), 0.65, 0.85, 1) end
+  end
+  for _, e in ipairs(list) do
+    local group = (own and e.lvl <= level) and "now" or e.lvl
+    if group ~= lastGroup then
+      lastGroup = group
+      if group == "now" then head(L["Available now"], 0.45, 1.00, 0.50)
+      else head(string.format(L["Level %s"], e.lvl), FLT.SkinC(1, 0.84, 0.30)) end
+    end
+    local row = nextRow()
+    row.label, row.gr = e.name, e
+    local rk = e.rank > 0 and ("   |cff9d9d9d" .. string.format(L["Rank %s"], e.rank) .. "|r") or ""
+    row.name:SetText((spellName(e.spell) or e.name) .. rk .. "   |cffa38ad6" .. L[e.demon] .. "|r")
+    if group == "now" or not own then row.name:SetTextColor(1, 1, 1) else row.name:SetTextColor(0.80, 0.78, 0.72) end
+    row.icon:SetTexture(spellIcon(e.spell))
+    row.cost:SetText(money(e.cost))
+    if group == "now" then nowCount = nowCount + 1; nowCost = nowCost + e.cost end
+    row:Show()
+  end
+  if #list == 0 then head(L["Nothing left to learn"], 0.75, 0.75, 0.75) end
+  -- the demon trainers of your faction; those outside the capitals sell the grimoires of some demons only
+  local side, first = sideOf(), true
+  local sells = {}
+  for _, e in ipairs(FLT.WARLOCK_GRIMOIRES or {}) do
+    for _, i in ipairs(e.v or {}) do sells[i] = sells[i] or {}; sells[i][e.demon] = true end
+  end
+  for i, t in ipairs(FLT.DEMON_TRAINERS or {}) do
+    if t.side:find(side, 1, true) then
+      if first then first = false; head(L["Demon trainers of your faction"], FLT.SkinC(1, 0.84, 0.30)) end
+      local row = nextRow()
+      t.demon = true
+      row.label, row.trainer = t.name, t
+      local only = {}
+      for _, d in ipairs(DEMON_ORDER) do if (sells[i] or {})[d] then only[#only + 1] = L[d] end end
+      local note = (#only > 0 and #only < #DEMON_ORDER) and ("  |cffa38ad6" .. string.format(L["(%s only)"], table.concat(only, ", ")) .. "|r") or ""
+      row.name:SetText((FLT.Name and FLT.Name(t.name) or t.name) .. "   |cff9d9d9d" .. (FLT.ZoneName and FLT.ZoneName(t.city) or t.city) .. "|r" .. note)
+      row.name:SetTextColor(1, 1, 1)
+      row.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_06")
+      row.cost:SetText(""); row.map.trainer = t; row.map:Show()
+      row:Show()
+    end
+  end
+  f.child:SetHeight(math.max(10, -y + 4))
+  if not own then f.total:SetText(string.format(L["%d grimoires"], #list))
+  elseif nowCount > 0 then f.total:SetText(string.format(L["Available now: %d  |  Cost: %s%s"], nowCount, money(nowCost), ""))
+  else f.total:SetText(L["Nothing to buy at the demon trainer right now"]) end
+end
+
+-- read the summoned demon when it comes out or learns something (warlocks only, once a moment after a burst)
+if myToken == "WARLOCK" then
+  local dev, pending = CreateFrame("Frame"), false
+  for _, e in ipairs({ "UNIT_PET", "PET_BAR_UPDATE" }) do pcall(dev.RegisterEvent, dev, e) end
+  dev:SetScript("OnEvent", function(_, event, unit)
+    if event == "UNIT_PET" and unit ~= "player" then return end
+    if pending then return end
+    pending = true
+    C_Timer.After(1, function()
+      pending = false
+      scanDemon()
+      if viewMode == "demon" and frame and frame:IsShown() then FLT.RefreshTrainerSpells() end
+    end)
+  end)
+end
+
 function FLT.RefreshTrainerSpells()
   local f = frame
   if not f or not f:IsShown() then return end
@@ -828,13 +1016,15 @@ function FLT.RefreshTrainerSpells()
   end
   -- Pet training only for hunters: picking another class goes back to the spells
   if viewMode == "pet" and c.token ~= "HUNTER" then viewMode = "spells" end
+  if viewMode == "demon" and c.token ~= "WARLOCK" then viewMode = "spells" end
   if f.modeButtons.pet then f.modeButtons.pet:SetShown(c.token == "HUNTER") end
+  if f.modeButtons.demon then f.modeButtons.demon:SetShown(c.token == "WARLOCK") end
   for key, btn in pairs(f.modeButtons or {}) do
     local on = key == viewMode
     btn.icon:SetAlpha(on and 1 or 0.6); FLT.Desat(btn.icon, not on)
     if on then btn.ring:SetVertexColor(FLT.SkinC(1, 0.84, 0.36, 1)) else btn.ring:SetVertexColor(FLT.SkinC(0.55, 0.42, 0.22, 1)) end
   end
-  for _, row in ipairs(f.rows) do row:Hide(); row.trainer, row.cq, row.pa = nil, nil, nil; row.map:Hide(); row.map.trainer = nil; row.chain:Hide(); row.cost:ClearAllPoints(); row.cost:SetPoint("RIGHT", -10, 0); row.name:SetWidth(290) end
+  for _, row in ipairs(f.rows) do row:Hide(); row.trainer, row.cq, row.pa, row.gr = nil, nil, nil, nil; row.map:Hide(); row.map.trainer = nil; row.chain:Hide(); row.cost:ClearAllPoints(); row.cost:SetPoint("RIGHT", -10, 0); row.name:SetWidth(290) end
   for _, h in ipairs(f.heads) do h:Hide() end
   if viewMode == "quests" then
     local own = c.id == myClass
@@ -851,6 +1041,14 @@ function FLT.RefreshTrainerSpells()
       or L["Open Beast Training once so OneForAll knows your ranks"]) or L["What the pet trainers teach, and where (your faction)"])
     f.legend:Hide()
     refreshPet(f, c, own)
+    return
+  end
+  if viewMode == "demon" then
+    local own = c.id == myClass
+    f.title:SetText(L["Grimoires"])
+    f.sub:SetText(own and L["What your demons can still learn, and where (your faction)"] or L["The demon grimoires, and where (your faction)"])
+    f.legend:Hide()
+    refreshDemon(f, c, own)
     return
   end
   if viewMode == "weapons" then

@@ -28,16 +28,35 @@ local function frames()
   return list
 end
 
+-- With the game's Gamepad UI the chat is only made invisible (alpha 0), never hidden (6.9.0-beta19, Discord oftiel / samuraijack42 /
+-- theroboto "Conflict when using Gamepad Interface"): a chat window's OnHide and its input line losing focus call the game's
+-- GamepadMode.FrameControlsManager (FloatingChatFrame.lua ClearGamepadFocus -> FrameHidden -> binding sets -> the active action bar).
+-- Hidden from addon code, all of that ran tainted by OneForAll and the pad's buttons were blocked until /reload
+-- ("SetPreferredGamepadInteractTarget()", "SetActiveActionBar()"). Invisible windows still take the mouse.
+local function padUI()
+  local ok, on = pcall(function() return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() end)
+  if ok and on then return true end
+  return (FLT.PadActive and FLT.PadActive()) and true or false
+end
+local alphaOf = {} -- [frame] = its alpha before we made it invisible
 local function setHidden(on)
   if on == hidden then return end
   hidden = on
   byAuto = false
   if on then
-    wipe(saved)
-    for _, f in ipairs(frames()) do if f:IsShown() then saved[#saved + 1] = f; f:Hide() end end
+    wipe(saved); wipe(alphaOf)
+    local soft = padUI()
+    for _, f in ipairs(frames()) do
+      if f:IsShown() then
+        saved[#saved + 1] = f
+        if soft then alphaOf[f] = f:GetAlpha() or 1; f:SetAlpha(0) else f:Hide() end
+      end
+    end
   else
-    for _, f in ipairs(saved) do f:Show() end -- only what was shown before
-    wipe(saved)
+    for _, f in ipairs(saved) do -- only what was shown before
+      if alphaOf[f] then f:SetAlpha(alphaOf[f]) else f:Show() end
+    end
+    wipe(saved); wipe(alphaOf)
   end
   if button then button.icon:SetDesaturated(on) end
 end

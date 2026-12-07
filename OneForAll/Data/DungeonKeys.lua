@@ -113,7 +113,18 @@ FLT.DUNGEON_KEYS = {
       },
     },
   },
-  ["Stratholme"] = {
+  ["Stratholme: Living"] = {
+    {
+      item = 12382,
+      name = "Key to the City",
+      required = false,
+      summary = "Opens the gates between the two halves of Stratholme. Both gates can be entered without it.",
+      steps = {
+        { name = "Magistrate Barthilas", pickup = "Inside Stratholme", objective = "Drops from Magistrate Barthilas behind the service gate." },
+      },
+    },
+  },
+  ["Stratholme: Undead"] = {
     {
       item = 12382,
       name = "Key to the City",

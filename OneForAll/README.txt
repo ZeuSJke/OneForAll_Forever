@@ -72,6 +72,202 @@ and add the file to OneForAll.toc before UI\MainFrame.lua.
 Changelog (newest first)
 ========================
 
+6.11.0 - Gear Sets, Gear Planner search over all gear, BiS enchants, Tarnished Undermine Reals
+==============================================================================================
+New
+- Armory > Gear Sets: your own gear sets. Each set has a name, an icon and one spec; point at a slot of the character to pick
+  one of your items for it (a slot left empty stays empty). "Equip" puts the set on (it repeats by itself until rings and
+  trinkets are on), "Fill with equipped" takes what you wear, "Save" pulses while there are unsaved changes. A red rim marks
+  a slot you own a better item for. The game's equipment manager is not used.
+- Gear sets in tooltips and bags: the spec you play is compared with what you wear (green arrow), every other spec with its
+  gear set (blue arrow, the line names the set). An item that is an upgrade for both shows both arrows. A yellow shield at
+  the bottom left marks bag items that belong to a set (also in Baganator). An empty slot always counts as an upgrade.
+- Switch sets on the info bar (new element "Gear Sets", the list names each set's spec) or with the new chat command
+  "/ofa set <name>" for macros ("/ofa set" alone lists your sets). Equipping a set also picks its spec for the Gear Value
+  (Quality of Life > Tools > Gear Value, on by default).
+- Gear Planner: the search finds every piece of gear in the game, not only items OneForAll has a source for; it looks in the
+  selected slot first. Items without a source are marked "no source in OneForAll".
+- Gear Planner > BiS List: under each slot's items the enchant wowtbc.gg names for it (enchants, arcanums, armor kits,
+  scopes) with its effect, where it comes from, the button to its recipe and a wishlist star.
+- Gear Planner: a new head with your character's face (click it to plan for another character), name, level and spec; a row
+  with your attributes under the character; the list buttons are tabs now. The "Compare with a gear set" entry of the spec
+  menu compares with one of your sets. Thanks to ScaryLarryGames for the patch.
+- Quality of Life > Tooltips > BiS lists: "Only my class" and "Only my spec" (both off).
+- Tarnished Undermine Reals: Armory > Reputation lists what Pix Xizzix in Booty Bay sells for them (his gear also shows in
+  the Gear Planner with "42 / 75 Reals"); the dungeon tracker and Dungeons & Raids > Bosses show which boss still gives a
+  Real today; new info bar element with your Reals.
+- Noteworthy changes: a drop-down at the top right of the window lists the versions that had news (the newest in green, up
+  to ten), to read older news again.
+- A winter banner at the top of the window from 1 December to 6 January (Settings > Banner > "Seasonal banner", on by default).
+- Title bar: the Discord button is a heart now and opens "Community and support" with the Ko-fi and the Discord link.
+Changed
+- Stratholme is two dungeons now, "Stratholme: Living" and "Stratholme: Undead", each with its own map, bosses, quests and
+  tracker runs.
+- Dungeons & Raids > Quests: the eye also hides quests that need a profession you do not have or another class. The
+  Blacksmithing quests of Stratholme and Lower Blackrock Spire and Quel'Serrar (warriors and paladins) carry that requirement.
+- Professions: the views of a profession and of Merchant's Favor are tabs.
+- Quality of Life: the Gear Value options are a tool under Tools now.
+- Data: QuestieDB of 7 December 2026, the BiS lists of wowtbc.gg of 7 December 2026.
+Fixed
+- Buff reminder: Frost Armor, Ice Armor and Mage Armor count as one buff.
+- Grey items are valued at their sell price (bag full helper, loot feed).
+- The druid flight masters of Moonglade are no longer shown as "not learned".
+- Herbalism is recognised in the Spanish, French and Portuguese clients.
+- Dungeons & Raids > Bosses: "Rare" / "Optional" stays on a boss's line after a click.
+- Info bar > Profession cooldowns: a Salt Shaker in the bank no longer shows "Ready" while it is on cooldown.
+- Gear Planner: a caught error after a search is gone.
+
+6.10.0 - Plugins and API for other addons, Data Broker on the info bar, buff reminder, Skill-Up guide
+=====================================================================================================
+New
+- New tab "3rd party plugins" (the jigsaw symbol at the end of the tab bar): other addons can add their own pages to
+  OneForAll there; every page is a small card in the list on the left. It can be hidden under Settings > Shown tabs.
+- API for addon authors (OneForAll_API, described in API.md in the addon folder): add a page to the plugins tab - your own,
+  or a settings page OneForAll draws from rows you describe (switch, slider, drop-down, colour, button) -, put an element on
+  the info bar (with its own right-click menu), read OneForAll's BiS lists, recipe database and options (copies, read only;
+  nothing personal), hear when the wishlist or the shown tab changes, and open OneForAll's tabs or a dungeon's page.
+- Info bar: the elements other addons offer through LibDataBroker (the ones Titan Panel, Bazooka or ChocolateBar show) can
+  be put on the bar. The right-click menu has a new list "Other addons"; a chosen one shows its icon, text and its own
+  tooltip, and every click on it goes to that addon. Nothing changes unless you tick one.
+- Buff reminder: buffs that replace each other count as one - Arcane Intellect / Arcane Brilliance, Power Word: Fortitude /
+  Prayer of Fortitude, Divine Spirit / Prayer of Spirit, Shadow Protection / its Prayer, Mark / Gift of the Wild, the
+  Blessings and Greater Blessings, Demon Skin / Demon Armor, Frost Armor / Ice Armor. With one of them on you the other is
+  not reported as run out; if you watch both, one card is shown (the group buff while you are in a group).
+- Buff reminder: "Watched buffs" opens a small list. For every buff you choose where it reminds you - World, Dungeon, Raid,
+  PvP (all on unless you change it) - and remove it with the X.
+- Skill-Up guide: while you craft several items in a row, the current step shows the crafts and the time left
+  ("100%  35 left - 4:39"), and "Craft all" stops as soon as the step's skill is reached.
+- Profession cooldowns (alert, info bar, Characters): the leatherworkers' Salt Shaker (about 3 days) is tracked like a
+  transmute while the character has the item.
+- Dungeons & Raids > Quests: quests that start inside the dungeon carry the dungeon entrance icon.
+- Skill-Up Helper for Mining: "What you can gather" also shows the Rich Thorium Vein (skill 275).
+Changed
+- Settings moved: the gear is now a button at the top right of the window, left of Discord. A second click goes back to
+  the tab you came from.
+- "Your position on the dungeon map" is taken out of OneForAll: since Blizzard's game update of 5 December 2026 addons can
+  no longer find your position inside dungeons. The arrow, the bright floor you are on (also City of Dalaran's floors) and
+  "Show own position" in the dungeon map's cog menu are gone; the switch in Quality of Life is greyed out with a note. The
+  dungeon map itself, its bosses, the path and the smaller dungeon map work as before.
+Fixed
+- Skill-Up guide: in WoW Forever a higher trainer sends you away until your skill is high enough for the rank he teaches
+  (Journeyman trainers from 50, Expert from 125, Artisan from 200). The guide no longer plans a recipe before one of its
+  trainers teaches you and only names trainers who open their window at that skill; a recipe whose learn level WoW Forever
+  lowered (Hillman's Shoulders, now 105) is named with the lower trainers who teach it. "Recalculate" plans a kept route anew.
+- "Time left while crafting": the text over the cast bar ("22 left - 0:36") did not appear in the WoW Forever client.
+- Profit: an error when you hovered a recipe that needs a specialization (Stormshroud Gloves ...); its tooltip names the
+  specialization now.
+- Noteworthy changes: plugins and API, other addons on the info bar, the buff reminder, the dungeon position (shown once).
+- "New" marks: the ones of 6.9.0 are gone.
+
+6.9.0 - Boat and zeppelin times, flight masters learned, cooldown choice, many fixes
+====================================================================================
+New
+- Boat and zeppelin times: stand at a ship dock, zeppelin tower or airship dock and a small window shows when the
+  vessel arrives and leaves, counting down (Popups > "Boat and zeppelin timer", on). The world map tooltip of docks, towers
+  and the Deeprun Tram shows the same times, and a click on a dock switches the map to where it goes. The times are worked
+  out from the server clock and each vessel's fixed loop (estimates; loop data: Azeroth Tripview by Cloverdev, GPL-3.0).
+- Map Landmarks: flight masters your character has not learned yet are red on the world map and say so in their tooltip
+  (learned whenever you open a flight map). "Flight masters on the continent map" (on) shows them zoomed out too, and
+  "Flight master reminder" (on) tells you once per zone when you enter a zone whose flight master you lack - not while
+  riding a flight path.
+- Profession cooldowns: choose which ones are tracked (click the info bar element or "Choose..." at Popups > "Profession
+  cooldown alert") - untracked ones are left out of the alert, the info bar and Characters. "Profession cooldown alert"
+  (on): a chat line and a message on screen when a cooldown of one of your characters is ready.
+- Recipes of a specialization (Elemental / Dragonscale / Tribal Leatherworking, Gnomish / Goblin Engineering, Armorsmith /
+  Weaponsmith and the weapon masters) carry its name in the recipe list and in Profit - gold when you have it, red when not.
+- Tooltips > "Skill needed on herbs and ore" (on): the tooltip of a herb or ore vein in the world shows the skill it
+  needs and yours. (Not on the minimap - the game does not let addons read that tooltip.)
+- Tooltips > "Disenchant materials" (off): which dust, essences and shards an item can give, with chance and amount.
+- Popups > "Time left while crafting" (on): "12 left - 0:36" above the cast bar while crafting several.
+- Info bar: new element "XP per hour" with the time to the next level.
+- Loot feed > "Size": a slider from 60 % to 200 %.
+- Quests > "Only while holding Shift" (off): quests are accepted and turned in on their own only while Shift is held.
+- World Map > "See-through map while moving" (off) with a slider.
+- Cheap Upgrades: the price line also shows what a vendor gives back and the net cost.
+- Gear Planner (and the auction house OFA tab's filter): new source "Reputation rewards".
+- Dire Maul North: the Gordok Tribute is back as an optional entry with its loot.
+- Gear Value: stat weights from Geared Forever 1.3.1 (was 1.2). Hunters: "Improves your chance to hit with ranged
+  weapons" now counts as hit (English, German, French and Spanish clients).
+
+Fixed
+- Crafting List: the "-", "+" and remove buttons of a planned recipe are back (missing since 6.8.0).
+- An error at the start of a fight ("attempt to compare local 'start' (a secret number value)", info bar cooldowns).
+- Professions: no more stutter with every craft while the profession window is open.
+- Gamepad UI: "Hide chat" makes the chat invisible instead of hiding it - hiding it blocked the pad's buttons until /reload.
+- With SexyMap the OneForAll minimap button stays where you dragged it after a reload.
+- Clicking a zone transition on the world map in combat no longer causes a "protected function" error.
+- Auction house: the OFA tab could become thousands of pixels wide next to TSM.
+- Characters: characters sharing a first name could show another one's surname.
+- Warlock grimoires: demons with higher spell ranks were not recognised.
+- Gear Planner: polearms are no longer suggested below level 20. Class colors: an enemy player's target frame on a
+  battleground no longer keeps the color of the target before. Shift now shows the item comparison in OneForAll tooltips
+  with "Disable automatic compare tooltip" on.
+
+Data
+- QuestieDB, BiS lists (wowtbc.gg), recipes (reagents of four recipes) and talent data brought up to date.
+
+6.8.1 - Tools tiles, Minimap entry, auction house tab and minimap bar improvements, cooldown fixes
+=================================================================================================
+New
+- Quality of Life > Tools at the bottom of the list: Info bar, Restock at merchants, Bags full helper, Loot feed, Dungeon tracker,
+  Check low spell ranks and Buff reminder as tiles - each with its icon, a line about it and its switch in the corner (the mouse
+  shows the full name). Click a tile for that tool's options alone; the arrow at the top left goes back. The search still finds
+  every option. The Dungeon tracker has a "Settings" button for its settings window, also when it is not on screen.
+- Quality of Life: "Minimap" has its own entry in the list, under World Map (logo, button bar, square minimap).
+- Minimap button bar: Shift + Alt + drag sorts the buttons (the order is kept). Dropped outside the bar, a button goes back to the
+  minimap and stays there; Quality of Life > Minimap > "Kept on the minimap" puts it back into the bar.
+- Auction house > OFA tab: the slot list takes several slots at once ("All slots" clears them).
+- Auction house > OFA tab: an X on a character (mouse on it) takes him off the list - until he logs in again or for good. The grey
+  line "Deleted characters (n)" under the list brings one back. The Gear Planner's character choice follows the same list.
+- Characters: a small Zzz on a character who logged out resting (inn or city); the profession cooldown mark lists all cooldowns of
+  that character in its tooltip.
+- Profession cooldowns: the shared transmute cooldown shows the transmute's name ("Transmute: Arcanite") - the last one crafted, or
+  the only one of them the character knows.
+
+Fixed
+- Profession cooldowns (info bar, Profit page) and the hearthstone: a cooldown that began before the computer was started showed
+  about 49 days too much (e.g. "Transmute 51d 3h" instead of 1 day 10 hours).
+- Auction house > OFA tab: the list no longer flickers during a scan - it stays empty and comes back when the scan is done.
+- Characters: a character who logged out in an inn right after walking in showed "out in the world".
+- Thanks for buffs: an own text (/emote ...) caused "ADDON_ACTION_BLOCKED ... SendChatMessage" - the game lets addons write in the
+  chat only on a key press. /thank is sent instead; other emotes (/hello, /bow ...) work as before.
+
+6.8.0 - Attunements, warlock grimoires, cooldowns on the Profit page
+====================================================================
+New
+- Dungeons & Raids > Attunements: every key and attunement (Onyxia's Drakefire Amulet, Dalaran Sewer Key, Skeleton Key, Scarlet
+  Key, Shadowforge Key, Crescent Key ...) in the side list with your progress, and its steps as a flow chart - done green, in your
+  quest log blue, your next step gold, numbered, boss steps with the boss's portrait, the dungeon's picture behind the name. The
+  card on the right shows the picked step: where it starts, where to turn it in, the objective, with Map buttons. Guild members
+  with OneForAll share their progress: a number on the step where they stand, and who already has the key.
+  A dungeon's Key page has a "Go to Attunements" button that opens that key's chart.
+- Trainer window: warlocks get a "Grimoires" view - every demon grimoire by level with ability, rank, demon, price and who sells
+  it for your faction, and the demon trainers with a Map button. What your demons know is read when you summon them.
+- Professions > Profit: recipes on cooldown for this character (transmutes, Mooncloth ...) show the time left. Iron to Gold and
+  Mithril to Truesilver have their own one-hour cooldown; only Arcanite, the elemental transmutes and Refined Scale of Onyxia
+  share one (also in the Profession cooldowns of the info bar).
+- Quality of Life: "Tooltip at the mouse" has two new switches, "Not in combat" and "Don't fade"; "Quest marks on nameplates"
+  has "Only my own objectives" (in a group, leave out what party members still need). All off.
+
+Improved and fixed
+- Restock at merchants is much faster (1500 arrows in about two seconds), buys exactly the amount still missing and no longer
+  stops after the first part of a bundle.
+- Skill-Up Helper: below skill 200 it no longer sends you to the trainers who teach Artisan; recipes that need a Sewing Machine
+  or an Iron Oven and patterns sold for Carved Centaur Totems are no longer planned; Stringy Wolf Meat and a few other items are
+  no longer listed as vendor items; materials of characters on the other rule set's world no longer count.
+- Crafting List: for recipes that make several items (ammunition) the amount and + / - count crafts.
+- Dungeon quests: four quests showed too high a required level; a lead-in quest whose follow-up is already in your log shows as
+  no longer available.
+- Characters: the gold of the character you play is the amount in your bags right now; gold is saved also with the info bar off.
+- Minimap button collector: no more "stack overflow" error with thousands of map pins; LibDBIcon buttons are found even when they
+  no longer sit on the minimap.
+- The Data Broker launcher (Titan Panel, Bazooka, ChocolateBar ...) is there whenever such a bar is installed, not only with
+  Leatrix Plus.
+- Window opacity is applied again each time the window opens.
+- Data: QuestieDB of 03.12.2026 (quest icons, quest items, rewards, reagent sources, pet spawns, names), the newest BiS lists and
+  hunter pet teachers; Inlaid Mithril Cylinder learnable at Blacksmithing 200; the book "Magma or Lava?" in Blackrock Mountain;
+  the flight master Bluebell in Mount Hyjal.
+
 6.7.1 - OFA tab without Auctionator / TSM
 =========================================
 - The OFA tab did not show in the auction house for players without Auctionator or TradeSkillMaster ("Cannot anchor to
@@ -181,7 +377,7 @@ Fixes
   Skill-Up Helper "Buy" buttons buy whole packs.
 - Check low spell ranks: no more false popup at login; "Update all" counts right.
 - Dungeon tracker: a boss seen alive again after an unnoticed reset starts a new run; boss loot keeps its quality colour.
-- Your position in dungeons: works in dungeons high above the flight masters (Hall of Thanes).
+- Your position in dungeons: works in the Hall of Thanes.
 - Error "QoL.lua: invalid capture index" on German and other clients with the loot feed.
 - Disenchant value no longer flickers; Skyborne Ley Lines keep their own switch per race; Gear Planner suggestions only from your
   faction; Dungeon Sets 1 and 2 belong to one class each; librams, idols and totems in the planner's ranged slot.
@@ -192,11 +388,9 @@ Fixes
 ==========================================================
 Dungeon map
 - Your position inside dungeons: press M in a dungeon and a small dungeon map opens with an arrow that shows where you are and
-  where you look (on by default). The game hides your position there; OneForAll works it out from the distances the navigation
-  arrow gives to a few flight masters around the dungeon, and the view from where it puts them on the screen (when none is in
-  front of you, the arrow follows the way you walk). The floor you are on stays bright, the floors above and below are dimmed
-  (room heights from Forever Simple World Map by Tarolg, with his agreement). While the map is open the navigation arrow cannot
-  show your quest or waypoint; both come back when it closes. /ofa dpos shows what it measures, for reports.
+  where you look (on by default). The floor you are on stays bright, the floors above and below are dimmed (room heights from
+  Forever Simple World Map by Tarolg, with his agreement). (Taken out again in 6.10.0 after Blizzard's game update of
+  5 December 2026.)
 - New Quality of Life option "Smaller dungeon map" (World Map > Dungeons, on by default): M in a dungeon opens only the map
   in its own small window - drag it by its title, size it at the corner (both kept); it stays open while you play until you close
   it or leave the dungeon. A boss click opens its loot in OneForAll.

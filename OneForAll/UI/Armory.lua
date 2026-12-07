@@ -909,13 +909,15 @@ local function createArmoryPanel(parent)
     for _, h in ipairs(facHeads) do h:Hide() end
     local y, nr, nh, lastHead = -2, 0, 0, nil
     local list = {}
+    -- 6.11.0: Pix Xizzix's rewards for Tarnished Undermine Reals lead the list (Reals.lua; not on the PvP page)
+    if current ~= "pvp" and FLT.Reals then list[1] = FLT.Reals.Faction() end
     for _, f in ipairs(FLT.ARMORY_REPUTATION or {}) do if factionVisible(f) then list[#list + 1] = f end end
     local sel
     for _, f in ipairs(list) do if f.id == selectedFaction then sel = f end end
     sel = sel or list[1]
     if sel then selectedFaction = sel.id end
     for _, f in ipairs(list) do
-      local head = f.st == 0 and L["Not in Forever yet"] or L["Factions"]
+      local head = f.reals and L["Tokens"] or f.st == 0 and L["Not in Forever yet"] or L["Factions"]
       if head ~= lastHead then
         nh = nh + 1; local h = facHead(nh); h:ClearAllPoints(); h:SetPoint("TOPLEFT", 0, y); h:Show(); y = y - 24
         h.text:SetText(head); lastHead = head
@@ -923,10 +925,15 @@ local function createArmoryPanel(parent)
       nr = nr + 1
       local r = facRow(nr); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, y); r:Show(); y = y - 41
       r.f = f
+      if f.reals then
+        r.name:SetText(itemName(FLT.Reals.ITEM, "Tarnished Undermine Real")); r.name:SetTextColor(FLT.TextC(unpack(TEXT)))
+        r.sub:SetText(string.format(L["%s  ·  %d rewards"], string.format(L["You have %d"], FLT.Reals.Count()), #f.i))
+      else
       r.name:SetText(factionName(f, select(4, standing(f.id))))
       if f.st == 0 then r.name:SetTextColor(FLT.TextC(unpack(DIM))) else r.name:SetTextColor(FLT.TextC(unpack(TEXT))) end
       local stid = standing(f.id)
       r.sub:SetText(string.format(L["%s  ·  %d rewards"], standingLabel(stid), #f.i))
+      end
       r.card:SetSelected(f == sel)
     end
     rsf.child:SetHeight(math.max(1, -y))
@@ -1014,9 +1021,17 @@ local function createArmoryPanel(parent)
 
   renderFaction = function(f)
     lastFaction = f
-    local stid, val, max, cname = standing(f.id)
-    fTitle:SetText(factionName(f, cname))
-    if f.st == 0 then
+    -- a token vendor (Tarnished Undermine Reals, 6.11.0): how many you have in the place of the standing, the prices in the place of
+    -- the ranks (0 = not read at the merchant yet)
+    local reals = f.reals and FLT.Reals
+    local have = reals and reals.Count() or 0
+    local stid, val, max, cname
+    if not reals then stid, val, max, cname = standing(f.id) end
+    fTitle:SetText(reals and itemName(reals.ITEM, "Tarnished Undermine Real") or factionName(f, cname))
+    if reals then
+      fStanding:SetText(string.format(L["You have %d (bags and bank)"], have) .. "  " .. FLT.DOT .. "  " .. string.format(L["%d looted today"], reals.Today()))
+      fStanding:SetTextColor(FLT.TextC(unpack(TEXT)))
+    elseif f.st == 0 then
       fStanding:SetText(L["Not in Forever yet: the content of this faction is not part of WoW Forever yet."])
       fStanding:SetTextColor(FLT.TextC(unpack(STATUS[0].c)))
     else
@@ -1083,7 +1098,12 @@ local function createArmoryPanel(parent)
         y = y - 32 - (nb > 1 and 6 or 0)
         local rc = RANK_COLOR[it[6]] or TEXT
         h.text:SetText(RANK_LABEL[it[6]] and L[RANK_LABEL[it[6]]] or "?"); h.text:SetTextColor(rc[1], rc[2], rc[3])
-        if f.st == 0 then h.right:SetText("")
+        if reals then
+          h.text:SetText(it[6] > 0 and string.format(L["%d Reals"], it[6]) or L["Price not read yet"]); h.text:SetTextColor(1, 0.82, 0.25)
+          if it[6] == 0 then h.right:SetText("|cff9d9d9d" .. L["Open Pix Xizzix's window once"] .. "|r")
+          elseif have >= it[6] then h.right:SetText("|cff66dd66" .. L["You can buy these"] .. "|r")
+          else h.right:SetText("|cff9d9d9d" .. string.format(L["%d more"], it[6] - have) .. "|r") end
+        elseif f.st == 0 then h.right:SetText("")
         elseif rankReached(it[6], stid) then h.right:SetText("|cff66dd66" .. L["Reached - you can buy these"] .. "|r")
         else h.right:SetText("|cff9d9d9d" .. L["Not reached yet"] .. "|r") end
       end
@@ -1097,6 +1117,7 @@ local function createArmoryPanel(parent)
         if it[9] and #it[9] > 0 then kindText = kindText .. "  " .. FLT.DOT .. "  " .. string.format(L["%d variants"], #it[9] + 1) end
         r.sub:SetText(kindText)
         local reached = rankReached(it[6], stid)
+        if reals then reached = it[6] == 0 or have >= it[6] end
         FLT.Desat(r.icon, not reached); r.icon:SetAlpha(reached and 1 or 0.6)
         r.star:SetItem(it[1])
         local own = ownedWhere(it[1])
@@ -1106,10 +1127,14 @@ local function createArmoryPanel(parent)
     end
     if n == 0 then y = y - 4 end
     repNote:ClearAllPoints(); repNote:SetPoint("TOPLEFT", 2, y - 4)
-    repNote:SetText(L["Rewards of the ranks you have not reached yet are greyed out. A green check marks items you own."])
+    repNote:SetText(reals and L["The prices come from a players' guide until you open Pix Xizzix's window - then his own prices count. Rewards you cannot pay yet are greyed out. A green check marks items you own."]
+      or L["Rewards of the ranks you have not reached yet are greyed out. A green check marks items you own."])
     y = y - 40
     rdetail:SetHeight(-y)
   end
+
+  -- a Real looted or spent, a price read at the merchant: the open list follows
+  if FLT.Reals then FLT.Reals.On(function() if repView:IsVisible() then refreshRep(true) end end) end
 
   -- GEAR PLANNER (UI/GearPlanner.lua) -----------------------------------------
   local gear = UI.CreateGearPlanner(body)
@@ -1119,17 +1144,24 @@ local function createArmoryPanel(parent)
   -- 6.7.0: every character of the account (UI/Characters.lua)
   local charView = UI.CreateCharView and UI.CreateCharView(body)
   views.chars = charView
+  -- 6.11.0-beta13: our own gear sets (UI/GearSets.lua)
+  local setsView = UI.CreateGearSetView and UI.CreateGearSetView(body)
+  views.gearsets = setsView
+  UI.ArmoryGearSets = function() if setsView then show("gearsets") end end
 
   -- NAVIGATION ---------------------------------------------------------------
+  -- the info bar's Reals element: the Reputation list on Pix Xizzix's rewards (6.11.0)
+  UI.ArmoryReals = function() selectedFaction = "reals"; show("rep") end
   show = function(key)
     current = key
     hideViews(); setNav(key)
-    local own = key == "rep" or key == "gear" or key == "quests" or key == "chars" -- views without the class / set bars
+    local own = key == "rep" or key == "gear" or key == "quests" or key == "chars" or key == "gearsets" -- views without the class / set bars
     filterBar:SetShown(not own)
     if key == "gear" then gear:Show(); gear:Refresh()
     elseif key == "rep" then repView:ClearAllPoints(); repView:SetAllPoints(); repView:Show(); refreshRep()
     elseif key == "quests" then questView:Show(); questView:Refresh()
     elseif key == "chars" then charView:Show(); charView:Refresh()
+    elseif key == "gearsets" then setsView:Show(); setsView:Refresh()
     else
       local tabs = TABS[key] ~= nil
       tabBar:SetShown(tabs)
@@ -1154,9 +1186,9 @@ local function createArmoryPanel(parent)
   end
   local function divider() navY = UI.NavSeparator(nav, navY) end
   navButton("gear", L["Gear Planner"], "Interface\\Icons\\INV_Misc_Note_05")
+  if setsView then navButton("gearsets", L["Gear Sets"], "Interface\\Icons\\INV_Chest_Chain_04") end
   if charView then
-    local b = navButton("chars", L["Characters"], "Interface\\Icons\\INV_Misc_Head_Human_01")
-    local m = UI.NewMark(b, string.format(L["New in OneForAll %s."], "6.7.0")); m:SetPoint("RIGHT", b, "RIGHT", -8, 0)
+    navButton("chars", L["Characters"], "Interface\\Icons\\INV_Misc_Head_Human_01")
   end
   divider()
   for _, g in ipairs(GROUPS) do navButton(g.key, L[g.label], g.icon) end
@@ -1178,7 +1210,7 @@ local function createArmoryPanel(parent)
     lastRedraw = GetTime and GetTime() or 0
     local changed, itemsOnly = gearChanged, not otherEvent; gearChanged, otherEvent = false, false
     if not panel:IsVisible() then return end
-    if current == "rep" or (current == "pvp" and pvpRep) then refreshRep(true) elseif current == "quests" then questView:Refresh(true) elseif current == "chars" then charView:Refresh(true) elseif current == "gear" then gear:Refresh(changed, itemsOnly) elseif current then refreshSets(true) end
+    if current == "rep" or (current == "pvp" and pvpRep) then refreshRep(true) elseif current == "quests" then questView:Refresh(true) elseif current == "chars" then charView:Refresh(true) elseif current == "gearsets" then setsView:Refresh() elseif current == "gear" then gear:Refresh(changed, itemsOnly) elseif current then refreshSets(true) end
   end
   local ev = CreateFrame("Frame", nil, panel)
   ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
