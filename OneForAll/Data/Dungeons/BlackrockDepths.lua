@@ -6,7 +6,7 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
     location = "Blackrock Mountain",
     description = "The Dark Iron capital deep inside Blackrock Mountain. Emperor Dagran Thaurissan rules from the Imperial Seat, with Princess Moira Bronzebeard at his side.",
     icon = "Interface\\Icons\\INV_Hammer_15",
-    -- Rocknot's Ale (4295) left out in 6.6.0-beta2 (Discord fallenactual 30.11.2026, as Dungeon Journal): repeatable, never shown as done
+    -- Rocknot's Ale (4295) left out in 6.6.0-beta2 (Discord fallenactual 30.11.2026): repeatable, never shown as done
     quests = {
         {
             id = 4081,
@@ -15,7 +15,7 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             level = 52,
             requires = 48,
             faction = "Horde",
-            pickup = "WANTED, inside Blackrock Depths",
+            pickup = "WANTED poster (inn in Kargath), Badlands", -- (6.12.0-beta11, Discord sirmatsir 07.12.2026: not inside the dungeon)
             objective = "Venture to Blackrock Depths and destroy the vile aggressors!  Warlord Goretooth wants you to kill 15 Anvilrage Guardsmen, 10 Anvilrage Wardens and 5 Anvilrage Footmen. Return to him once your task is complete.  ",
             turnin = "Warlord Goretooth, Badlands (5.8, 47.5)",
             rewardSummary = "9,950 XP",
@@ -27,7 +27,7 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             level = 54,
             requires = 50,
             faction = "Horde",
-            pickup = "KILL ON SIGHT, inside Blackrock Depths",
+            pickup = "KILL ON SIGHT poster (inn in Kargath), Badlands",
             objective = "Venture to Blackrock Depths and destroy the vile aggressors!  Warlord Goretooth wants you to kill 10 Anvilrage Medics, 10 Anvilrage Soldiers and 10 Anvilrage Officers. Return to him once your task is complete.",
             turnin = "Warlord Goretooth, Badlands (5.8, 47.5)",
             rewardSummary = "10,650 XP",
@@ -101,6 +101,7 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
         },
         {
             id = 4132,
+            rewardChoice = true,
             liveXPFallback = 15500,
             name = "Operation: Death to Angerforge",
             level = 58,
@@ -109,11 +110,19 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             pickup = "Warlord Goretooth, Badlands (5.8, 47.5)",
             objective = "Travel to Blackrock Depths and slay General Angerforge! Return to Warlord Goretooth when the task is complete.",
             turnin = "Warlord Goretooth, Badlands",
-            rewardItems = {{12059, "Conqueror's Medallion", 3}},
+            rewardItems = {
+                {12059, "Conqueror's Medallion", 3},
+                {270126, "Conqueror's Pendant", 3},
+            },
             rewardSummary = "15,500 XP · 2g 65s · +150 Orgrimmar",
         },
         {
             id = 4003,
+            rewardChoice = true,
+            rewardItems = {
+                {12544, "Thrall's Resolve", 3},
+                {12545, "Eye of Orgrimmar", 3},
+            },
             liveXPFallback = 16100,
             name = "The Royal Rescue",
             level = 59,
@@ -177,6 +186,11 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
         },
         {
             id = 4362,
+            rewardChoice = true,
+            rewardItems = {
+                {12548, "Magni's Will", 3},
+                {12543, "Songstone of Ironforge", 3},
+            },
             liveXPFallback = 16900,
             name = "The Fate of the Kingdom",
             level = 59,
@@ -234,7 +248,7 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
         },
         {
             id = 7848,
-            notInForever = true, -- 6.6.0-beta2 (Discord fallenactual 30.11.2026, Dungeon Journal 2.1.3): not in WoW Forever yet
+            notInForever = true, -- 6.6.0-beta2 (Discord fallenactual 30.11.2026): not in WoW Forever yet
             liveXPFallback = 6600,
             name = "Attunement to the Core",
             level = 60,
@@ -279,9 +293,10 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
         },
         {
             id = 4083,
-            profession = { "Mining", 230 }, -- 6.6.0-beta2 (Discord 30.11.2026, Dungeon Journal 2.1.3)
+            profession = { "Mining", 230 }, -- 6.6.0-beta2 (Discord 30.11.2026)
             liveXPFallback = 5650,
             name = "The Spectral Chalice",
+            objective = "Bring 2 Star Rubies, 20 Gold Bars and 10 Truesilver Bars to the Spectral Chalice.",
             level = 55,
             requires = 40,
             pickup = "Spectral Chalice, inside Blackrock Depths",
@@ -323,14 +338,14 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             id = 97197,
             liveXPFallback = 14800,
             name = "Fragment of the Firelands",
-            requires = 46,
+            requires = 49,
             faction = "Horde",
             pickup = "Alaana Stormwalker, Mulgore (33.4, 22.6)",
             objective = "Recover a Fragment of the Firelands from Blackrock Depths for Alaana Stormwalker in Mulgore.",
             turnin = "Alaana Stormwalker, Mulgore",
             rewardItems = {
             },
-            rewardSummary = "14,800 XP · 85s · +300 Cenarion Circle",
+            rewardSummary = "14,800 XP · 2g 1s 8c · +300 Cenarion Circle",
         },
         {
             level = 56,
@@ -342,43 +357,29 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             pickup = "Rugged Traveler, inside Blackrock Depths (a hidden ledge above the lava)",
             objective = "Speak with the Rugged Traveler.",
             turnin = "Rugged Traveler, inside Blackrock Depths",
-            rewardChoice = true,
             rewardItems = {
-                {216619, "Student Fodder", 2},
                 {221316, "Premo's Poise-Demanding Uniform", 1},
+                {216619, "Student Fodder", 2},
+                {221315, "Traveler's Symbols", 3},
             },
-            rewardSummary = "8,400 XP · 85s",
+            rewardSummary = "8,400 XP · 85s · +300 Faction capitals",
         },
         {
-            level = 54,
-            id = 4242,
-            name = "Abandoned Hope",
-            requires = 48,
+            level = 53,
+            id = 81790,
+            liveXPFallback = 12750,
+            name = "Materials of Significance",
+            requires = 45,
             faction = "Alliance",
-            pickup = "Marshal Windsor, inside Blackrock Depths",
-            objective = "Give Marshal Maxwell the bad news.",
-            turnin = "Marshal Maxwell, Burning Steppes",
-            rewardChoice = true,
-            rewardItems = {
-                {12018, "Conservator Helm", 3},
-                {12021, "Shieldplate Sabatons", 3},
-                {12041, "Windshear Leggings", 3},
-            },
+            class = "PALADIN",
+            pickup = "Gregory, Felwood (44.7, 52.0)",
+            objective = "Use the hints in Gregory's Note to determine where to find the magical components needed for the ritual. You will need help from allies for this.",
+            turnin = "Gregory, Felwood",
+            rewardItems = {},
+            rewardSummary = "12,750 XP · 1g 67s 52c",
         },
     },
     bosses = {
-        {
-            name = "Lord Roccor",
-            npcID = 9025,
-            displayID = 5781,
-            loot = {
-                {11630, "Rockshard Pellets", "Projectile, Bullet", 3}, -- Dungeon Journal (user 25.11.2026)
-                {11631, "Stoneshell Guard", "Off Hand, Shield", 3},
-                {11632, "Earthslag Shoulders", "Shoulder, Plate", 3},
-                {22234, "Mantle of Lost Hope", "Shoulder, Cloth", 3},
-                {22397, "Idol of Ferocity", "Relic, Idol", 3},
-            },
-        },
         {
             name = "High Interrogator Gerstahn",
             npcID = 9018,
@@ -391,38 +392,27 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             },
         },
         {
+            name = "Lord Roccor",
+            npcID = 9025,
+            displayID = 5781,
+            loot = {
+                {11632, "Earthslag Shoulders", "Shoulder, Plate", 3},
+                {11631, "Stoneshell Guard", "Off Hand, Shield", 3},
+                {22234, "Mantle of Lost Hope", "Shoulder, Cloth", 3},
+                {22397, "Idol of Ferocity", "Relic, Idol", 3},
+                {11630, "Rockshard Pellets", "Projectile, Bullet", 3},
+                {11813, "Formula: Smoking Heart of the Mountain", "Recipe, Enchanting", 2},
+            },
+        },
+        {
             name = "Houndmaster Grebmar",
             npcID = 9319,
             displayID = 9212,
             loot = {
-                {11623, "Spritecaster Cape", "Back", 3},
                 {11627, "Fleetfoot Greaves", "Feet, Mail", 3},
+                {11623, "Spritecaster Cape", "Back", 3},
                 {11628, "Houndmaster's Bow", "Ranged, Bow", 3},
                 {11629, "Houndmaster's Rifle", "Ranged, Gun", 3},
-            },
-        },
-        {
-            name = "Anub'shiah",
-            npcID = 9031,
-            displayID = 3004,
-            description = "Ring of Law: one of the champions you may face in the arena.",
-            loot = {
-                {11675, "Shadefiend Boots", "Feet, Leather", 3},
-                {11677, "Graverot Cape", "Back", 3},
-                {11678, "Carapace of Anub'shiah", "Chest, Plate", 3},
-                {11731, "Savage Gladiator Greaves", "Feet, Mail", 3},
-            },
-        },
-        {
-            name = "Eviscerator",
-            npcID = 9029,
-            displayID = 523,
-            description = "Ring of Law: one of the champions you may face in the arena.",
-            loot = {
-                {11679, "Rubicund Armguards", "Wrist, Mail", 3},
-                {11685, "Splinthide Shoulders", "Shoulder, Leather", 3},
-                {11686, "Girdle of Beastial Fury", "Waist, Leather", 3},
-                {11730, "Savage Gladiator Grips", "Hands, Mail", 3},
             },
         },
         {
@@ -448,6 +438,43 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
                 {11722, "Dregmetal Spaulders", "Shoulder, Mail", 3},
                 {22270, "Entrenching Boots", "Feet, Plate", 3},
                 {277117, "Savage Gladiator Shoulders", "Shoulder, Mail", 3},
+                {11610, "Plans: Dark Iron Pulverizer", "Recipe, Blacksmithing", 3},
+            },
+        },
+        {
+            name = "Eviscerator",
+            npcID = 9029,
+            displayID = 523,
+            description = "Ring of Law: one of the champions you may face in the arena.",
+            loot = {
+                {11679, "Rubicund Armguards", "Wrist, Mail", 3},
+                {11685, "Splinthide Shoulders", "Shoulder, Leather", 3},
+                {11686, "Girdle of Beastial Fury", "Waist, Leather", 3},
+                {11730, "Savage Gladiator Grips", "Hands, Mail", 3},
+            },
+        },
+        {
+            name = "Ok'thor the Breaker",
+            npcID = 9030,
+            displayID = 11538,
+            description = "Ring of Law: one of the champions you may face in the arena.",
+            loot = {
+                {11662, "Ban'thok Sash", "Waist, Cloth", 3},
+                {11665, "Ogreseer Fists", "Hands, Leather", 3},
+                {11824, "Cyclopean Band", "Finger", 3},
+                {11728, "Savage Gladiator Leggings", "Legs, Mail", 3},
+            },
+        },
+        {
+            name = "Anub'shiah",
+            npcID = 9031,
+            displayID = 3004,
+            description = "Ring of Law: one of the champions you may face in the arena.",
+            loot = {
+                {11675, "Shadefiend Boots", "Feet, Leather", 3},
+                {11677, "Graverot Cape", "Back", 3},
+                {11678, "Carapace of Anub'shiah", "Chest, Plate", 3},
+                {11731, "Savage Gladiator Greaves", "Feet, Mail", 3},
             },
         },
         {
@@ -463,15 +490,16 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             },
         },
         {
-            name = "Ok'thor the Breaker",
-            npcID = 9030,
-            displayID = 11538,
-            description = "Ring of Law: one of the champions you may face in the arena.",
+            name = "Theldren",
+            rare = true,
+            npcID = 16059,
+            displayID = 15981, -- CMaNGOS classic-db creature_template
+            description = "Summoned in the Ring of Law with the Banner of Provocation (Tier 0.5 set quests); the loot is in the Arena Spoils.",
             loot = {
-                {11662, "Ban'thok Sash", "Waist, Cloth", 3},
-                {11665, "Ogreseer Fists", "Hands, Leather", 3},
-                {11728, "Savage Gladiator Leggings", "Legs, Mail", 3},
-                {11824, "Cyclopean Band", "Finger", 3},
+                {22330, "Shroud of Arcane Mastery", "Back", 3},
+                {22305, "Ironweave Mantle", "Shoulder, Cloth", 3},
+                {22317, "Lefty's Brass Knuckle", "One-Hand, Fist Weapon", 3},
+                {22318, "Malgen's Long Bow", "Ranged, Bow", 3},
             },
         },
         {
@@ -483,6 +511,33 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
                 {11748, "Pyric Caduceus", "Ranged, Wand", 3},
                 {11749, "Searingscale Leggings", "Legs, Mail", 3},
                 {11750, "Kindling Stave", "Two-Hand, Staff", 3},
+                {11207, "Formula: Enchant Weapon - Fiery Weapon", "Recipe, Enchanting", 2},
+            },
+        },
+        {
+            name = "Fineous Darkvire",
+            npcID = 9056,
+            displayID = 8704,
+            loot = {
+                {11841, "Senior Designer's Pantaloons", "Legs, Cloth", 3},
+                {11842, "Lead Surveyor's Mantle", "Shoulder, Mail", 3},
+                {11839, "Chief Architect's Monocle", "Head, Cloth", 3},
+                {22223, "Foreman's Head Protector", "Head, Plate", 3},
+                {11840, "Master Builder's Shirt", "Shirt", 1},
+            },
+        },
+        {
+            name = "Warder Stilgiss",
+            npcID = 9041,
+            displayID = 9089,
+            loot = {
+                {11782, "Boreal Mantle", "Shoulder, Cloth", 3},
+                {11783, "Chillsteel Girdle", "Waist, Mail", 3},
+                {11784, "Arbiter's Blade", "Main Hand, Sword", 3},
+                {22241, "Dark Warder's Pauldrons", "Shoulder, Leather", 3},
+                {11755, "Verek's Collar", "Neck", 3},
+                {22242, "Verek's Leash", "Waist, Mail", 3},
+                {276884, "Verek's Loyal Wraps", "Wrist, Cloth", 3},
             },
         },
         {
@@ -495,31 +550,6 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
                 {11766, "Flameweave Cuffs", "Wrist, Cloth", 3},
                 {11767, "Emberplate Armguards", "Wrist, Plate", 3},
                 {11768, "Incendic Bracers", "Wrist, Cloth", 2},
-            },
-        },
-        {
-            name = "Warder Stilgiss",
-            npcID = 9041,
-            displayID = 9089,
-            loot = {
-                {11755, "Verek's Collar", "Neck", 3}, -- Dungeon Journal (user 25.11.2026)
-                {22242, "Verek's Leash", "Waist, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
-                {276884, "Verek's Loyal Wraps", "Wrist, Cloth", 3}, -- wowtbc.gg (user 27.11.2026)
-                {11782, "Boreal Mantle", "Shoulder, Cloth", 3},
-                {11783, "Chillsteel Girdle", "Waist, Mail", 3},
-                {11784, "Arbiter's Blade", "Main Hand, Sword", 3},
-                {22241, "Dark Warder's Pauldrons", "Shoulder, Leather", 3},
-            },
-        },
-        {
-            name = "Fineous Darkvire",
-            npcID = 9056,
-            displayID = 8704,
-            loot = {
-                {11839, "Chief Architect's Monocle", "Head, Cloth", 3},
-                {11841, "Senior Designer's Pantaloons", "Legs, Cloth", 3},
-                {11842, "Lead Surveyor's Mantle", "Shoulder, Mail", 3},
-                {22223, "Foreman's Head Protector", "Head, Plate", 3},
             },
         },
         {
@@ -538,11 +568,11 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             npcID = 9033,
             displayID = 8756,
             loot = {
-                {11810, "Force of Will", "Trinket", 3},
                 {11816, "Angerforge's Battle Axe", "Two-Hand, Axe", 3},
-                {11817, "Lord General's Sword", "Main Hand, Sword", 3},
                 {11820, "Royal Decorated Armor", "Chest, Mail", 3},
                 {11821, "Warstrife Leggings", "Legs, Leather", 3},
+                {11817, "Lord General's Sword", "Main Hand, Sword", 3},
+                {11810, "Force of Will", "Trinket", 3},
             },
         },
         {
@@ -550,12 +580,12 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             npcID = 8983,
             displayID = 8759,
             loot = {
-                {273127, "Golem Heart", "Crafting Reagent", 2}, -- Dungeon Journal (user 25.11.2026)
-                {273113, "Blueprint: Master Forge", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
-                {11669, "Naglering", "Finger", 3},
-                {11819, "Second Wind", "Trinket", 3},
                 {11822, "Omnicast Boots", "Feet, Cloth", 3},
                 {11823, "Luminary Kilt", "Legs, Leather", 3},
+                {11669, "Naglering", "Finger", 3},
+                {11819, "Second Wind", "Trinket", 3},
+                {273113, "Blueprint: Master Forge", "Blueprint", 2},
+                {273127, "Golem Heart", "Crafting Reagent", 2},
             },
         },
         {
@@ -563,10 +593,10 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             npcID = 9537,
             displayID = 8658, -- CMaNGOS classic-db creature_template (user 23.11.2026)
             loot = {
-                {11735, "Ragefury Eyepatch", "Head, Leather", 3},
-                {18043, "Coal Miner Boots", "Feet, Leather", 3},
                 {18044, "Hurley's Tankard", "Main Hand, Mace", 3},
+                {18043, "Coal Miner Boots", "Feet, Leather", 3},
                 {22275, "Firemoss Boots", "Feet, Leather", 3},
+                {11735, "Ragefury Eyepatch", "Head, Leather", 3},
             },
         },
         {
@@ -574,12 +604,22 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             npcID = 9502,
             displayID = 8177,
             loot = {
-                {11746, "Golem Skull Helm", "Head, Plate", 3}, -- Dungeon Journal (user 25.11.2026)
-                {11743, "Rockfist", "One-Hand, Fist Weapon", 2},
-                {11744, "Bloodfist", "One-Hand, Fist Weapon", 3},
                 {11745, "Fists of Phalanx", "Hands, Plate", 3},
+                {11744, "Bloodfist", "Main Hand, Fist Weapon", 3},
                 {22212, "Golem Fitted Pauldrons", "Shoulder, Mail", 3},
                 {276879, "Backroom Bulwark", "Off Hand, Shield", 3},
+            },
+        },
+        {
+            name = "Ribbly Screwspigot",
+            npcID = 9543,
+            displayID = 8667, -- CMaNGOS classic-db creature_template
+            description = "Optional: his head is wanted for the quest Ribbly Screwspigot (in the Grim Guzzler).",
+            loot = {
+                {11742, "Wayfarer's Knapsack", "Bag", 2},
+                {2662, "Ribbly's Quiver", "Quiver", 2},
+                {2663, "Ribbly's Bandolier", "Ammo Pouch", 2},
+                {11612, "Plans: Dark Iron Plate", "Recipe, Blacksmithing", 3},
             },
         },
         {
@@ -587,9 +627,10 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             npcID = 9499,
             displayID = 8652, -- CMaNGOS classic-db creature_template (user 23.11.2026)
             loot = {
-                {12791, "Barman Shanker", "Main Hand, Dagger", 3},
                 {12793, "Mixologist's Tunic", "Chest, Leather", 3},
+                {12791, "Barman Shanker", "Main Hand, Dagger", 3},
                 {276877, "Brewmancer Nightcap", "Head, Cloth", 3},
+                {18653, "Schematic: Goblin Jumper Cables XL", "Recipe, Engineering", 2},
             },
         },
         {
@@ -597,12 +638,12 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             npcID = 9156,
             displayID = 8329,
             loot = {
-                {273122, "Blueprint: Molten Foundry", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
-                {11808, "Circle of Flame", "Head, Cloth", 4},
-                {11809, "Flame Wrath", "Two-Hand, Polearm", 3},
                 {11812, "Cape of the Fire Salamander", "Back", 3},
                 {11814, "Molten Fists", "Hands, Mail", 3},
+                {11809, "Flame Wrath", "Two-Hand, Polearm", 3},
                 {11832, "Burst of Knowledge", "Trinket", 3},
+                {11808, "Circle of Flame", "Head, Cloth", 4},
+                {273122, "Blueprint: Molten Foundry", "Blueprint", 2},
             },
         },
         {
@@ -611,34 +652,25 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             displayID = 8270,
             rare = true,
             loot = {
-                {11785, "Rock Golem Bulwark", "Off Hand, Shield", 3},
-                {11786, "Stone of the Earth", "Two-Hand, Sword", 3},
                 {11787, "Shalehusk Boots", "Feet, Plate", 3},
+                {11786, "Stone of the Earth", "Two-Hand, Sword", 3},
+                {11785, "Rock Golem Bulwark", "Off Hand, Shield", 3},
                 {22245, "Soot Encrusted Footwear", "Feet, Cloth", 3},
             },
         },
         {
-            name = "Doom'rel",
+            name = "The Seven",
+            aliases = {"Doom'rel", "Hate'rel", "Anger'rel", "Vile'rel", "Gloom'rel", "Seeth'rel", "Dope'rel"},
             npcID = 9039,
             displayID = 8687, -- CMaNGOS classic-db creature_template (user 23.11.2026)
             description = "Leader of the Seven; the Chest of The Seven opens after the fight.",
             loot = {
-                {11920, "Wraith Scythe", "Main Hand, Axe", 3}, -- Dungeon Journal (user 25.11.2026)
-                {11921, "Impervious Giant", "Two-Hand, Mace", 3}, -- Dungeon Journal (user 25.11.2026)
-                {11922, "Blood-etched Blade", "One-Hand, Dagger", 3}, -- Dungeon Journal (user 25.11.2026)
-                {11923, "The Hammer of Grace", "Main Hand, Mace", 3}, -- Dungeon Journal (user 25.11.2026)
-                {11925, "Ghostshroud", "Head, Leather", 3}, -- Dungeon Journal (user 25.11.2026)
-                {11929, "Haunting Specter Leggings", "Legs, Cloth", 3}, -- Dungeon Journal (user 25.11.2026)
+                {11920, "Wraith Scythe", "Main Hand, Axe", 3},
+                {11921, "Impervious Giant", "Two-Hand, Mace", 3},
+                {11922, "Blood-etched Blade", "One-Hand, Dagger", 3},
                 {11926, "Deathdealer Breastplate", "Chest, Mail", 3},
                 {11927, "Legplates of the Eternal Guardian", "Legs, Plate", 3},
-            },
-        },
-        {
-            name = "Anger'rel",
-            npcID = 9035,
-            displayID = 8686, -- CMaNGOS classic-db creature_template (user 23.11.2026)
-            description = "One of the Seven, the Dark Iron spirits fought in turn before Doom'rel.",
-            loot = {
+                {11923, "The Hammer of Grace", "Main Hand, Mace", 3},
                 {11925, "Ghostshroud", "Head, Leather", 3},
                 {11929, "Haunting Specter Leggings", "Legs, Cloth", 3},
             },
@@ -648,11 +680,12 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
             npcID = 9938,
             displayID = 12162,
             loot = {
-                {11746, "Golem Skull Helm", "Head, Plate", 3}, -- Dungeon Journal (user 25.11.2026)
                 {11935, "Magmus Stone", "Held In Off-Hand", 3},
                 {22208, "Lavastone Hammer", "Two-Hand, Mace", 3},
                 {22395, "Totem of Rage", "Relic, Totem", 3},
                 {22400, "Libram of Truth", "Relic, Libram", 3},
+                {11746, "Golem Skull Helm", "Head, Plate", 3},
+                {277129, "Fragment of the Firelands", "Quest Item", 1},
             },
         },
         {
@@ -685,51 +718,32 @@ FLT.DUNGEON_REGISTRY["Blackrock Depths"] = {
                 {22207, "Sash of the Grand Hunt", "Waist, Mail", 3},
             },
         },
-        {
-            name = "Theldren",
-            npcID = 16059,
-            optional = true,
-            displayID = 15981, -- CMaNGOS classic-db creature_template
-            description = "Summoned in the Ring of Law with the Banner of Provocation (Tier 0.5 set quests); the loot is in the Arena Spoils.",
-            loot = { -- loot: CMaNGOS classic-db (user 23.11.2026)
-                {22305, "Ironweave Mantle", "Shoulder, Cloth", 3},
-                {22317, "Lefty's Brass Knuckle", "One-Hand, Fist Weapon", 3},
-                {22318, "Malgen's Long Bow", "Ranged, Bow", 3},
-                {22330, "Shroud of Arcane Mastery", "Back", 3},
-            },
-        },
-        {
-            name = "Ribbly Screwspigot",
-            npcID = 9543,
-            optional = true,
-            displayID = 8667, -- CMaNGOS classic-db creature_template
-            description = "Optional: his head is wanted for the quest Ribbly Screwspigot (in the Grim Guzzler).",
-            loot = { -- loot: CMaNGOS classic-db (user 23.11.2026)
-                {11742, "Wayfarer's Knapsack", "Bag", 2}, -- Dungeon Journal (user 25.11.2026)
-                {2662, "Ribbly's Quiver", "Quiver", 2}, -- Dungeon Journal (user 25.11.2026)
-                {2663, "Ribbly's Bandolier", "Ammo Pouch", 2}, -- Dungeon Journal (user 25.11.2026)
-                {11612, "Plans: Dark Iron Plate", "Blueprint", 3},
-            },
-        },
     },
     trashLoot = {
-        {11746, "Golem Skull Helm", "Head, Plate", 3},
-        {11920, "Wraith Scythe", "Main Hand, Axe", 3},
-        {11921, "Impervious Giant", "Two-Hand, Mace", 3},
-        {11922, "Blood-etched Blade", "One-Hand, Dagger", 3},
-        {12527, "Ribsplitter", "Main Hand, Axe", 3},
-        {12528, "The Judge's Gavel", "Two-Hand, Mace", 3},
-        {12531, "Searing Needle", "One-Hand, Dagger", 3},
-        {12532, "Spire of the Stoneshaper", "Two-Hand, Staff", 3},
-        {12535, "Doomforged Straightedge", "One-Hand, Sword", 3},
+        {22205, "Black Steel Bindings", "Wrist, Plate", 3},
+        {22255, "Magma Forged Band", "Finger", 3},
+        {22256, "Mana Shaping Handwraps", "Hands, Cloth", 3},
+        {22254, "Wand of Eternal Light", "Ranged, Wand", 3},
+        {12549, "Braincage", "Head, Mail", 3},
         {12542, "Funeral Pyre Vestment", "Chest, Cloth", 3},
         {12546, "Aristocratic Cuffs", "Wrist, Cloth", 3},
-        {12547, "Mar Alom's Grip", "Hands, Leather", 3},
-        {12549, "Braincage", "Head, Mail", 3},
         {12550, "Runed Golem Shackles", "Wrist, Plate", 3},
+        {12547, "Mar Alom's Grip", "Hands, Leather", 3},
+        {12555, "Battlechaser's Greaves", "Feet, Plate", 3},
         {12551, "Stoneshield Cloak", "Back", 3},
         {12552, "Blisterbane Wrap", "Back", 3},
-        {12555, "Battlechaser's Greaves", "Feet, Plate", 3},
-        {22305, "Ironweave Mantle", "Shoulder, Cloth", 3},
+        {12527, "Ribsplitter", "Main Hand, Axe", 3},
+        {12535, "Doomforged Straightedge", "One-Hand, Sword", 3},
+        {12531, "Searing Needle", "One-Hand, Dagger", 3},
+        {12528, "The Judge's Gavel", "Two-Hand, Mace", 3},
+        {12532, "Spire of the Stoneshaper", "Two-Hand, Staff", 3},
+        {11611, "Plans: Dark Iron Sunderer", "Recipe, Blacksmithing", 3},
+        {11614, "Plans: Dark Iron Mail", "Recipe, Blacksmithing", 2},
+        {11615, "Plans: Dark Iron Shoulders", "Recipe, Blacksmithing", 2},
+        {16049, "Schematic: Dark Iron Bomb", "Recipe, Engineering", 2},
+        {16048, "Schematic: Dark Iron Rifle", "Recipe, Engineering", 2},
+        {18654, "Schematic: Gnomish Alarm-O-Bot", "Recipe, Engineering", 2},
+        {16053, "Schematic: Master Engineer's Goggles", "Recipe, Engineering", 2},
+        {18661, "Schematic: World Enlarger", "Recipe, Engineering", 2},
     },
 }

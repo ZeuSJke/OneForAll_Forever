@@ -97,6 +97,20 @@ local function reagentText(r)
 end
 FLT._reagentText = reagentText -- tests
 local function NM(s) return FLT.Name and FLT.Name(s) or s end -- NPC / object / item names (6.2.0 step 2b)
+-- "Timbermaw Hold - Revered": the reputation a recipe item asks for (FLT.RECIPE_REP from the client's item data: faction,
+-- standing 4 friendly ... 7 exalted), in the game's own words; nil without one (6.12.0-beta14)
+local function repText(item)
+  local need = item and FLT.RECIPE_REP and FLT.RECIPE_REP[item]
+  if not need then return nil end
+  local name
+  if GetFactionInfoByID then name = GetFactionInfoByID(need[1]) end
+  if not name and type(C_Reputation) == "table" and C_Reputation.GetFactionDataByID then
+    local d = C_Reputation.GetFactionDataByID(need[1]); name = d and d.name
+  end
+  if type(name) ~= "string" or name == "" then return nil end
+  local st = _G["FACTION_STANDING_LABEL" .. (need[2] + 1)]
+  return name .. (type(st) == "string" and (" - " .. st) or "")
+end
 local function DN(s) return FLT.DungeonName and FLT.DungeonName(s) or s end
 local function profDB(prof)
   if type(OneForAllCharDB) ~= "table" then return {known = {}} end
@@ -870,7 +884,7 @@ function UI.CreateRecipeBrowser(parent)
     local sep = UI.makeTexture(row, "BORDER", 0.72, 0.50, 0.12, 0.18); sep:SetPoint("BOTTOMLEFT", 0, -1); sep:SetPoint("BOTTOMRIGHT", 0, -1); sep:SetHeight(1)
     local t = FLT.NewFS(row, nil, "OVERLAY", "GameFontHighlightSmall"); t:SetPoint("LEFT", 0, 0); t:SetWidth(300); t:SetJustifyH("LEFT")
     local fac = n.fac == "A" and " |cff4f9fff(" .. L["Alliance"] .. ")|r" or (n.fac == "H" and " |cffff5040(" .. L["Horde"] .. ")|r" or "")
-    t:SetText((NM(n[2]) or "?") .. (n[3] == "" and "" or ("  |cff9d9d9d- " .. (n[3] or "?") .. "|r")) .. fac)
+    t:SetText((NM(n[2]) or "?") .. ((n[3] == nil or n[3] == "") and "" or ("  |cff9d9d9d- " .. n[3] .. "|r")) .. fac)
     if n[4] and n[5] then
       local mb = UI.GoldButton(row, L["Map"], 62, 20, UI.ASSET_ROOT .. "icon_map", 11); mb:SetPoint("RIGHT", 0, 0)
       mb:SetScript("OnClick", function() FLT:ShowOnMap({mapID = n[4], x = n[5], y = n[6], zone = n[3], name = NM(n[2]), area = n.area}) end)
@@ -1015,7 +1029,7 @@ function UI.CreateRecipeBrowser(parent)
       if r.i then
         if H and H.tryShowItemTooltip then H.tryShowItemTooltip(self, {r.i, r.n}) end
       else
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
         if GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(r.s) else GameTooltip:AddLine(r.n) end
         GameTooltip:Show()
       end
@@ -1061,6 +1075,15 @@ function UI.CreateRecipeBrowser(parent)
         how[#how + 1] = (n >= 10) and "|cffff9933" .. L["World drop"] .. "|r" or "|cffff9933" .. L["Drop"] .. "|r (" .. (n == 1 and L["1 mob"] or string.format(L["%d mobs"], n)) .. ")"
       end
       if src.qs then how[#how + 1] = "|cff7fbfff" .. L["Quest reward"] .. "|r" end
+      -- 6.12.0-beta14 (sources from QuestieDB): inside another item, an object in the world, fishing
+      if src.ci then how[#how + 1] = "|cffff9933" .. L["Found in:"] .. "|r " .. NM(src.ci) end
+      if src.o then how[#how + 1] = "|cffff9933" .. L["Found in:"] .. "|r " .. NM(src.o[1][2]) end
+      if src.fish then how[#how + 1] = "|cffff9933" .. L["Fishing"] .. "|r" end
+      -- 6.12.0-beta16: taught by the profession trainer (no recipe item needed), or the recipe item is made by another profession
+      if src.t then how[#how + 1] = "|cff59ff73" .. (type(src.t) == "table" and NM(src.t[1][2]) or L["Profession trainer"]) .. "|r" end
+      if src.mk then how[#how + 1] = "|cffff9933" .. (string.format(L["Made with %s:"], L[src.mk[1]]):gsub("%s*:%s*$", "")) .. "|r" end
+      local rt = repText(r.ri)
+      if rt then how[#how + 1] = "|cff59ff73" .. L["Reputation"] .. "|r: " .. rt end
       learn = (r.rn or L["Recipe item"]) .. "\n" .. (#how > 0 and table.concat(how, "  +  ") or "|cff9d9d9d" .. L["Source not known yet"] .. "|r")
     else learn = L["Profession trainer"] end
     line(L["Learned from"], learn)
@@ -1239,7 +1262,29 @@ function UI.CreateRecipeBrowser(parent)
           sub(L["Quest reward"])
           for _, q in ipairs(src.qs) do local qt = dtext("GameFontHighlightSmall", 370, b); qt:SetPoint("TOPLEFT", 14, ry); qt:SetText(q[2]); ry = ry - 18 end
         end
-        if not (src.v or src.d or src.qs) then
+        if src.o then -- (an object in the world, 6.12.0-beta14)
+          sub(L["Found in:"])
+          for _, n in ipairs(src.o) do npcRow(n, ry, b); ry = ry - 24 end
+          ry = ry - 6
+        end
+        if src.ci or src.fish then
+          local t = dtext("GameFontHighlightSmall", 370, b); t:SetPoint("TOPLEFT", 14, ry)
+          t:SetText(src.fish and L["Fishing"] or (L["Found in:"] .. " " .. NM(src.ci))); ry = ry - 18
+        end
+        if type(src.t) == "table" then -- (these NPCs teach it, 6.12.0-beta16)
+          sub(L["Profession trainer"])
+          for _, n in ipairs(src.t) do npcRow(n, ry, b); ry = ry - 24 end
+          ry = ry - 6
+        elseif src.t or src.mk then
+          local t = dtext("GameFontHighlightSmall", 370, b); t:SetPoint("TOPLEFT", 14, ry)
+          t:SetText(src.t and L["Profession trainer"] or (string.format(L["Made with %s:"], L[src.mk[1]]):gsub("%s*:%s*$", ""))); ry = ry - 18
+        end
+        local rt = repText(r.ri)
+        if rt then
+          local t = dtext("GameFontHighlightSmall", 370, b); t:SetPoint("TOPLEFT", 14, ry)
+          t:SetText(L["Reputation"] .. ": " .. rt); ry = ry - 18
+        end
+        if not (src.v or src.d or src.qs or src.o or src.ci or src.fish or src.t or src.mk or rt) then
           local t = dtext("GameFontDisableSmall", 370, b); t:SetPoint("TOPLEFT", 12, ry)
           t:SetText(r.fav and L["Bought with Merchant's Favor - see the Favor pages."] or L["Where this recipe comes from is not known yet."]); ry = ry - 18
         end
@@ -1459,6 +1504,13 @@ function UI.CreateRecipeBrowser(parent)
     end
     f:Refresh()
     return false
+  end
+
+  -- Opens the browser on a profession with a text in its search (the addon's search: a material's recipes; 6.13.0-beta12)
+  function f:Search(name, text)
+    if knowFilter() and type(OneForAllDB) == "table" then OneForAllDB.recipeKnowFilter = nil; paintFunnel() end
+    f:ShowProfession(name, "all")
+    box:SetText(text or ""); box:ClearFocus()
   end
 
   return f

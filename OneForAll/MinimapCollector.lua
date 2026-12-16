@@ -65,7 +65,14 @@ local function isCandidate(f)
   -- D4Lib buttons (MapUtils, ImproveAny ... by D4KiR): "MinimapButton_D4Lib_LibDBIcon_<name>"; they start with
   -- "Minimap" and fell through SKIP_PREFIX (user 25.10.)
   if name:find("^MinimapButton_") and name:find("LibDBIcon", 1, true) then return true end
-  for _, p in ipairs(SKIP_PREFIX) do if name:sub(1, #p) == p then return false end end
+  -- 6.14.0-beta18 (Discord dodgyrog3783 09.12.: "several add-on buttons remain around the minimap" - SKIP_PREFIX dropped every frame
+  -- named "Minimap..." / "MiniMap..."): such a name is Blizzard's own part only when the game made its global (issecurevariable);
+  -- an addon's button with that name is a candidate like any other
+  local mmName = name:sub(1, 7) == "Minimap" or name:sub(1, 7) == "MiniMap"
+  if mmName and issecurevariable and not issecurevariable(name) then mmName = "addon" end
+  for _, p in ipairs(SKIP_PREFIX) do
+    if name:sub(1, #p) == p and not (mmName == "addon" and (p == "Minimap" or p == "MiniMap")) then return false end
+  end
   for _, w in ipairs(SKIP_WORD) do if name:find(w) then return false end end
   local clickable = (f.IsObjectType and f:IsObjectType("Button"))
     or (f.HasScript and f:HasScript("OnMouseUp") and f:GetScript("OnMouseUp"))

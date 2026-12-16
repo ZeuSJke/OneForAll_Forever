@@ -38,6 +38,80 @@ local function atlas(tex, name, r, g, b, a)
   if tex.SetAtlas then ok, res = pcall(tex.SetAtlas, tex, name) end
   if not ok or res == false then tex:SetColorTexture(r or 1, g or 1, b or 1, a or 0.06) end
 end
+-- 6.16.0-beta12 (user 13.12.2026: "kannst du unseren tab so umgestalten dass er so aussieht wie der eigene von blizzard?"): the game's
+-- own pieces of its Browse page - the inset frames with their background, the grey filter buttons, the input fields, the column tabs
+local function inset(f, bgAtlas)
+  local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetPoint("TOPLEFT", 3, -3); bg:SetPoint("BOTTOMRIGHT", -3, 3)
+  atlas(bg, bgAtlas, 0, 0, 0, 0.45)
+  local ok, ns = pcall(CreateFrame, "Frame", nil, f, "NineSlicePanelTemplate")
+  if ok and ns then
+    ns:SetAllPoints()
+    if NineSliceUtil and NineSliceUtil.ApplyLayoutByName then pcall(NineSliceUtil.ApplyLayoutByName, ns, "InsetFrameTemplate") end
+  end
+end
+local function greyButton(parent, w, h, arrow)
+  local ok, b = pcall(CreateFrame, "Button", nil, parent, "UIMenuButtonStretchTemplate")
+  if not ok or not b then b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate") end
+  b:SetSize(w, h or 22)
+  if arrow then -- like the game's "Filter": a small arrow at the right
+    local a = b:CreateTexture(nil, "ARTWORK"); a:SetSize(10, 12); a:SetPoint("RIGHT", -6, 0); a:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+  end
+  local fs = b.GetFontString and b:GetFontString() -- (beta13: the same height in every grey button - "My lvl" sat lower)
+  if fs and fs.ClearAllPoints then fs:ClearAllPoints(); fs:SetPoint("CENTER", arrow and -5 or 0, 0) end
+  return b
+end
+-- the game's thin scroll bar (beta13): arrows above and below a thin track, beside the frame instead of inside the list
+local function setBtnAtlas(btn, name)
+  for _, st in ipairs({ { "GetNormalTexture", "" }, { "GetHighlightTexture", "-over" }, { "GetPushedTexture", "-down" }, { "GetDisabledTexture", "" } }) do
+    local t = btn[st[1]] and btn[st[1]](btn)
+    if t and t.SetAtlas then pcall(t.SetAtlas, t, name .. st[2]); if t.SetTexCoord then t:SetTexCoord(0, 1, 0, 1) end end
+  end
+  local d = btn.GetDisabledTexture and btn:GetDisabledTexture(); if d and d.SetDesaturated then d:SetDesaturated(true) end
+end
+local function minimalBar(sf, x)
+  local bar = type(sf) == "table" and sf.ScrollBar
+  if type(bar) ~= "table" or not bar.GetRegions or not (bar.CreateTexture and bar.ClearAllPoints) then return sf end
+  local thumb = bar.GetThumbTexture and bar:GetThumbTexture()
+  for _, r in ipairs({ bar:GetRegions() }) do
+    if r ~= thumb and r.GetObjectType and r:GetObjectType() == "Texture" then r:SetAlpha(0) end
+  end
+  bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", sf, "TOPRIGHT", x or 10, -14); bar:SetPoint("BOTTOMLEFT", sf, "BOTTOMRIGHT", x or 10, 14)
+  bar:SetWidth(8)
+  local function piece(name, a1, a2, h)
+    local t = bar:CreateTexture(nil, "BACKGROUND"); atlas(t, name, 0.07, 0.08, 0.1, 1); t:SetWidth(8)
+    if h then t:SetHeight(h) end
+    t:SetPoint(a1, bar, a1); if a2 then t:SetPoint(a2, bar, a2) end
+    return t
+  end
+  local top, bot = piece("minimal-scrollbar-track-top", "TOP", nil, 8), piece("minimal-scrollbar-track-bottom", "BOTTOM", nil, 8)
+  local mid = bar:CreateTexture(nil, "BACKGROUND"); atlas(mid, "!minimal-scrollbar-track-middle", 0.07, 0.08, 0.1, 1); mid:SetWidth(8)
+  mid:SetPoint("TOP", top, "BOTTOM"); mid:SetPoint("BOTTOM", bot, "TOP")
+  if thumb then atlas(thumb, "minimal-scrollbar-thumb-middle", 0.43, 0.33, 0.2, 1); thumb:SetSize(8, 24) end
+  local up, down = bar.ScrollUpButton or _G[(bar.GetName and bar:GetName() or "") .. "ScrollUpButton"], bar.ScrollDownButton or _G[(bar.GetName and bar:GetName() or "") .. "ScrollDownButton"]
+  if type(up) == "table" and up.ClearAllPoints then up:ClearAllPoints(); up:SetSize(17, 11); up:SetPoint("BOTTOM", bar, "TOP", 0, 2); setBtnAtlas(up, "minimal-scrollbar-arrow-top") end
+  if type(down) == "table" and down.ClearAllPoints then down:ClearAllPoints(); down:SetSize(17, 11); down:SetPoint("TOP", bar, "BOTTOM", 0, -2); setBtnAtlas(down, "minimal-scrollbar-arrow-bottom") end
+  return sf
+end
+local function inputLook(eb)
+  for _, k in ipairs({ "Left", "Middle", "Right" }) do
+    local t = eb[k]
+    if type(t) == "table" and t.SetAtlas then pcall(t.SetAtlas, t, "auctionhouse-ui-inputfield-" .. k:lower()) end
+  end
+end
+-- a column header like the game's (its column tabs, a click sorts)
+local function columnTab(parent)
+  local hb = CreateFrame("Button", nil, parent)
+  local TEX = "Interface\\FriendsFrame\\WhoFrame-ColumnTabs"
+  local l = hb:CreateTexture(nil, "BACKGROUND"); l:SetTexture(TEX); l:SetTexCoord(0, 0.078125, 0, 0.75); l:SetWidth(5)
+  l:SetPoint("TOPLEFT"); l:SetPoint("BOTTOMLEFT")
+  local r = hb:CreateTexture(nil, "BACKGROUND"); r:SetTexture(TEX); r:SetTexCoord(0.90625, 0.96875, 0, 0.75); r:SetWidth(4)
+  r:SetPoint("TOPRIGHT"); r:SetPoint("BOTTOMRIGHT")
+  local m = hb:CreateTexture(nil, "BACKGROUND"); m:SetTexture(TEX); m:SetTexCoord(0.078125, 0.90625, 0, 0.75)
+  m:SetPoint("TOPLEFT", l, "TOPRIGHT"); m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
+  local hl = hb:CreateTexture(nil, "HIGHLIGHT"); hl:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-Tab-Highlight"); hl:SetBlendMode("ADD")
+  hl:SetPoint("TOPLEFT", 0, 4); hl:SetPoint("BOTTOMRIGHT", 0, -4)
+  return hb
+end
 local function txt(parent, template, color)
   local fs = FLT.NewFS(parent, nil, "OVERLAY", template or "GameFontHighlightSmall")
   fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
@@ -283,7 +357,7 @@ paintNav = function()
     local tc = type(CLASS_ICON_TCOORDS) == "table" and CLASS_ICON_TCOORDS[d.class]
     if tc then b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
     local cc = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[d.class]
-    local name = (type(d.full) == "string" and d.full:gsub("%-.*$", "")) or d.name or "?"
+    local name = FLT.ShowName(c.key, d) or "?"
     b.text:SetText(string.format("|cff%02x%02x%02x%s|r  |cffb0b0b0%d|r", (cc and cc.r or 1) * 255, (cc and cc.g or 1) * 255, (cc and cc.b or 1) * 255, name, d.lv or 1))
     b.sel:SetShown((W.key == c.key) or (W.key == nil and c.mine))
     b:ClearAllPoints(); b:SetPoint("TOPLEFT", 4, y); b:Show(); y = y - 28
@@ -316,11 +390,15 @@ local function build()
   content:SetPoint("TOPLEFT", ah, "TOPLEFT", 4, -24); content:SetPoint("BOTTOMRIGHT", ah, "BOTTOMRIGHT", -4, 4)
   content:SetFrameLevel((ah:GetFrameLevel() or 1) + 20)
   content:EnableMouse(true)
-  local bg = content:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); atlas(bg, "auctionhouse-background-index", 0.06, 0.055, 0.05, 1)
+  -- the game's window ground (beta15, user 13.12.2026: "kopfbereich noch zu dunkel"): the grey rock of its frames, not the list's dark
+  local bg = content:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints()
+  bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT")
+  if bg.SetHorizTile then bg:SetHorizTile(true); bg:SetVertTile(true) end
+  if not bg:GetTexture() then bg:SetColorTexture(0.16, 0.15, 0.14, 1) end
   -- left: characters, then the views
   local nav = CreateFrame("Frame", nil, content); nav:SetPoint("TOPLEFT", 6, -32); nav:SetPoint("BOTTOMLEFT", 6, 34); nav:SetWidth(160)
   content.nav = nav
-  local nbg = nav:CreateTexture(nil, "BACKGROUND"); nbg:SetAllPoints(); nbg:SetColorTexture(0, 0, 0, 0.35)
+  inset(nav, "auctionhouse-background-categories")
   local ch = txt(nav, "GameFontNormalSmall", { 1, 0.82, 0 }); ch:SetPoint("TOPLEFT", 8, -5); ch:SetText(L["Characters"])
   content.viewHead = txt(nav, "GameFontNormalSmall", { 1, 0.82, 0 }); content.viewHead:SetText(L["Show"])
   do -- "Deleted characters (n)": a quiet grey line under the characters (placed by paintNav); a click on a name brings one back
@@ -333,7 +411,7 @@ local function build()
       local opts = { { key = 0, label = L["Click: show in the list again"], header = true } }
       for _, c in ipairs(W.Candidates and W.Candidates(true) or {}) do
         local d = c.d
-        local name = (type(d.full) == "string" and d.full:gsub("%-.*$", "")) or d.name or "?"
+        local name = FLT.ShowName(c.key, d) or "?"
         opts[#opts + 1] = { key = c.key, label = name .. "  " .. (d.lv or 1) .. "  |cff808080" .. (c.mode == "perm" and L["for good"] or L["until login"]) .. "|r" }
       end
       UI.OpenDropDown(self, opts, nil, function(k) if k ~= 0 and W.Unhide then W.Unhide(k) end; paintNav(); AT.Refresh() end, 220)
@@ -347,7 +425,7 @@ local function build()
   end
   -- top: slot, highest price, scan
   local top = CreateFrame("Frame", nil, content); top:SetPoint("TOPLEFT", nav, "TOPRIGHT", 8, 28); top:SetPoint("TOPRIGHT", -8, -4); top:SetHeight(26)
-  slotBtn = CreateFrame("Button", nil, top, "UIPanelButtonTemplate"); slotBtn:SetSize(116, 22); slotBtn:SetPoint("LEFT", 0, 0)
+  slotBtn = greyButton(top, 116, 22, true); slotBtn:SetPoint("LEFT", 0, 0)
   slotBtn:SetText(L["All slots"])
   local function slotText()
     local one, n = nil, 0
@@ -370,6 +448,7 @@ local function build()
   local lvLabel = txt(top, "GameFontNormalSmall", { 1, 0.82, 0 }); lvLabel:SetPoint("LEFT", slotBtn, "RIGHT", 10, 0); lvLabel:SetText(L["Level"])
   local function levelBox(w)
     local b = CreateFrame("EditBox", nil, top, "InputBoxTemplate"); b:SetSize(w, 20); b:SetAutoFocus(false); b:SetNumeric(true); b:SetMaxLetters(2)
+    inputLook(b)
     b:SetJustifyH("CENTER")
     local function apply(self)
       local lo, hi = tonumber(minBox:GetText()), tonumber(maxBox:GetText())
@@ -383,10 +462,10 @@ local function build()
   minBox = levelBox(26); minBox:SetPoint("LEFT", lvLabel, "RIGHT", 8, 0)
   local dash = txt(top, "GameFontHighlightSmall"); dash:SetPoint("LEFT", minBox, "RIGHT", 2, 0); dash:SetText("-")
   maxBox = levelBox(26); maxBox:SetPoint("LEFT", dash, "RIGHT", 7, 0)
-  local mine = CreateFrame("Button", nil, top, "UIPanelButtonTemplate"); mine:SetSize(58, 22); mine:SetPoint("LEFT", maxBox, "RIGHT", 4, 0)
+  local mine = greyButton(top, 58, 22); mine:SetPoint("LEFT", maxBox, "RIGHT", 4, 0)
   mine:SetText(L["My lvl"]); mine:SetScript("OnClick", function() lvMin, lvMax = nil, nil; AT.Refresh() end)
   -- the planner's filter menu: armor and weapon types, sources (beta16, user 01.12.: "der filter fuer ausruestung, waffen etc")
-  local filterBtn = CreateFrame("Button", nil, top, "UIPanelButtonTemplate"); filterBtn:SetSize(70, 22); filterBtn:SetPoint("LEFT", mine, "RIGHT", 8, 0)
+  local filterBtn = greyButton(top, 80, 22, true); filterBtn:SetPoint("LEFT", mine, "RIGHT", 8, 0)
   filterBtn:SetText(L["Filter"])
   filterBtn:SetScript("OnClick", function(self) local f = planner(); if f and f.OpenFilter then f.OpenFilter(self, function() AT.Refresh() end) end end)
   -- draws the list anew with every filter (beta16, user 01.12.: "einen aktualisieren button"; beta17: the game's round arrow)
@@ -404,6 +483,7 @@ local function build()
   status = txt(nav, "GameFontHighlightSmall", { 0.75, 0.73, 0.68 }); status:SetWidth(146); status:SetWordWrap(true); status:SetJustifyH("CENTER")
   if scanBtn then status:SetPoint("BOTTOM", scanBtn, "TOP", 0, 6) else status:SetPoint("BOTTOMLEFT", 8, 8) end
   priceBox = CreateFrame("EditBox", nil, nav, "InputBoxTemplate"); priceBox:SetSize(70, 20); priceBox:SetPoint("BOTTOMLEFT", status, "TOPLEFT", 10, 10)
+  inputLook(priceBox)
   priceBox:SetAutoFocus(false); priceBox:SetNumeric(true); priceBox:SetMaxLetters(5)
   local function setPrice(self)
     local v = tonumber(self:GetText()); local p = prefs()
@@ -411,32 +491,39 @@ local function build()
     self:SetText(tostring(p.cheapMax or 50)); self:ClearFocus(); AT.Refresh()
   end
   priceBox:SetScript("OnEnterPressed", setPrice); priceBox:SetScript("OnEditFocusLost", setPrice)
-  unitBtn = CreateFrame("Button", nil, nav, "UIPanelButtonTemplate"); unitBtn:SetSize(62, 22); unitBtn:SetPoint("LEFT", priceBox, "RIGHT", 4, 0)
+  unitBtn = greyButton(nav, 62, 22); unitBtn:SetPoint("LEFT", priceBox, "RIGHT", 4, 0)
   local function paintUnit() unitBtn:SetText(prefs().cheapGold and L["Gold"] or L["Silver"]); priceBox:SetText(tostring(prefs().cheapMax or 50)) end
   unitBtn:SetScript("OnClick", function() local p = prefs(); p.cheapGold = not p.cheapGold or nil; paintUnit(); AT.Refresh() end)
   content.paintUnit = paintUnit
   priceLabel = txt(nav, "GameFontNormalSmall", { 1, 0.82, 0 }); priceLabel:SetPoint("BOTTOMLEFT", priceBox, "TOPLEFT", -4, 4); priceLabel:SetText(L["Max price"])
   -- the list with its header
   local frame = CreateFrame("Frame", nil, content); content.listFrame = frame
-  frame:SetPoint("TOPLEFT", nav, "TOPRIGHT", 8, 0); frame:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -8, 34)
-  local fbg = frame:CreateTexture(nil, "BACKGROUND"); fbg:SetAllPoints(); fbg:SetColorTexture(0, 0, 0, 0.45)
-  local head = CreateFrame("Frame", nil, frame); head:SetPoint("TOPLEFT", 0, 0); head:SetPoint("TOPRIGHT", -20, 0); head:SetHeight(22)
-  local hbg = head:CreateTexture(nil, "BACKGROUND"); hbg:SetAllPoints(); atlas(hbg, "auctionhouse-tableheader", 0.18, 0.15, 0.10, 0.9)
+  frame:SetPoint("TOPLEFT", nav, "TOPRIGHT", 8, -22); frame:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -26, 34)
+  inset(frame, "auctionhouse-background-index")
+  -- the column tabs sit on the list's frame, like the game's (beta12)
+  local head = CreateFrame("Frame", nil, frame); head:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 4, -2); head:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -4, -2); head:SetHeight(24)
+  local arrows = {}
+  local function paintArrows()
+    for k, a in pairs(arrows) do a:SetShown(k == sortKey); a:SetTexCoord(0, 1, sortDown and 1 or 0, sortDown and 0 or 1) end
+  end
+  AT._paintArrows = paintArrows
   local x = 0
   for c = #COLS, 1, -1 do
     local col = COLS[c]
-    local hb = CreateFrame("Button", nil, head)
-    if col[3] > 0 then hb:SetPoint("TOPRIGHT", x, 0); hb:SetSize(col[3], 22); x = x - col[3]
+    local hb = columnTab(head)
+    if col[3] > 0 then hb:SetPoint("TOPRIGHT", x, 0); hb:SetSize(col[3], 24); x = x - col[3]
     else hb:SetPoint("TOPLEFT", 0, 0); hb:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", x, 0) end
     hb.text = txt(hb, "GameFontHighlightSmall"); hb.text:SetPoint("LEFT", 8, 0); hb.text:SetText(L[col[2]])
-    local hhl = hb:CreateTexture(nil, "HIGHLIGHT"); hhl:SetAllPoints(); hhl:SetColorTexture(1, 1, 1, 0.06)
+    local ar = hb:CreateTexture(nil, "ARTWORK"); ar:SetSize(9, 9); ar:SetPoint("LEFT", hb.text, "RIGHT", 3, 0); atlas(ar, "auctionhouse-ui-sortarrow", 1, 0.82, 0, 1)
+    arrows[col[1]] = ar
     hb:SetScript("OnClick", function()
       if sortKey == col[1] then sortDown = not sortDown else sortKey = col[1]; sortDown = col[1] ~= "name" and col[1] ~= "price" end
-      sortData(); AT.Paint()
+      sortData(); paintArrows(); AT.Paint()
     end)
   end
-  list = FLT.SkinBlizz and FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")) or CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-  list:SetPoint("TOPLEFT", 0, -24); list:SetPoint("BOTTOMRIGHT", -22, 2)
+  paintArrows()
+  list = minimalBar(CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate"), 12)
+  list:SetPoint("TOPLEFT", 4, -4); list:SetPoint("BOTTOMRIGHT", -4, 4)
   child = CreateFrame("Frame", nil, list); child:SetSize(400, 1); list:SetScrollChild(child)
   if UI.WheelStep then UI.WheelStep(list, 44) end
   empty = FLT.NewFS(frame, nil, "OVERLAY", "GameFontDisable"); empty:SetPoint("CENTER", 0, 0); empty:SetWidth(420); empty:SetJustifyH("CENTER")
@@ -445,8 +532,28 @@ local function build()
   buyBtn:SetText(L["Buy"]); buyBtn:SetEnabled(false)
   buyBtn:SetScript("OnClick", function() if picked then AT.Buy(picked) end end)
   buyText = txt(content, "GameFontHighlight"); buyText:SetPoint("RIGHT", buyBtn, "LEFT", -12, 0); buyText:SetJustifyH("RIGHT")
-  local hint = txt(content, "GameFontDisableSmall"); hint:SetPoint("BOTTOMLEFT", 10, 12); content.hint = hint
-  hint:SetText(L["Click a row, then \"Buy\" (or double-click it) to see its listings and buy one."])
+  -- the hint went into Buy's tooltip (beta13): down left the player's gold, like on the game's own pages
+  if buyBtn.SetMotionScriptsWhileDisabled then buyBtn:SetMotionScriptsWhileDisabled(true) end
+  buyBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L["Click a row, then \"Buy\" (or double-click it) to see its listings and buy one."], 1, 1, 1, true); GameTooltip:Show()
+  end)
+  buyBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local mb = CreateFrame("Frame", nil, content); mb:SetSize(160, 22); mb:SetPoint("BOTTOMLEFT", 6, 7)
+  -- a black box with a thin gold edge like the game's (beta15: its ThinGoldEdgeTemplate came out in pieces - "goldanzeige fehlerhaft")
+  local fill = mb:CreateTexture(nil, "BACKGROUND"); fill:SetAllPoints(); fill:SetColorTexture(0, 0, 0, 0.9)
+  for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+    local t = mb:CreateTexture(nil, "BORDER"); t:SetColorTexture(0.62, 0.5, 0.24, 1)
+    t:SetPoint(e[1]); t:SetPoint(e[2]); if e[3] then t:SetHeight(1) else t:SetWidth(1) end
+  end
+  local okM, money = pcall(CreateFrame, "Frame", "OneForAllAHTabMoney", mb, "SmallMoneyFrameTemplate")
+  if okM and money then
+    money:ClearAllPoints(); money:SetPoint("RIGHT", mb, "RIGHT", 4, 0)
+    if MoneyFrame_SetType then pcall(MoneyFrame_SetType, money, "PLAYER") end
+    if MoneyFrame_UpdateMoney then pcall(MoneyFrame_UpdateMoney, money) end
+    content.money = money
+  else -- (no money frame template: our own text, drawn when the page shows)
+    local mt = txt(mb, "GameFontHighlight"); mt:SetPoint("RIGHT", -8, 0); content.moneyText = mt
+  end
   -- any other tab (Blizzard's or another addon's) closes ours
   -- shown / hidden by the tab (ours or LibAHTab's): draw when shown, back to the played character when hidden
   content:SetScript("OnShow", function() FLT.SafeCall("AHTab", AT.OnShown) end)
@@ -537,6 +644,8 @@ function AT.Show()
 end
 function AT.OnShown()
   if content.paintUnit then content.paintUnit() end
+  if content.money and MoneyFrame_UpdateMoney then pcall(MoneyFrame_UpdateMoney, content.money) end
+  if content.moneyText and GetMoney then content.moneyText:SetText(money(GetMoney())) end
   paintStatus(); paintNav(); AT.Refresh()
 end
 local function idle() local f = UI.GearPlannerInstance; if f and f.Idle then f.Idle() end end -- (nothing runs on for the tab)
@@ -575,14 +684,15 @@ local bv, dlg, buying
 local listings, lrows = {}, {}
 local BCOLS = { { "price", N"Buyout Price", 0 }, { "qty", N"Available", 110 }, { "ilvl", N"Item Level", 110 } }
 local function header(parent, cols)
-  local head = CreateFrame("Frame", nil, parent); head:SetHeight(22)
-  local hbg = head:CreateTexture(nil, "BACKGROUND"); hbg:SetAllPoints(); atlas(hbg, "auctionhouse-tableheader", 0.18, 0.15, 0.10, 0.9)
+  local head = CreateFrame("Frame", nil, parent); head:SetHeight(24)
   local x = 0
   for c = #cols, 1, -1 do
     local col = cols[c]
-    local fs = txt(head, "GameFontHighlightSmall"); fs:SetText(L[col[2]])
-    if col[3] > 0 then fs:SetPoint("RIGHT", x - 8, 0); fs:SetWidth(col[3] - 12); fs:SetJustifyH("RIGHT"); x = x - col[3]
-    else fs:SetPoint("LEFT", 8, 0); fs:SetPoint("RIGHT", x - 8, 0); fs:SetJustifyH("RIGHT") end
+    local hb = columnTab(head) -- (beta12: the game's column tabs)
+    if col[3] > 0 then hb:SetPoint("TOPRIGHT", x, 0); hb:SetSize(col[3], 24); x = x - col[3]
+    else hb:SetPoint("TOPLEFT", 0, 0); hb:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", x, 0) end
+    local fs = txt(hb, "GameFontHighlightSmall"); fs:SetText(L[col[2]])
+    fs:SetPoint("LEFT", 8, 0); fs:SetPoint("RIGHT", -8, 0); fs:SetJustifyH(col[3] > 0 and "RIGHT" or "LEFT")
   end
   return head
 end
@@ -645,18 +755,20 @@ local function paintListings()
 end
 local function makeBuyView()
   local host = content.listFrame
-  bv = CreateFrame("Frame", nil, content); bv:SetAllPoints(host); bv:SetFrameLevel((host:GetFrameLevel() or 1) + 10); bv:EnableMouse(true); bv:Hide()
+  -- (beta12: also over the column tabs, which sit above the list's frame now)
+  bv = CreateFrame("Frame", nil, content); bv:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 26); bv:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT"); bv:SetFrameLevel((host:GetFrameLevel() or 1) + 10); bv:EnableMouse(true); bv:Hide()
   local bg = bv:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); atlas(bg, "auctionhouse-background-index", 0.06, 0.055, 0.05, 1)
-  local back = CreateFrame("Button", nil, bv, "UIPanelButtonTemplate"); back:SetSize(100, 22); back:SetPoint("TOPLEFT", 6, -6)
+  local back = greyButton(bv, 100, 22); back:SetPoint("TOPLEFT", 6, -6)
   back:SetText(L["Back"]); back:SetScript("OnClick", function() AT.CloseBuy() end)
   bv.icon = bv:CreateTexture(nil, "ARTWORK"); bv.icon:SetSize(36, 36); bv.icon:SetPoint("TOPLEFT", 10, -38)
   bv.name = txt(bv, "GameFontNormalLarge"); bv.name:SetPoint("LEFT", bv.icon, "RIGHT", 12, 0); bv.name:SetPoint("RIGHT", -60, 0)
   local okR, rb = pcall(CreateFrame, "Button", nil, bv, "RefreshButtonTemplate")
   if not okR or not rb then rb = CreateFrame("Button", nil, bv, "UIPanelButtonTemplate"); rb:SetSize(80, 22); rb:SetText(L["Refresh"]) end
   rb:SetPoint("RIGHT", bv, "TOPRIGHT", -6, -56); rb:SetScript("OnClick", search)
-  local head = header(bv, BCOLS); head:SetPoint("TOPLEFT", 0, -84); head:SetPoint("TOPRIGHT", -20, -84)
-  bv.list = FLT.SkinBlizz and FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, bv, "UIPanelScrollFrameTemplate")) or CreateFrame("ScrollFrame", nil, bv, "UIPanelScrollFrameTemplate")
-  bv.list:SetPoint("TOPLEFT", 0, -108); bv.list:SetPoint("BOTTOMRIGHT", -22, 2)
+  local box = CreateFrame("Frame", nil, bv); box:SetPoint("TOPLEFT", 0, -108); box:SetPoint("BOTTOMRIGHT", 0, 0); inset(box, "auctionhouse-background-index")
+  local head = header(bv, BCOLS); head:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 4, -2); head:SetPoint("BOTTOMRIGHT", box, "TOPRIGHT", -4, -2)
+  bv.list = minimalBar(CreateFrame("ScrollFrame", nil, bv, "UIPanelScrollFrameTemplate"), 12) -- (its bar sits over the list's, which the page covers)
+  bv.list:SetPoint("TOPLEFT", box, "TOPLEFT", 4, -4); bv.list:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -4, 4)
   bv.child = CreateFrame("Frame", nil, bv.list); bv.child:SetSize(400, 1); bv.list:SetScrollChild(bv.child)
   if UI.WheelStep then UI.WheelStep(bv.list, 44) end
   bv.empty = FLT.NewFS(bv, nil, "OVERLAY", "GameFontDisable"); bv.empty:SetPoint("CENTER", 0, -30)
@@ -712,13 +824,13 @@ local function showBuy(r, e, nm)
   bv.icon:SetTexture(icon or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(e.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
   bv.name:SetText((c and c.hex or "|cffffffff") .. (nm or e.name or "?") .. "|r")
   wipe(listings); paintListings()
-  for _, w in ipairs({ buyBtn, buyText, content.hint }) do w:Hide() end
+  for _, w in ipairs({ buyBtn, buyText }) do w:Hide() end
   bv:Show(); search()
 end
 function AT.CloseBuy()
   if not bv or not bv:IsShown() then return end
   bv:Hide(); bv.r = nil
-  for _, w in ipairs({ buyBtn, buyText, content.hint }) do w:Show() end
+  for _, w in ipairs({ buyBtn, buyText }) do w:Show() end
 end
 -- the game blocked the purchase: its own buy page for that item, the player buys there with the game's Buyout button
 local blockEv = CreateFrame("Frame")

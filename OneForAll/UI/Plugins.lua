@@ -96,6 +96,11 @@ local API = { version = 1 }
 function API.GetVersion()
   return (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or "?"
 end
+-- the language OneForAll shows its texts in: "enUS", "deDE", "frFR", "esES" or "ptBR" (6.17.0-beta26; Discord Endrios 14.12.2026 for
+-- his plugin "OneForAll Gamepad" - plugins should not read OneForAllDB.language themselves). A change needs a /reload.
+function API.GetLanguage()
+  return FLT.Language and FLT.Language() or "enUS"
+end
 -- a page in the "3rd party plugins" tab; true, or false and why
 function API.RegisterPanel(spec)
   if type(spec) ~= "table" then return false, "spec: a table" end
@@ -245,7 +250,7 @@ function API.GetBisSpecs(class)
   table.sort(out)
   return out
 end
--- { slot = { item IDs, best first } } of a class and spec (list: "preraid", the only one for now); nil when there is none
+-- { slot = { item IDs, best first } } of a class and spec (list: "preraid" = the default, or "t1" since 6.16.0); nil when there is none
 function API.GetBisList(class, spec, list)
   local l = listOf(class, spec, list)
   if not l then return nil end

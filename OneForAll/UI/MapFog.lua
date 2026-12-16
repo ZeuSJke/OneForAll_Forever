@@ -105,5 +105,5 @@ local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
 f:SetScript("OnEvent", function(self)
   self:UnregisterAllEvents()
-  if type(WorldMapFrame) == "table" then WorldMapFrame:HookScript("OnShow", FLT.RefreshMapFog) end
+  if type(WorldMapFrame) == "table" then FLT.OnMapShown(FLT.RefreshMapFog) end -- (MapWatch.lua: no hook with the Gamepad UI)
 end)

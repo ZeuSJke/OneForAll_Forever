@@ -75,6 +75,27 @@ local function iconButton(parent, size)
   hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square"); hl:SetBlendMode("ADD")
   return b
 end
+-- 6.15.0-beta4 (user 12.12.2026: "eine anzeige ... ob ein item getragen, in der bag, oder bank liegt. wenn bank soll das deutlich gemacht
+-- werden, z.B. leicht rot umrandet"): where the set's item is now - worn, bags, bank (the bank as of its last visit, or the game's count
+-- with the bank) or nowhere
+local LOC = {
+  worn = { "Interface\\RaidFrame\\ReadyCheck-Ready", false },
+  bags = { "Interface\\Icons\\INV_Misc_Bag_08", true },
+  bank = { "Interface\\Minimap\\Tracking\\Banker", false },
+  none = { "Interface\\RaidFrame\\ReadyCheck-NotReady", false },
+}
+local function whereIs(id)
+  if not id then return nil end
+  if FLT.IsWorn(id) then return "worn" end
+  -- (beta5, user 12.12.2026 "warum wird da ueberall X angezeigt?": beta4 asked the global IsEquippedItem / GetItemCount, which the
+  -- Forever client does not have - everything was "nowhere")
+  local bags = FLT.ItemCount(id)
+  if bags > 0 or (FLT.bagItems and FLT.bagItems[id]) then return "bags" end
+  if FLT.bankItems and FLT.bankItems[id] then return "bank" end
+  if FLT.ItemCount(id, true) > bags then return "bank" end
+  return "none"
+end
+FLT.GearSetWhere = whereIs -- (for the tests)
 
 function UI.CreateGearSetView(body)
   -- (looked up when used: the Value code may load after this page is built)
@@ -135,7 +156,7 @@ function UI.CreateGearSetView(body)
     if SetPortraitTexture then SetPortraitTexture(face, "player") end
     local className, cls = UnitClass("player")
     local cc = type(RAID_CLASS_COLORS) == "table" and cls and RAID_CLASS_COLORS[cls]
-    nameFS:SetText(UnitName and UnitName("player") or "")
+    nameFS:SetText(FLT.MyName()) -- first and surname (6.15.0-beta2)
     who:SetText(string.format(L["Level %s"], UnitLevel and UnitLevel("player") or 0) .. " |c" .. (cc and cc.colorStr or "ffffffff") .. (className or "") .. "|r")
     setTex:SetShown(draft ~= nil); setFS:SetText(draft and draft.name or "")
     if draft then setTex:SetTexture(GV.SetIcon(draft)) end
@@ -313,6 +334,31 @@ function UI.CreateGearSetView(body)
       openFly(self)
     end)
     b:SetScript("OnLeave", function() GameTooltip.ofaNoCompare = nil; GameTooltip:Hide() end)
+    -- the small field beside the slot (toward the character, like the enchant fields of the Gear Planner): where its item is
+    if not b.grey then
+      local e = CreateFrame("Frame", nil, doll); e:SetSize(17, 17); e:Hide(); e:EnableMouse(true)
+      e:SetFrameLevel((b:GetFrameLevel() or 1) + 6) -- (above the character model)
+      if side == "bottom" then e:SetPoint("BOTTOM", b, "TOP", 0, 3)
+      elseif side == "left" then e:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 3, 0)
+      else e:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", -3, 0) end
+      e.card = UI.Card(e, e, 3, { 0.28, 0.25, 0.20, 0.90 }, { 0.05, 0.05, 0.06, 0.95 }, "BACKGROUND", 0)
+      e.icon = e:CreateTexture(nil, "ARTWORK"); e.icon:SetPoint("TOPLEFT", 2, -2); e.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+      e:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if self.where == "worn" then GameTooltip:AddLine(L["You are wearing it."], 0.5, 1, 0.5)
+        elseif self.where == "bags" then GameTooltip:AddLine(L["It is in your bags."], 1, 1, 1)
+        elseif self.where == "bank" then
+          GameTooltip:AddLine(L["It is in your bank."], 1, 0.4, 0.35)
+          GameTooltip:AddLine(L["Take it out before you put the set on."], 1, 1, 1, true)
+        else
+          GameTooltip:AddLine(L["Not in your gear, bags or bank."], 1, 0.4, 0.35)
+          GameTooltip:AddLine(L["The bank counts as it was on your last visit."], 0.7, 0.7, 0.7, true)
+        end
+        GameTooltip:Show()
+      end)
+      e:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      b.loc = e
+    end
     b:SetScript("OnClick", function(self, button)
       if self.grey or not draft then return end
       if button == "RightButton" then fly:Hide(); GV.PutItem(draft.items, self.slot, nil); dirty = true; refresh() -- empties the slot
@@ -328,6 +374,23 @@ function UI.CreateGearSetView(body)
   for i = 1, 8 do slotButton(DOLL[i], 12, -52 - (i - 1) * 46, "TOPLEFT", "left") end
   for i = 9, 16 do slotButton(DOLL[i], -12, -52 - (i - 9) * 46, "TOPRIGHT", "right") end
   for i = 17, 19 do slotButton(DOLL[i], (i - 18) * 46, 14, "BOTTOM", "bottom") end
+  -- where each item of the set is now (also redrawn when gear, bags or the bank change)
+  local function paintLoc()
+    for _, b in ipairs(slotButtons) do
+      local e = b.loc
+      if e then
+        local where = draft and whereIs(itemID(draft.items[b.slot]))
+        e.where = where
+        if where then
+          local d = LOC[where]
+          e.icon:SetTexture(d[1])
+          if d[2] then e.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) else e.icon:SetTexCoord(0, 1, 0, 1) end
+          if where == "bank" or where == "none" then e.card:SetBorder(0.85, 0.22, 0.18, 1) else e.card:SetBorder(0.28, 0.25, 0.20, 0.90) end
+        end
+        e:SetShown(where ~= nil)
+      end
+    end
+  end
   do -- everything else of the character panel stays above the picture
     local lv = bgClip:GetFrameLevel() + 4
     for _, c in ipairs({ doll:GetChildren() }) do
@@ -468,6 +531,10 @@ function UI.CreateGearSetView(body)
     UI.Confirm(string.format(L["Delete the gear set \"%s\"?"], set.name), function() if selected == set then pick(nil) end; GV.DeleteSet(set) end)
   end)
   local note = newText(right, "GameFontHighlightSmall", nil, DIM); note:SetPoint("TOPLEFT", 16, -146); note:SetPoint("RIGHT", -16, 0); note:SetWordWrap(true)
+  -- 6.14.0-beta25 (user 10.12.2026: "Quicktip ... SHIFT-Rightclick auf ein upgrade in den bags"): under the list, while that switch is on
+  local quick = newText(right, "GameFontHighlightSmall", nil, DIM); quick:SetPoint("BOTTOMLEFT", 16, 8); quick:SetPoint("RIGHT", -16, 0)
+  quick:SetWordWrap(true)
+  quick:SetText(string.format("|cffffd100%s|r %s", L["Quick tip:"], L["Shift + right-click an upgrade in your bags to add it to the gear set you wear."]))
   -- (beta51, user 07.12.2026: the old explanation "braucht man nicht"; the macro line of beta50 in the card read as if a macro was needed)
   local empty = newText(right, "GameFontHighlight", nil, DIM); empty:SetPoint("TOPLEFT", 16, -20); empty:SetPoint("RIGHT", -16, 0); empty:SetWordWrap(true)
 
@@ -530,6 +597,7 @@ function UI.CreateGearSetView(body)
     end
     list:SetHeight(math.max(1, -y))
     detail:SetShown(draft ~= nil); note:SetShown(draft ~= nil); fillBtn:SetShown(draft ~= nil); empty:SetShown(draft == nil)
+    quick:SetShown(#sets > 0 and FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("gearSetQuick") and true or false)
     -- the character
     refreshHead()
     note:SetText(string.format(L["You can change your gear on the info bar or with this macro: %s"], "/ofa set " .. (selected and tostring(selected.name) or "\"setname\"")))
@@ -546,6 +614,7 @@ function UI.CreateGearSetView(body)
       if b.better then b.card:SetBorder(0.72, 0.22, 0.18, 1)
       elseif r and q >= 1 then b.card:SetBorder(r, g, bl, 1) else b.card:SetBorder(0.28, 0.25, 0.20, 0.90) end
     end
+    paintLoc()
     loadModel()
     if not draft then
       fly:Hide(); picker:Hide()
@@ -567,16 +636,20 @@ function UI.CreateGearSetView(body)
   -- beta18 (user 07.12.: "nachdem man ein anderes set equiped wird der character nicht mehr angezeigt"): the client drops the
   -- model's look when the player's gear changes - load it again, once after the burst of swaps, only while the page is open
   local waiting = 0
-  local function reload() waiting = waiting - 1; if waiting == 0 and view:IsVisible() then loadModel(true) end end
+  local function reload() waiting = waiting - 1; if waiting == 0 and view:IsVisible() then loadModel(true); paintLoc() end end
+  local function bankLater() if view:IsVisible() then paintLoc() end end
   view:SetScript("OnEvent", function(_, event, unit)
     if event == "BAG_UPDATE_DELAYED" then refresh(); return end -- (the red slots: what the bags hold changed)
+    -- (the bank: Core.lua takes its snapshot on the same event - look a moment later)
+    if event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then if C_Timer then C_Timer.After(0.3, bankLater) else paintLoc() end; return end
     if unit and unit ~= "player" and type(unit) == "string" then return end
     if not C_Timer then return end
     waiting = waiting + 1; C_Timer.After(0.5, reload) -- (the last change of the burst counts)
   end)
   view:SetScript("OnShow", function(self)
     hook(); modelFor = nil; dirty = false; refresh()
-    if self.RegisterEvent then self:RegisterEvent("UNIT_MODEL_CHANGED"); self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED"); self:RegisterEvent("BAG_UPDATE_DELAYED") end
+    if self.RegisterEvent then self:RegisterEvent("UNIT_MODEL_CHANGED"); self:RegisterEvent("PLAYER_EQUIPMENT_CHANGED"); self:RegisterEvent("BAG_UPDATE_DELAYED")
+      self:RegisterEvent("BANKFRAME_OPENED"); self:RegisterEvent("PLAYERBANKSLOTS_CHANGED") end
   end)
   view:SetScript("OnHide", function(self) fly:Hide(); picker:Hide(); if self.UnregisterAllEvents then self:UnregisterAllEvents() end end)
   return view

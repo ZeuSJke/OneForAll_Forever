@@ -3,6 +3,27 @@ local _, FLT = ...
 -- Creature type of the dungeon bosses (Wowhead Forever / Classic NPC data,
 -- October 2026). Missing ones are learned in game when you target the boss.
 FLT.BOSS_TYPES = {
+  -- the raids of 09.12.2026 (Barrow Deeps, Hyjal Summit): Wowhead Forever tooltip API, IDs from the user's list 10.12.2026 (6.14.0-beta20)
+  [259867] = "Beast", -- Deepscar Matriarch (Chillhowl)
+  [259904] = "Humanoid", -- Elder Tangleclaw
+  [259902] = "Beast", -- Khalith the Dreadspinner
+  [259866] = "Elemental", -- Well of Sorrow
+  [259907] = "Giant", -- Amethrax
+  [259911] = "Humanoid", -- Del'lynar Songwood
+  [259905] = "Demon", -- Ravus (Ravus and Darlissa)
+  [259912] = "Humanoid", -- Sonya Darkhallow
+  [249790] = "Humanoid", -- Bandalar, Summit Guardian
+  [250076] = "Elemental", -- Ancient of Decay
+  [257638] = "Humanoid", -- Sylvestris Dusksong
+  [250070] = "Elemental", -- Old Gloomlurker
+  [250075] = "Undead", -- Gharalis the Abyssal
+  [250077] = "Undead", -- Kathris the Haunted
+  [249787] = "Humanoid", -- Anara Chillwind
+  [253861] = "Humanoid", -- Elder Minderel
+  [250074] = "Humanoid", -- Tracker Stillwind
+  [250082] = "Humanoid", -- Elder Sendariel (Council of Thorns)
+  [250078] = "Dragonkin", -- Nythus the Dreambound
+  [250079] = "Humanoid", -- Valdrus Blackthorne (The Wild King)
   -- new Forever bosses, Wowhead Forever NPC pages (13.11.2026, tools/dungeon-check/apply_wowhead.py)
   [261811] = "Beast", -- Tor'Rel
   [250034] = "Beast", -- Tunnelweb Matriarch
@@ -102,7 +123,12 @@ FLT.BOSS_TYPES = {
   [5709] = "Dragonkin", -- Shade of Eranikus
   [5710] = "Humanoid", -- Jammal'an the Prophet
   [5711] = "Undead", -- Ogom the Wretched
-  [5712] = "Undead", -- Atal'ai Defenders
+  [5712] = "Undead", -- Zolo
+  [5713] = "Undead", -- Gasher
+  [5714] = "Undead", -- Loro
+  [5715] = "Undead", -- Hukku
+  [5716] = "Undead", -- Zul'Lor
+  [5717] = "Undead", -- Mijan
   [5719] = "Dragonkin", -- Morphaz
   [5720] = "Dragonkin", -- Weaver
   [5721] = "Dragonkin", -- Dreamscythe

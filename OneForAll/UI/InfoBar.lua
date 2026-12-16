@@ -221,7 +221,8 @@ add({ key = "xp", label = N"Experience", icon = "Interface\\Icons\\INV_Misc_Book
       BreakUpLargeNumbers and BreakUpLargeNumbers(need) or need), 1, 0.82, 0, 1, 1, 1)
     local rest = call(GetXPExhaustion)
     if rest and rest > 0 then tt:AddDoubleLine(L["Rested"], BreakUpLargeNumbers and BreakUpLargeNumbers(rest) or rest, 0.44, 0.66, 1, 1, 1, 1) end
-    local qxp, n = FLT.QoL and FLT.QoL.CompletedQuestXP and FLT.QoL.CompletedQuestXP()
+    local qxp, n
+    if FLT.QoL and FLT.QoL.CompletedQuestXP then qxp, n = FLT.QoL.CompletedQuestXP() end -- (beta13: "a and f()" kept only qxp)
     if qxp and qxp > 0 then tt:AddDoubleLine(fmt(L["Finished quests (%d)"], n or 0), "+" .. (BreakUpLargeNumbers and BreakUpLargeNumbers(qxp) or qxp), 0.3, 1, 0.3, 1, 1, 1) end
   end })
 
@@ -353,7 +354,8 @@ local function noteCooldowns()
   local old = type(d[key]) == "table" and d[key].names
   local tm = lastTransmute or (tmCount == 1 and tmKnown) or (old and old.transmute)
   if next(mine) then
-    d[key] = { cds = mine, name = UnitName and UnitName("player"), class = cls, realm = GetRealmName and GetRealmName(), names = (mine.transmute and tm) and { transmute = tm } or nil }
+    d[key] = { cds = mine, name = UnitName and UnitName("player"), full = FLT.FullName and FLT.FullName() or nil, class = cls,
+      realm = GetRealmName and GetRealmName(), names = (mine.transmute and tm) and { transmute = tm } or nil }
   else d[key] = nil end
   if IB.CdAlert then IB.CdAlert() end -- (the alert and its timer for the next one, beta7)
 end
@@ -492,7 +494,7 @@ local function cdAlert()
         elseif ready <= now then
           if told[id] ~= ready then
             told[id] = ready
-            local text = fmt(L["%s: %s is ready."], c.name or "?", cdName and cdName(g, c) or tostring(g))
+            local text = fmt(L["%s: %s is ready."], FLT.ShowName(key, c) or "?", cdName and cdName(g, c) or tostring(g))
             if FLT.Msg then FLT.Msg(text) end
             if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(text, 0.3, 1, 0.4) end
           end
@@ -524,16 +526,17 @@ add({ key = "profcd", label = N"Profession cooldowns", icon = "Interface\\Icons\
   end,
   tip = function(tt)
     local rows = {}
-    for _, c in pairs(cdDB() or {}) do
+    for key, c in pairs(cdDB() or {}) do
       if type(c) == "table" then
-        for g, r in pairs(c.cds or {}) do if not cdOff(g) then rows[#rows + 1] = { c, g, cdLeft(r) } end end
+        local who = FLT.ShowName(key, c) or "?" -- first and surname (beta2)
+        for g, r in pairs(c.cds or {}) do if not cdOff(g) then rows[#rows + 1] = { c, g, cdLeft(r), who } end end
       end
     end
     if #rows == 0 then tt:AddLine(L["No profession cooldowns yet - they are noted when a character crafts one or logs in."], 1, 1, 1, true) end
-    table.sort(rows, function(a, b) if a[3] ~= b[3] then return a[3] < b[3] end return tostring(a[1].name) < tostring(b[1].name) end)
+    table.sort(rows, function(a, b) if a[3] ~= b[3] then return a[3] < b[3] end return a[4] < b[4] end)
     for _, x in ipairs(rows) do
       local cc = RAID_CLASS_COLORS and x[1].class and RAID_CLASS_COLORS[x[1].class]
-      tt:AddDoubleLine((x[1].name or "?") .. "  " .. grey(cdName(x[2], x[1])), cdTime(x[3]), cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1, 1, 1, 1)
+      tt:AddDoubleLine(x[4] .. "  " .. grey(cdName(x[2], x[1])), cdTime(x[3]), cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1, 1, 1, 1)
     end
   end,
   clickText = N"Click: choose which cooldowns to track", click = function(c) FLT.CraftCdMenu(c) end })

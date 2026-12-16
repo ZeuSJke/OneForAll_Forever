@@ -30,7 +30,7 @@ local function newText(parent, font, w, color)
 end
 local function tipItem(self)
   if not self.item then return end
-  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
   if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item) else GameTooltip:SetHyperlink("item:" .. self.item) end
   GameTooltip:Show()
 end

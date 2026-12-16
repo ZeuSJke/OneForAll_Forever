@@ -28,6 +28,7 @@ FLT.QUEST_PREREQ_CHAINS = {
     { id = 6564, name = "Allegiance to the Old Gods" },
   },
   [95809] = {
+    { id = 95737, name = "Seeking Caitlin", optional = true, races = 4294967373 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
     { id = 95647, name = "Lost in the Thicket Things" },
   },
   [98824] = {
@@ -123,6 +124,7 @@ FLT.QUEST_PREREQ_CHAINS = {
     { id = 865, name = "Raptor Horns" },
   },
   [914] = {
+    { id = 886, name = "The Barrens Oases", optional = true, races = 8589934770 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
     { id = 870, name = "The Forgotten Pools" },
     { id = 877, name = "The Stagnant Oasis" },
     { id = 880, name = "Altered Beings" },
@@ -137,6 +139,7 @@ FLT.QUEST_PREREQ_CHAINS = {
   },
   -- other dungeons
   [1053] = {
+    { id = 6141, name = "Brother Anton", optional = true }, -- (the lead-in from Stormwind, 6.12.0-beta3)
     { id = 261, name = "Down the Scarlet Path" },
     { id = 1052, name = "Down the Scarlet Path" },
   },
@@ -287,6 +290,7 @@ FLT.QUEST_PREREQ_CHAINS = {
     { id = 8421, name = "The Wrong Stuff" },
   },
   [8425] = {
+    { id = 8417, name = "A Troubled Spirit", optional = true, cls = 1 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
     { id = 8423, name = "Warrior Kinship" },
     { id = 8424, name = "War on the Shadowsworn" },
   },
@@ -307,6 +311,9 @@ FLT.QUEST_PREREQ_CHAINS = {
     { id = 3906, name = "Disharmony of Flame" },
   },
   [4132] = {
+    -- (6.12.0-beta11, Discord sirmatsir 07.12.2026: Grark Lorkrub is only offered after both KILL ON SIGHT quests)
+    { id = 4081, name = "KILL ON SIGHT: Dark Iron Dwarves" },
+    { id = 4082, name = "KILL ON SIGHT: High Ranking Dark Iron Officials" },
     { id = 4122, name = "Grark Lorkrub" },
     { id = 4121, name = "Precarious Predicament" },
   },
@@ -670,6 +677,7 @@ FLT.QUEST_PREREQ_CHAINS = {
     { id = 8412, name = "Spirit Totem" },
   },
   [8418] = { -- Forging the Mightstone (The Temple of Atal'Hakkar)
+    { id = 8415, name = "Chillwind Point", optional = true, races = 5, cls = 2 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
     { id = 8414, name = "Dispelling Evil" },
     { id = 8416, name = "Inert Scourgestones" },
   },
@@ -705,8 +713,8 @@ FLT.QUEST_PREREQ_CHAINS = {
   [6564] = { -- Allegiance to the Old Gods (Blackfathom Deeps)
     { id = 6562, name = "Trouble in the Deeps" },
   },
-  [92343] = { -- Get to the Roots of It (Blackmaw Hold)
-    { id = 92345, name = "Beneath Nordrassil", optional = true },
+  [92343] = { -- Get to the Roots of It (Blackmaw Hold) - Horde: the Horde lead-in 92346 (Jediga), 6.14.0-beta18 (Discord banzars 08.12.)
+    { id = 92346, name = "Beneath Nordrassil", optional = true },
   },
   [92344] = { -- Get to the Roots of It (Blackmaw Hold)
     { id = 92345, name = "Beneath Nordrassil", optional = true },
@@ -774,11 +782,13 @@ FLT.QUEST_PREREQ_CHAINS = {
     { id = 95772, name = "Songblade Search" },
   },
   [95646] = { -- Horrors in the Highland (Excavation Site: Wetlands)
+    { id = 463, name = "The Greenwarden", optional = true, races = 4294967373 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
     { id = 276, name = "Tramping Paws" },
     { id = 277, name = "Fire Taboo" },
     { id = 275, name = "Blisters on The Land" },
   },
   [98815] = { -- Highland Hides (Excavation Site: Wetlands)
+    { id = 469, name = "Daily Delivery", optional = true, races = 4294967373 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
     { id = 484, name = "Young Crocolisk Skins" },
   },
   [94974] = { -- Key Ingredients (Krol'dok Stronghold)
@@ -985,7 +995,7 @@ FLT.QUEST_PREREQ_CHAINS = {
   [80411] = { -- The Talisman of Kazdor (Zul'Farrak)
     { id = 80526, name = "Fool Me Twice" },
   },
-  -- 6.2.17-beta16 (user 25.11.: dungeon quests compared with Dungeon Journal): chains of the added quests (tools/dungeon-gen/add_chains.lua)
+  -- 6.2.17-beta16 (user 25.11.: dungeon quests reworked): chains of the added quests (tools/dungeon-gen/add_chains.lua)
   [96246] = { -- Blackmaw Pouches (Blackmaw Hold)
     { id = 97327, name = "Blackmaw Pouches" },
   },
@@ -1021,13 +1031,83 @@ FLT.QUEST_PREREQ_CHAINS = {
     { id = 2340, name = "Deliver the Gems" },
   },
   [1782] = { -- Furen's Armor (Razorfen Kraul)
+    { id = 1698, name = "Yorus Barleybrew", optional = true, races = 4294967373, cls = 1 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
     { id = 1699, name = "The Rethban Gauntlet" },
     { id = 1702, name = "The Shieldsmith" },
     { id = 1701, name = "Fire Hardened Mail" },
   },
   [1848] = { -- Brutal Hauberk (Razorfen Kraul)
+    { id = 1823, name = "Speak with Ruga", optional = true, races = 8589934770, cls = 1 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
     { id = 1824, name = "Trial at the Field of Giants" },
+    { id = 1825, name = "Speak with Thun'grim", optional = true, races = 8589934770, cls = 1 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
     { id = 1838, name = "Brutal Armor" },
+  },
+  -- 6.12.0-beta2 (user 08.12.2026: dungeon quests reworked - the quests that came in; steps from QuestieDB)
+  [95263] = { -- Somber News (Alcaz Prison)
+    { id = 95194, name = "Our Man in Theramore" },
+    { id = 95196, name = "Watch Yer Back" },
+    { id = 95198, name = "The Return of the King?" },
+    { id = 95262, name = "The Secret Prison" },
+  },
+  [96337] = { -- More Valuable Than Gold (Alcaz Prison)
+    { id = 96335, name = "The Man in the Iron Chains" },
+  },
+  [1806] = { -- The Test of Righteousness (Blackfathom Deeps)
+    { id = 1649, name = "The Tome of Valor" },
+    { id = 1650, name = "The Tome of Valor" },
+    { id = 1651, name = "The Tome of Valor" },
+    { id = 1652, name = "The Tome of Valor" },
+    { id = 1653, name = "The Test of Righteousness" },
+    { id = 1654, name = "The Test of Righteousness" },
+  },
+  [5247] = { -- Fragments of the Past (Dire Maul: West)
+    { id = 5250, name = "Starfall", optional = true, excl = { 5249 } }, -- (the lead-in from Darnassus)
+    { id = 5249, name = "To Winterspring!", optional = true, races = 4294967373, excl = { 5250 } }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
+    { id = 5244, name = "The Ruins of Kel'Theril" },
+    { id = 5245, name = "Troubled Spirits of Kel'Theril" },
+    { id = 5246, name = "Fragments of the Past" },
+  },
+  [79442] = { -- The Tempest's Weapons (Razorfen Kraul)
+    { id = 1531, name = "Call of Air" },
+    { id = 79360, name = "Elemental Aid" },
+    { id = 79364, name = "Eyes on the Sky" },
+    { id = 79361, name = "Storm, Earth, and Fire" },
+    { id = 79366, name = "Heed My Call" },
+  },
+  [96016] = { -- The Tempest's Weapons (Razorfen Kraul)
+    { id = 94789, name = "Call of Air" },
+    { id = 96264, name = "Elemental Aid" },
+    { id = 79358, name = "Storm, Earth, and Fire" },
+    { id = 96135, name = "Heed My Call" },
+  },
+  [78699] = { -- The Eye of Bhossca (Scarlet Monastery: Library)
+    { id = 78261, name = "The Horn of Xelthos" },
+    { id = 78307, name = "The Horn of Xelthos" },
+    { id = 78676, name = "The Eye of Bhossca" },
+  },
+  [2439] = { -- The Platinum Discs (Uldaman)
+    { id = 2278, name = "The Platinum Discs" },
+    { id = 2279, name = "The Platinum Discs" },
+  },
+  [2440] = { -- The Platinum Discs (Uldaman)
+    { id = 2278, name = "The Platinum Discs" },
+    { id = 2280, name = "The Platinum Discs" },
+  },
+  -- breadcrumbs to dungeon quests without a chain of their own (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
+  [2040] = { -- Underground Assault
+    { id = 2041, name = "Speak with Shoni", optional = true, races = 4294967373 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
+  },
+  [2770] = { -- Gahz'rilla
+    { id = 2769, name = "The Brassbolts Brothers", optional = true, races = 4294967373 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
+  },
+  [2846] = { -- Tiara of the Deep
+    { id = 2861, name = "Tabetha's Task", optional = true }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
+  },
+  [4764] = { -- Doomrigger's Clasp
+    { id = 4766, name = "Mayara Brightwing", optional = true, races = 4294967373 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
+  },
+  [95647] = { -- Lost in the Thicket Things
+    { id = 95737, name = "Seeking Caitlin", optional = true, races = 4294967373 }, -- breadcrumb (QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
   },
 }
 
@@ -1342,6 +1422,7 @@ FLT.QUEST_PREREQ_DETAILS = {
   [91861] = { level = 22, requires = 18, objective = "Investigate Fenris Keep to the north and attempt to locate the missing member of the Earthen Ring party.", pickup = "Charred Remains, Silverpine Forest", turnin = "Lumina Windsinger, Silverpine Forest" },
   [91862] = { level = 22, requires = 18, objective = "Retrieve the Fenris Isle Key from the Rot Hide Gnolls and use it to free Lumina Windsinger.", pickup = "Lumina Windsinger, Silverpine Forest (65.5, 23.3)", turnin = "Lumina Windsinger, Silverpine Forest" },
   [92345] = { level = 55, requires = 45, objective = "Speak to Mathrengyl Bearwalker at the Cenarion Enclave in Darnassus.", pickup = "Commander Truesong, Azshara (11.8, 78.4)", turnin = "Mathrengyl Bearwalker, Darnassus" },
+  [92346] = { level = 55, requires = 45, objective = "Speak to Nara Wildmane at Elder Rise in Thunder Bluff.", pickup = "Jediga, Azshara (22.6, 51.4)", turnin = "Nara Wildmane, Thunder Bluff" },
   [92458] = { level = 33, requires = 24, objective = "Collect the Arcane Mote for the Image of Archmage Modera near the City of Dalaran.", pickup = "Image of Archmage Modera, Alterac Mountains (14.3, 59.6)", turnin = "Image of Archmage Modera, Alterac Mountains" },
   [92914] = { level = 43, requires = 43, objective = "Explore Shen'dralas in an effort to find other pylons like the one you found.", pickup = "Shen'dralar Pylon, Shen'dralas", turnin = "Mordent Evenshade, Shen'dralas" },
   [93016] = { level = 43, requires = 43, objective = "Speak with Mordent Evenshade in Shen'dralas for information about the crystals you repaired.", pickup = "Mordent Evenshade, Shen'dralas (35.2, 46.6)", turnin = "Mordent Evenshade, Shen'dralas" },
@@ -1421,4 +1502,36 @@ FLT.QUEST_PREREQ_DETAILS = {
   [2339] = { level = 44, requires = 37, objective = "Recover all three gems and a power source for the necklace from Uldaman, and then bring them to Jarkal Mossmeld in Kargath. Jarkal believes a power source might be found on the strongest construct present in Uldaman.  From the journal, you know... * The ruby has been stashed in a barricaded Shadowforge area. * The topaz has been hidden in an urn in one of the Trogg areas, near some Alliance dwarves. * The sapphire has been claimed by Grimlok, the trogg leader.", pickup = "Jarkal Mossmeld, Badlands (2.4, 46.1)", turnin = "Jarkal Mossmeld, Badlands" },
   [2340] = { level = 44, requires = 37, objective = "Deliver the Necklace and Gem Salvage to Dran Droffers in Orgrimmar.", pickup = "Jarkal Mossmeld, Badlands (2.4, 46.1)", turnin = "Dran Droffers, Orgrimmar" },
   [97327] = { level = 60, requires = 55, objective = "Enter Blackmaw Hold and recover 5 Blackmaw Pouches for Ekkal at the Ruins of Eldarath in Azshara.", pickup = "Ekkal, Azshara (42.0, 38.9)", turnin = "Ekkal, Azshara" },
+  -- 6.12.0-beta2: the steps of the chains above (QuestieDB, tools/dungeon-gen/add_quests.lua --details)
+  [96135] = { level = 40, requires = 30, objective = "Use the Twisted Totems to put an end to the quilboar ritual.", pickup = "Veyric Thunderhame, Arathi Highlands (59.8, 27.6)", turnin = "Veyric Thunderhame, Arathi Highlands" },
+  [79366] = { level = 40, requires = 30, objective = "Use the Twisted Totems to put an end to the quilboar ritual.", pickup = "Rau Cliffrunner, Thousand Needles (46.1, 51.7)", turnin = "Rau Cliffrunner, Thousand Needles" },
+  [2280] = { level = 47, requires = 40, objective = "Take the miniature version of the Discs of Norgannon to the one of the sages in Thunder Bluff.", pickup = "The Discs of Norgannon, inside Uldaman", turnin = "Sage Truthseeker, Thunder Bluff" },
+  [2279] = { level = 47, requires = 40, objective = "Take the miniature version of the Discs of Norgannon to the Explorers' League in Ironforge.", pickup = "The Discs of Norgannon, inside Uldaman", turnin = "High Explorer Magellas, Ironforge" },
+  [1654] = { level = 22, requires = 20, objective = "Using Jordan's Weapon Notes, find some Whitestone Oak Lumber, Bailor's Refined Ore Shipment, Jordan's Smithing Hammer, and a Kor Gem, and return them to Jordan Stilwell in Ironforge.", pickup = "Jordan Stilwell, Dun Morogh (52.5, 36.9)", turnin = "Jordan Stilwell, Dun Morogh" },
+  [96335] = { level = 53, requires = 48, objective = "Recover the Alcaz Shackle Key from The Questioner in Alcaz Prison.", pickup = "Mason Connery, inside Alcaz Prison", turnin = "Mason Connery, inside Alcaz Prison" },
+  [78676] = { level = 35, requires = 25, objective = "Find The Eye of Bhossca inside of the Scarlet Monastery. Then, return it to C's dead drop near Pyrewood Village. You must complete the job alone.", pickup = "Dead Drop, Silverpine Forest", turnin = "Dead Drop, Silverpine Forest" },
+  [96264] = { level = 33, requires = 30, objective = "Defeat Charlga Razorflank in Razorfen Kraul and collect information on the quilboar's plans.", pickup = "Veyric Thunderhame, Arathi Highlands (59.8, 27.6)", turnin = "Veyric Thunderhame, Arathi Highlands" },
+  [79358] = { level = 43, requires = 30, objective = "Collect 5 Twisted Fire Totems, 5 Twisted Earth Totems, 5 Twisted Air Totems, and 5 Twisted Water Totems for Veyric Thunderhame in Arathi Highlands.", pickup = "Veyric Thunderhame, Arathi Highlands (59.8, 27.6)", turnin = "Rau Cliffrunner, Thousand Needles" },
+  [5244] = { level = 56, requires = 53, objective = "Speak with Jaron Stoneshaper in Starfall Village.", pickup = "Wynd Nightchaser, Winterspring (52.0, 30.4)", turnin = "Jaron Stoneshaper, Winterspring" },
+  [5245] = { level = 56, requires = 53, objective = "Use Jaron's Pick to find the four Highborne Relic Fragments. Bring them to Aurora Skycaller in Eastern Plaguelands.", pickup = "Jaron Stoneshaper, Winterspring (52.1, 30.4)", turnin = "Aurora Skycaller, Eastern Plaguelands" },
+  [5246] = { level = 56, requires = 53, objective = "Find the Sacred Highborne Writings in the Temple of Zin-Malor in Azshara, and bring them to Aurora Skycaller near the Northpass Tower in Eastern Plaguelands.", pickup = "Aurora Skycaller, Eastern Plaguelands (46.5, 16.0)", turnin = "Aurora Skycaller, Eastern Plaguelands" },
+  [95262] = { level = 53, requires = 48, objective = "Enter Alcaz Prison and learn what became of the King of Stormwind.", pickup = "Sully McCleary, Dustwallow Marsh (63.5, 42.3)", turnin = "Perfumed Note, inside Alcaz Prison" },
+  [79361] = { level = 43, requires = 30, objective = "Collect 5 Twisted Fire Totems, 5 Twisted Earth Totems, 5 Twisted Air Totems, and 5 Twisted Water Totems for Prate Cloudseer in Thousand Needles.", pickup = "Prate Cloudseer, Thousand Needles (53.5, 42.6)", turnin = "Prate Cloudseer, Thousand Needles" },
+  [79364] = { level = 33, requires = 30, objective = "Speak with Prate Cloudseer in Thousand Needles.", pickup = "Rau Cliffrunner, Thousand Needles (46.1, 51.7)", turnin = "Prate Cloudseer, Thousand Needles" },
+  [79360] = { level = 33, requires = 30, objective = "Defeat Charlga Razorflank in Razorfen Kraul and collect information on the quilboar's plans.", pickup = "Rau Cliffrunner, Thousand Needles (46.1, 51.7)", turnin = "Rau Cliffrunner, Thousand Needles" },
+  [5250] = { level = 56, requires = 53, objective = "Find Starfall in Winterspring and speak with Wynd Nightchaser.", pickup = "Daryn Lightwind, Teldrassil (55.4, 92.2)", turnin = "Wynd Nightchaser, Winterspring" },
+  [6141] = { level = 39, requires = 34, objective = "Speak with Brother Anton in Desolace.", pickup = "Brother Crowley, Stormwind City (52.6, 43.2)", turnin = "Brother Anton, Desolace" },
+  [463] = { level = 21, requires = 20, objective = "Find the Greenwarden.", pickup = "First Mate Fitzsimmons, Wetlands (10.9, 59.6)", turnin = "Rethiel the Greenwarden, Wetlands" },
+  [469] = { level = 21, requires = 18, objective = "Deliver the Bundle of Crocolisk Skins to James Halloran, the tanner, in Menethil Harbor.", pickup = "Einar Stonegrip, Wetlands (49.9, 39.4)", turnin = "James Halloran, Wetlands" },
+  [886] = { level = 10, requires = 10, objective = "Speak with Tonga Runetotem at the Crossroads.", pickup = "Arch Druid Hamuul Runetotem, Thunder Bluff (78.6, 28.6)", turnin = "Tonga Runetotem, The Barrens" },
+  [1698] = { level = 20, requires = 20, objective = "Speak with Yorus Barleybrew.", pickup = "Kelv Sternhammer, Ironforge (70.3, 90.7)", turnin = "Yorus Barleybrew, Redridge Mountains", pickups = { { "A", "Kelv Sternhammer, Ironforge (70.3, 90.7)" }, { "A", "Wu Shen, Stormwind City (80.5, 59.9)" }, { "A", "Darnath Bladesinger, Darnassus (58.9, 35.4)" } } },
+  [1823] = { level = 20, requires = 20, objective = "Speak with Ruga Ragetotem.", pickup = "Torm Ragetotem, Thunder Bluff (57.2, 87.4)", turnin = "Ruga Ragetotem, The Barrens", pickups = { { "H", "Torm Ragetotem, Thunder Bluff (57.2, 87.4)" }, { "H", "Sorek, Orgrimmar (80.4, 32.4)" }, { "H", "Baltus Fowler, Undercity (47.4, 17.3)" } } },
+  [1825] = { level = 20, requires = 20, objective = "Speak with Thun'grim Firegaze in the Barrens.", pickup = "Ruga Ragetotem, The Barrens (44.7, 59.4)", turnin = "Thun'grim Firegaze, The Barrens" },
+  [2041] = { level = 15, requires = 15, objective = "Speak with Shoni the Shilent in Stormwind.", pickup = "Gnoarn, Ironforge (69.2, 50.5)", turnin = "Shoni the Shilent, Stormwind City" },
+  [2769] = { level = 46, requires = 40, objective = "Speak with Wizzle Brassbolts in the Shimmering Flats.", pickup = "Klockmort Spannerspan, Ironforge (67.9, 46.1)", turnin = "Wizzle Brassbolts, Thousand Needles" },
+  [2861] = { level = 46, requires = 40, objective = "Speak with Tabetha in Dustwallow Marsh.", pickup = "Anastasia Hartwell, Undercity (85.1, 10.0)", turnin = "Tabetha, Dustwallow Marsh", pickups = { { "H", "Anastasia Hartwell, Undercity (85.1, 10.0)" }, { "A", "Bink, Ironforge (27.2, 8.3)" }, { "A", "Jennea Cannon, Stormwind City (49.6, 85.8)" }, { "H", "Deino, Orgrimmar (38.5, 86.1)" } } },
+  [4766] = { level = 60, requires = 57, objective = "Speak with Mayara Brightwing in the Burning Steppes.", pickup = "Count Remington Ridgewell, Stormwind City (76.9, 47.8)", turnin = "Mayara Brightwing, Burning Steppes" },
+  [5249] = { level = 56, requires = 53, objective = "Find Starfall Village in Winterspring and speak with Wynd Nightchaser.", pickup = "Ivy Leafrunner, Felwood (51.0, 81.6)", turnin = "Wynd Nightchaser, Winterspring" },
+  [8415] = { level = 52, requires = 50, objective = "Speak to Commander Ashlam Valorfist at Chillwind Camp.", pickup = "Lord Grayson Shadowbreaker, Stormwind City (48.4, 50.2)", turnin = "Commander Ashlam Valorfist, Western Plaguelands", pickups = { { "A", "Lord Grayson Shadowbreaker, Stormwind City (48.4, 50.2)" }, { "A", "Brandur Ironhammer, Ironforge (23.1, 6.1)" } } },
+  [8417] = { level = 50, requires = 50, objective = "Speak with the Fallen Hero of the Horde at the entrance to the Blasted Lands.", pickup = "Torm Ragetotem, Thunder Bluff (57.2, 87.4)", turnin = "Fallen Hero of the Horde, Swamp of Sorrows", pickups = { { "H", "Torm Ragetotem, Thunder Bluff (57.2, 87.4)" }, { "H", "Sorek, Orgrimmar (80.4, 32.4)" }, { "H", "Christoph Walker, Undercity (46.9, 15.2)" }, { "A", "Kelv Sternhammer, Ironforge (70.3, 90.7)" }, { "A", "Wu Shen, Stormwind City (80.5, 59.9)" }, { "A", "Darnath Bladesinger, Darnassus (58.9, 35.4)" } } },
 }

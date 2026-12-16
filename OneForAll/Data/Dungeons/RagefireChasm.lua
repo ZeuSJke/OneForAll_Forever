@@ -113,9 +113,11 @@ FLT.DUNGEON_REGISTRY["Ragefire Chasm"] = {
             displayID = 11611,
             aliases = {"Oggleflint"},
             loot = {
+                {272999, "Barbaric Crossbow", "Ranged, Crossbow", 3},
                 {272996, "Trogg Scepter", "Main Hand, Mace", 3},
                 {272998, "Bone Knuckles", "Main Hand, Fist Weapon", 3},
-                {272999, "Barbaric Crossbow", "Ranged, Crossbow", 3},
+                {252781, "Pattern: Stormrider's Leather Gloves", "Recipe, Leatherworking", 3},
+                {252782, "Pattern: Wisdom's Leather Gloves", "Recipe, Leatherworking", 3},
             },
         },
         {
@@ -124,9 +126,13 @@ FLT.DUNGEON_REGISTRY["Ragefire Chasm"] = {
             displayID = 7970,
             aliases = {"Taragaman the Hungerer"},
             loot = {
-                {14145, "Cursed Felblade", "Main Hand, Sword", 3},
-                {14148, "Crystalline Cuffs", "Wrist, Cloth", 3},
                 {14149, "Subterranean Cape", "Back", 3},
+                {14148, "Crystalline Cuffs", "Wrist, Cloth", 3},
+                {14145, "Cursed Felblade", "Main Hand, Sword", 3},
+                {251361, "Plans: Guard's Gloves", "Recipe, Blacksmithing", 3},
+                {251362, "Plans: Protector's Gloves", "Recipe, Blacksmithing", 3},
+                {251363, "Plans: Acolyte's Gloves", "Recipe, Blacksmithing", 3},
+                {252782, "Pattern: Wisdom's Leather Gloves", "Recipe, Leatherworking", 3},
             },
         },
         {
@@ -135,9 +141,11 @@ FLT.DUNGEON_REGISTRY["Ragefire Chasm"] = {
             displayID = 11429,
             aliases = {"Jergosh the Invoker"},
             loot = {
-                {14147, "Cavedweller Bracers", "Wrist, Mail", 3},
                 {14150, "Robe of Evocation", "Chest, Cloth", 3},
+                {14147, "Cavedweller Bracers", "Wrist, Mail", 3},
                 {14151, "Chanting Blade", "One-Hand, Dagger", 3},
+                {251360, "Plans: Veteran's Gloves", "Recipe, Blacksmithing", 3},
+                {253906, "Pattern: Filigreed Flame Gown", "Recipe, Tailoring", 3},
             },
         },
         {
@@ -147,8 +155,12 @@ FLT.DUNGEON_REGISTRY["Ragefire Chasm"] = {
             aliases = {"Bazzalan"},
             loot = {
                 {273003, "Searing Dagger", "Main Hand, Dagger", 3},
-                {273005, "Satyrskin Cloak", "Back", 3},
                 {273007, "Chasm Walkers", "Feet, Leather", 3},
+                {273005, "Satyrskin Cloak", "Back", 3},
+                {252780, "Pattern: Totemic Leather Gloves", "Recipe, Leatherworking", 3},
+                {252782, "Pattern: Wisdom's Leather Gloves", "Recipe, Leatherworking", 3},
+                {253908, "Pattern: Filigreed Shadow Gown", "Recipe, Tailoring", 3},
+                {253910, "Pattern: Filigreed Pearly Gown", "Recipe, Tailoring", 3},
             },
         },
     },

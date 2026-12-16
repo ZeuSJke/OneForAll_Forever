@@ -33,7 +33,19 @@ local NEWS_AUTO = true -- set true (and a new NEWS_ID) for the next release with
 -- 6.10.0 (user 06.12.: "Plugin-Tab und API, Data Broker in der Infoleiste, Buff Reminder, Dungeon-Position entfernt", "Ja, aufpoppen"):
 -- shown automatically once.
 -- 6.11.0 (user 07.12.: "Gear Sets", "Ja, aufpoppen"): shown automatically once; first version with the drop-down of older news.
-local NEWS_ID = "6.11.0"
+-- 6.12.0 (user 08.12.: quest preparation, tracker modules, the quest list inside dungeons and the reworked dungeon data in ONE entry
+-- ("die ganzen dungeon sachen zusammenfassen"), and last that the popup can be switched off; "Ja, aufpoppen"): shown automatically once.
+-- 6.13.0: news (search, dungeon tiles / tracker portraits, the game's map pin), NOT shown automatically (user 09.12.2026: popup "Nein";
+-- NEWS_ID stays "6.12.0").
+-- 6.14.0: news (raids, gear sets quick add, quest preparation), NOT shown automatically (user 10.12.2026: popup "Nein"; NEWS_ID stays
+-- "6.12.0").
+-- 6.15.0: news (first and surname, where the items of a gear set are), NOT shown automatically (user 12.12.2026: popup "Nein";
+-- NEWS_ID stays "6.12.0").
+-- 6.16.0: news (raid maps and boss abilities, recipe materials after the hotfix, windows and tooltips like the game's), NOT shown
+-- automatically (user 14.12.2026: popup "Nein"; NEWS_ID stays "6.12.0").
+-- 6.17.0 (user 15.12.2026: only the dungeon position - "dass sie zurueck ist.. mal sehen wie lange.. und dass sie etwas ruckelig
+-- ist, aber besser als gar nichts"; "Ja, aufpoppen"): shown automatically once.
+local NEWS_ID = "6.17.0"
 
 -- images (optional): pictures in a row under the lines, each { tex, shown width, shown height, texcoord right,
 -- texcoord bottom } (made by tools/art/proc_news.py from the user's screenshots in source_images/news)
@@ -44,6 +56,87 @@ local NEWS_ID = "6.11.0"
 -- its block { ver, entries } on top and drops the eleventh; the older blocks stay as they are (their buttons must still lead somewhere -
 -- take a button out of an old block when its page is gone). The popup opens the newest block; the drop-down in its head shows the others.
 local NEWS = {
+ { ver = "6.17.0", entries = {
+  { icon = "Interface\\Icons\\INV_Misc_Map_01", title = N"Your position on the dungeon map is back", tab = "dungeons", button = N"Open Dungeons",
+    lines = {
+      N"|cff7fd4ffBack|r - inside a dungeon an arrow on its map shows again where you stand and where you look, also with a steep camera.",
+      N"|cff7fd4ffHow long?|r - Blizzard blocked the old way on 5 December; the new one reads the game's navigation marker. We will see how long it lasts.",
+      N"|cff7fd4ffA bit jerky|r - the arrow does not follow smoothly yet, but it is better than nothing. Stand still and turn the camera once around for the most exact place.",
+    } },
+ } },
+ { ver = "6.16.0", entries = {
+  { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black", title = N"Raids: maps and boss abilities", tab = "dungeons", button = N"Open Dungeons",
+    lines = {
+      N"|cff7fd4ffMaps|r - Hyjal Summit and The Barrow Deeps have a map with the bosses' positions; click a boss for its loot.",
+      N"|cff7fd4ffAbilities|r - the boss page of a raid switches between Loot and Abilities: what the boss does in the fight.",
+    } },
+  { icon = "Interface\\Icons\\Trade_Tailoring", title = N"Recipe materials after the hotfix",
+    lines = {
+      N"|cff7fd4ffFewer materials|r - 189 recipes use the lowered amounts of WoW Forever's hotfix; Profit, Skill-Up Helper and Crafting List count with them.",
+      N"|cff7fd4ffGear Planner|r - no more suggestions from raids that are not in WoW Forever (Molten Core, Zul'Gurub, Ahn'Qiraj).",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Gear_01", title = N"Windows and tooltips like the game's",
+    lines = {
+      N"|cff7fd4ffIn front|r - the window you clicked last is in front, and OneForAll follows the mouse from the first pixel when you drag it.",
+      N"|cff7fd4ffTooltips|r - tooltips of list rows hang at the mouse and move with it, and the auction house tab looks like the game's own pages.",
+    } },
+ } },
+ { ver = "6.15.0", entries = {
+  { icon = "Interface\\Icons\\INV_Misc_Note_01", title = N"First and surname",
+    lines = {
+      N"|cff7fd4ffEverywhere|r - your characters show with first and surname in every list of OneForAll, also without a guild.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Bag_08", title = N"Gear Sets: where your items are", tab = "armory", gearsets = true, button = N"Open Gear Sets",
+    lines = {
+      N"|cff7fd4ffWhere it is|r - a small field beside each slot shows whether the item is worn, in your bags or in your bank (red rim).",
+    } },
+ } },
+ { ver = "6.14.0", entries = {
+  { icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black", title = N"Raids", tab = "dungeons", button = N"Open Dungeons",
+    lines = {
+      N"|cff7fd4ffLoot|r - Barrow Deeps, Hyjal Summit and Onyxia's Lair with the loot of every boss.",
+      N"|cff7fd4ffPortraits|r - every raid boss shows its face, even before you met it.",
+      N"|cff7fd4ffTier tokens|r - the button on a token opens the tier sets it is for.",
+    } },
+  { icon = "Interface\\Icons\\INV_Chest_Chain_04", title = N"Gear sets: quick add", tab = "armory", gearsets = true, button = N"Open Gear Sets",
+    lines = {
+      N"|cff7fd4ffShift + right-click|r - an upgrade in your bags goes into the gear set you wear and is equipped; other sets it is an upgrade for are offered too.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Book_09", title = N"Quest preparation", tab = "dungeons", button = N"Open Dungeons",
+    lines = {
+      N"|cff7fd4ffRoute|r - the steps follow the shortest way from where you are, with breadcrumb quests and where each objective is done.",
+      N"|cff7fd4ffProgress|r - quests in your log show their objectives like the quest log; it ends at the dungeon's door.",
+    } },
+ } },
+ { ver = "6.13.0", entries = {
+  { icon = "Interface\\Icons\\INV_Misc_Spyglass_03", title = N"Search all of OneForAll",
+    lines = {
+      N"|cff7fd4ffMagnifier|r - the button at the top of the window opens a search over the whole addon; type two letters, click a hit to jump there.",
+      N"|cff7fd4ffFinds|r - pages, dungeons, bosses, loot, quests, recipes, materials, books, hunter pets, talents, trainers, flight masters, settings and every item.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", title = N"Dungeons as tiles, the tracker as portraits", tab = "dungeons", button = N"Open Dungeons",
+    lines = {
+      N"|cff7fd4ffTiles|r - the button next to the dungeon list's search shows every dungeon and raid as a picture tile.",
+      N"|cff7fd4ffPortraits|r - the dungeon tracker shows the bosses as portraits now; the button next to its + switches back to the list.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Map_01", title = N"The game's map pin",
+    lines = {
+      N"|cff7fd4ffMap buttons|r - every map button in OneForAll sets the game's own map pin and tracks it, so you see the way on the minimap and screen.",
+    } },
+ } },
+ { ver = "6.12.0", entries = {
+  { icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", title = N"Dungeons: get ready and keep track", tab = "dungeons", button = N"Open Dungeons",
+    lines = {
+      N"|cff7fd4ffQuest preparation|r - the Prepare symbol in the dungeon list opens the steps to fetch every quest before you enter, nearest first.",
+      N"|cff7fd4ffQuest tracker|r - inside a dungeon the tracker lists its quests: objectives, ready to turn in, still to pick up.",
+      N"|cff7fd4ffModules|r - drag quests and loot rolls off the tracker or dock them to any side; the + in its head shows or hides them.",
+      N"|cff7fd4ffDungeon data|r - boss lists, loot and quests of all dungeons reworked.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Note_01", title = N"Too many of these windows?",
+    lines = {
+      N"Settings > Window: switch off \"Show after updates\" and this window no longer opens by itself after an update. The Noteworthy changes button and /ofa news still show it.",
+    } },
+ } },
  { ver = "6.11.0", entries = {
   { icon = "Interface\\Icons\\INV_Chest_Chain_04", title = N"Gear Sets", tab = "armory", gearsets = true, button = N"Open Gear Sets",
     lines = {
@@ -234,6 +327,9 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()
   if not NEWS_AUTO then return end -- 6.0.0: no news popup, a clean start; only the welcome setup (user 27.10.)
   if type(OneForAllDB) ~= "table" then return end
+  -- switched off by the player (Settings > Window > "Show after updates", 6.12.0-beta1): remember this version as seen, so
+  -- switching it on again later does not bring up old news
+  if OneForAllDB.newsPopup == false then OneForAllDB.newsSeen = NEWS_ID; return end
   if FLT.WelcomeDue and FLT.WelcomeDue() then return end -- the welcome setup first; the news come with the next login
   local seen = OneForAllDB.newsSeen
   if type(seen) == "string" and (seen == NEWS_ID or seen:sub(1, #NEWS_ID + 1) == NEWS_ID .. ".") then return end

@@ -11,6 +11,7 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
         {
             level = 17,
             id = 1486,
+            rewardChoice = true,
             liveXPFallback = 3100,
             name = "Deviate Hides",
             requires = 13,
@@ -35,8 +36,8 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             objective = "Bring 6 portions of Wailing Essence to Mebok Mizzyrix in Ratchet.",
             turnin = "Mebok Mizzyrix, The Barrens",
             rewardItems = {},
-            rewardSummary = "2,650 XP · 10s · +100 Ratchet",
             note = "Comes after Raptor Horns.",
+            rewardSummary = "2,650 XP · 10s",
         },
         {
             level = 18,
@@ -49,7 +50,7 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             objective = "Crane Operator Bigglefuzz in Ratchet wants you to retrieve the bottle of 99-Year-Old Port from Mad Magglish who is hiding in the Wailing Caverns.",
             turnin = "Crane Operator Bigglefuzz, The Barrens",
             rewardItems = {},
-            rewardSummary = "2,650 XP · 10s · +100 Ratchet",
+            rewardSummary = "2,650 XP · 10s",
         },
         {
             level = 21,
@@ -93,7 +94,7 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             id = 914,
             liveXPFallback = 4300,
             name = "Leaders of the Fang",
-            requires = 11,
+            requires = 10,
             faction = "Horde",
             pickup = "Nara Wildmane, Thunder Bluff (75.7, 31.6)",
             objective = "Bring the Gems of Cobrahn, Anacondra, Pythas and Serpentis to Nara Wildmane in Thunder Bluff.",
@@ -123,7 +124,7 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
                 {270008, "Heat Resistant Mitts", 2},
                 {270009, "Safety Boots", 2},
             },
-            rewardSummary = "3,300 XP · 10s · +150 Undercity",
+            rewardSummary = "3,300 XP · 10s",
         },
     },
     bosses = {
@@ -134,8 +135,9 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             aliases = {"Lord Cobrahn"},
             loot = {
                 {6460, "Cobrahn's Grasp", "Waist, Mail", 3},
-                {6465, "Robe of the Moccasin", "Chest, Cloth", 3},
                 {10410, "Leggings of the Fang", "Legs, Leather", 3},
+                {6465, "Robe of the Moccasin", "Chest, Cloth", 3},
+                {252782, "Pattern: Wisdom's Leather Gloves", "Recipe, Leatherworking", 3},
             },
         },
         {
@@ -144,11 +146,11 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             displayID = 4313,
             aliases = {"Lady Anacondra"},
             loot = {
-                {273098, "Blueprint: Field Guide", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
-                {5404, "Serpent's Shoulders", "Shoulder, Leather", 3},
-                {273088, "Snake Eye Kaleidoscope", "Neck", 3},
                 {10412, "Belt of the Fang", "Waist, Leather", 3},
-                {6446, "Snakeskin Bag", "Miscellaneous", 2},
+                {5404, "Serpent's Shoulders", "Shoulder, Leather", 3},
+                {6446, "Snakeskin Bag", "Bag", 2},
+                {273088, "Snake Eye Kaleidoscope", "Neck", 3},
+                {273098, "Blueprint: Field Guide", "Blueprint", 2},
             },
         },
         {
@@ -158,8 +160,8 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             aliases = {"Kresh"},
             loot = {
                 {13245, "Kresh's Back", "Off Hand, Shield", 3},
-                {273084, "Cloak of Hermitic Bliss", "Back", 3},
                 {6447, "Worn Turtle Shell Shield", "Off Hand, Shield", 3},
+                {273084, "Cloak of Hermitic Bliss", "Back", 3},
             },
         },
         {
@@ -171,6 +173,9 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
                 {6472, "Stinging Viper", "One-Hand, Mace", 3},
                 {6473, "Armor of the Fang", "Chest, Leather", 3},
                 {273089, "Slither Cord", "Waist, Cloth", 3},
+                {253938, "Pattern: Filigreed Pristine Leggings", "Recipe, Tailoring", 3},
+                {253940, "Pattern: Filigreed Silky Leggings", "Recipe, Tailoring", 3},
+                {253946, "Pattern: Filigreed Pearly Leggings", "Recipe, Tailoring", 3},
             },
         },
         {
@@ -180,8 +185,9 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             aliases = {"Skum"},
             loot = {
                 {6449, "Glowing Lizardscale Cloak", "Back", 3},
-                {273137, "Skum's Bucket", "Held In Off-Hand", 3},
                 {6448, "Tail Spike", "One-Hand, Dagger", 3},
+                {273137, "Skum's Bucket", "Held In Off-Hand", 3},
+                {253944, "Pattern: Filigreed Shadow Leggings", "Recipe, Tailoring", 3},
             },
         },
         {
@@ -190,11 +196,12 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             displayID = 4215,
             aliases = {"Lord Serpentis"},
             loot = {
-                {273087, "Blueprint: Journeyman Campfire", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
                 {6469, "Venomstrike", "Ranged, Bow", 3},
-                {5970, "Serpent Gloves", "Hands, Cloth", 3},
-                {6459, "Savage Trodders", "Feet, Mail", 3},
+                {5970, "Serpent Gloves", "Hands, Cloth", 2},
                 {10411, "Footpads of the Fang", "Feet, Leather", 3},
+                {6459, "Savage Trodders", "Feet, Mail", 3},
+                {273087, "Blueprint: Journeyman Campfire", "Blueprint", 2},
+                {253942, "Pattern: Filigreed Flame Leggings", "Recipe, Tailoring", 3},
             },
         },
         {
@@ -205,7 +212,8 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             loot = {
                 {6630, "Seedcloud Buckler", "Off Hand, Shield", 3},
                 {6631, "Living Root", "Two-Hand, Staff", 3},
-                {6629, "Sporid Cape", "Back", 3},
+                {6629, "Sporid Cape", "Back", 2},
+                {253948, "Pattern: Filigreed Shining Leggings", "Recipe, Tailoring", 3},
             },
         },
         {
@@ -215,9 +223,10 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             aliases = {"Mutanus the Devourer"},
             loot = {
                 {6461, "Slime-encrusted Pads", "Shoulder, Cloth", 3},
-                {6463, "Deep Fathom Ring", "Finger", 3},
                 {6627, "Mutant Scale Breastplate", "Chest, Mail", 3},
-                {10441, "Glowing Shard", "Miscellaneous", 1},
+                {6463, "Deep Fathom Ring", "Finger", 3},
+                {10441, "Glowing Shard", "Quest Item", 1},
+                {252798, "Pattern: Brawler's Leather Hood", "Recipe, Leatherworking", 3},
             },
         },
         {
@@ -230,6 +239,7 @@ FLT.DUNGEON_REGISTRY["Wailing Caverns"] = {
             loot = {
                 {5243, "Firebelcher", "Ranged, Wand", 3},
                 {6632, "Feyscale Cloak", "Back", 3},
+                {252781, "Pattern: Stormrider's Leather Gloves", "Recipe, Leatherworking", 3},
             },
         },
     },

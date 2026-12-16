@@ -10,16 +10,29 @@ FLT.QoLExtras = X
 
 -- See-through world map while you move (QoL "mapFade" + "mapFadeAlpha" %; Discord apricus_, 4 votes) -----------------------------
 -- Listens for moving only while the map is shown.
+-- 6.17.0-beta27 (Discord pacokeks 14.12.2026: "works when opening the map while running, but when the map is open and you start running
+-- it doesn't"): the game fades the world map itself (Blizzard's PlayerMovementFrameFader, added on each OnShow, active after the next
+-- start / stop of moving) and every frame pulls its alpha back to 1 when its own setting (CVar mapFade) is off - over ours. So the
+-- game's fader is told our alpha instead (its AddFrame replaces its entry); only without that fader we fade ourselves.
 local fade = CreateFrame("Frame")
+local function fadeAlpha() return math.max(0.1, (tonumber(QoL.Get("mapFadeAlpha")) or 50) / 100) end
 local function fadeApply(moving)
   local m = WorldMapFrame
   if type(m) ~= "table" or not m.SetAlpha then return end
-  local a = (QoL.Get("mapFade") and moving) and math.max(0.1, (tonumber(QoL.Get("mapFadeAlpha")) or 50) / 100) or 1
-  m:SetAlpha(a)
+  m:SetAlpha((QoL.Get("mapFade") and moving) and fadeAlpha() or 1)
+end
+local function ourWhen() return QoL.Get("mapFade") and not (WorldMapFrame and WorldMapFrame:IsMouseOver()) end
+local function gameWhen() return GetCVarBool and GetCVarBool("mapFade") and not (WorldMapFrame and WorldMapFrame:IsMouseOver()) end
+-- true when the game's fader took it
+local function fadeGame(on)
+  local F, m = PlayerMovementFrameFader, WorldMapFrame
+  if type(F) ~= "table" or not F.AddFrame or type(m) ~= "table" then return false end
+  if on then F.AddFrame(m, fadeAlpha(), 1.0, 0.5, ourWhen) else F.AddFrame(m, 0.5, 1.0, 0.5, gameWhen) end -- (off: the game's own again)
+  return true
 end
 local function moving() return IsPlayerMoving and IsPlayerMoving() and true or false end
 fade:SetScript("OnEvent", function(_, e) fadeApply(e == "PLAYER_STARTED_MOVING") end)
-local fadeHooked
+local fadeHooked, fadeWasOn
 local function fadeSetup()
   local m = WorldMapFrame
   if type(m) ~= "table" or not m.HookScript then return end
@@ -27,17 +40,24 @@ local function fadeSetup()
     fadeHooked = true
     m:HookScript("OnShow", function()
       if not QoL.Get("mapFade") then return end
+      if fadeGame(true) then return end
       fade:RegisterEvent("PLAYER_STARTED_MOVING"); fade:RegisterEvent("PLAYER_STOPPED_MOVING")
       fadeApply(moving())
     end)
     m:HookScript("OnHide", function() fade:UnregisterAllEvents() end)
   end
   if m:IsShown() then
-    if QoL.Get("mapFade") then
-      fade:RegisterEvent("PLAYER_STARTED_MOVING"); fade:RegisterEvent("PLAYER_STOPPED_MOVING")
-    else fade:UnregisterAllEvents() end
-    fadeApply(moving())
+    local on = QoL.Get("mapFade") and true or false
+    if on or fadeWasOn then
+      if fadeGame(on) then fade:UnregisterAllEvents()
+      else
+        if on then fade:RegisterEvent("PLAYER_STARTED_MOVING"); fade:RegisterEvent("PLAYER_STOPPED_MOVING")
+        else fade:UnregisterAllEvents() end
+        fadeApply(moving())
+      end
+    end
   end
+  fadeWasOn = QoL.Get("mapFade") and true or false
 end
 X.FadeSetup, X._fadeApply = fadeSetup, fadeApply
 QoL.On("mapFade", fadeSetup)

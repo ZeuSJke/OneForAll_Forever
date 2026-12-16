@@ -179,18 +179,30 @@ local pool, used = {}, 0
 local tops = {} -- reused: x, y of the entrances on the shown map
 local guildDots = {} -- [pin] = guild banner texture (guild members inside, MapGuild.lua)
 
+-- the map is closed for our window - with the Gamepad UI it stays open and our window comes over it (6.16.0-beta1, Discord oftiel:
+-- HideUIPanel(WorldMapFrame) from addon code tainted the map; the player closes it, the map watch puts our strata back then)
+local function leaveMap()
+  if not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
+  if FLT.PadActive and FLT.PadActive() then return true end
+  if HideUIPanel then pcall(HideUIPanel, WorldMapFrame) end
+end
+local function overMap(over)
+  if over and _G.OneForAllFrame then _G.OneForAllFrame:SetFrameStrata("FULLSCREEN_DIALOG") end
+end
 local function openDungeon(d)
-  if WorldMapFrame and WorldMapFrame:IsShown() and HideUIPanel then pcall(HideUIPanel, WorldMapFrame) end
+  local over = leaveMap()
   FLT:OpenPanel("dungeons")
   if FLT.UI and FLT.UI.OpenDungeon then FLT.UI.OpenDungeon(d) end
+  overMap(over)
 end
 
 local function onClick(pin)
   local e = pin.entry
   if e and e.book then
-    if WorldMapFrame and WorldMapFrame:IsShown() and HideUIPanel then pcall(HideUIPanel, WorldMapFrame) end
+    local over = leaveMap()
     FLT:OpenPanel("books")
     if FLT.UI and FLT.UI.ShowBook then FLT.UI.ShowBook(e.book) end
+    overMap(over)
     return
   end
   if e and e.to then -- zone transition: show the other zone
@@ -202,7 +214,7 @@ local function onClick(pin)
       return
     end
     if InCombatLockdown and InCombatLockdown() then if FLT.Msg then FLT.Msg(L["Not available in combat"]) end return end -- (see below)
-    if WorldMapFrame and WorldMapFrame.SetMapID then WorldMapFrame:SetMapID(e.to) end
+    FLT.SwitchMap(e.to) -- (6.16.0-beta1: through the game's own map code, MapWatch.lua)
     return
   end
   if e and e.dest and not e.list then -- boat / zeppelin / tram: show where it goes (6.9.0-beta25, user 05.12.2026 - a Discord wish too)
@@ -221,7 +233,7 @@ local function onClick(pin)
     -- game's own map pins may not be rebuilt from addon code during a fight
     local function go(map)
       if InCombatLockdown and InCombatLockdown() then if FLT.Msg then FLT.Msg(L["Not available in combat"]) end return end
-      if WorldMapFrame and WorldMapFrame.SetMapID then WorldMapFrame:SetMapID(map) end
+      FLT.SwitchMap(map)
     end
     if #options == 1 then go(options[1].key) else FLT.UI.OpenDropDown(pin, options, nil, go, 230) end
     return
@@ -378,6 +390,15 @@ function LM.Refresh()
   if not list then return end
   local child, w, h, scale, level = LM.Canvas()
   if not child then return end
+  -- the game's map pin on this map (6.13.0-beta5, user 09.12.2026: "ist das dungeon bild ueber dem marker, den sieht man so gut wie
+  -- gar nicht"): an icon of ours that sits on it turns faint and lets clicks through, so the pin shows and can be clicked
+  local wx, wy
+  if C_Map and C_Map.GetUserWaypoint then
+    local ok, wp = pcall(C_Map.GetUserWaypoint)
+    if ok and type(wp) == "table" and wp.uiMapID == mapID and type(wp.position) == "table" then
+      wx, wy = (wp.position.x or 0) * 100, (wp.position.y or 0) * 100
+    end
+  end
   -- entrances first; an icon that would sit on an entrance (a Library Book right at Wailing Caverns, user 01.11.)
   -- moves next to it, so both can be seen
   wipe(tops)
@@ -401,6 +422,8 @@ function LM.Refresh()
         if e.small then pin:SetSize(14, 14) else pin:SetSize(k.w, k.h) end
         pin:SetScale(scale)
         pin:SetFrameLevel(k.top and level + 5 or level) -- entrances above books and the rest
+        local under = wx and math.abs(e.x - wx) < 2 and math.abs(e.y - wy) < 2 -- (pins are reused: always set)
+        pin:SetAlpha(under and 0.25 or 1); pin:EnableMouse(not under)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", child, "TOPLEFT", x, y)
         pin:Show()
@@ -427,8 +450,8 @@ local hooked
 local function hook()
   if hooked or not WorldMapFrame then return end
   hooked = true
-  WorldMapFrame:HookScript("OnShow", LM.Refresh)
-  WorldMapFrame:HookScript("OnHide", hideAll)
+  FLT.OnMapShown(LM.Refresh) -- (MapWatch.lua: no hook on the map with the Gamepad UI)
+  FLT.OnMapHidden(hideAll)
   if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", LM.Refresh) end
   if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", LM.Refresh) end
 end
@@ -574,6 +597,13 @@ end
 function LM._reset() byMap = nil; wipe(contFlights); wipe(hasDock) end
 
 local ev = CreateFrame("Frame")
+-- the game's map pin was set or removed: the icons under it (see LM.Refresh)
+do
+  local wf = CreateFrame("Frame")
+  if pcall(wf.RegisterEvent, wf, "USER_WAYPOINT_UPDATED") then
+    wf:SetScript("OnEvent", function() if WorldMapFrame and WorldMapFrame:IsShown() then LM.Refresh() end end)
+  end
+end
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function(self)
   self:UnregisterAllEvents()

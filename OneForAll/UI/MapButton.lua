@@ -32,6 +32,7 @@ local ROWS = {
   { key = "mapQuestsGrey", label = N"Low level quests (grey)", sub = true, parent = "mapQuests" }, -- 6.2.12-beta15
   { key = "guildMap", label = N"Guild members" }, -- 6.2.2 (user 09.11.: a switch for it on the map)
   { key = "mapFog", label = N"Remove Fog" },
+  { key = "mapFade", label = N"See-through map while moving", new = "6.17.0" }, -- 6.17.0-beta28 (user 15.12.2026 "ja dann mach rein")
   { key = "mapZoneLevel", label = N"Zone level range" },
   { key = "dungeonMapKey", label = N"Dungeon map on M",
     get = function() return type(OneForAllDB) == "table" and OneForAllDB.dungeonMapKey ~= false end,
@@ -68,6 +69,12 @@ local function paintMenu()
   local v = Q().Get("mapFogAlpha") or 100
   menu.fog:SetValue(v); menu.fogVal:SetText(v .. " %")
   menu.fog:SetAlpha(fogOn and 1 or 0.4); menu.fog:EnableMouse(fogOn); menu.fog:EnableMouseWheel(fogOn)
+  if menu.fade then
+    local on = Q().Get("mapFade") and true or false
+    local a = Q().Get("mapFadeAlpha") or 50
+    menu.fade:SetValue(a); menu.fadeVal:SetText(a .. " %")
+    menu.fade:SetAlpha(on and 1 or 0.4); menu.fade:EnableMouse(on); menu.fade:EnableMouseWheel(on)
+  end
 end
 local function buildMenu()
   menu = CreateFrame("Frame", "OneForAllWorldMapMenu", UIParent)
@@ -98,7 +105,10 @@ local function buildMenu()
     row.text = FLT.NewFS(row, nil, "OVERLAY", "GameFontHighlight")
     if r.sub then local font, _, flags = row.text:GetFont(); if font then row.text:SetFont(font, 11, flags) end end -- beta16 small font was too small (user 01.11.)
     row.text:SetPoint("LEFT", box, "RIGHT", 4, 0); row.text:SetText(L[r.label])
-    w = math.max(w, x + 18 + (row.text:GetStringWidth() or 150) + 14)
+    w = math.max(w, x + 18 + (row.text:GetStringWidth() or 150) + 14 + (r.new and 12 or 0))
+    if r.new and FLT.UI.NewMark then -- yellow "!" for one release (CLAUDE.md "New" marks)
+      local m = FLT.UI.NewMark(row, string.format(L["New in OneForAll %s."], r.new)); m:SetPoint("LEFT", row.text, "RIGHT", 3, 0)
+    end
     row.r = r
     row:SetScript("OnClick", function()
       if r.set then r.set(not value(r)) else Q().Set(r.key, not value(r)) end
@@ -119,9 +129,24 @@ local function buildMenu()
       sl:SetScript("OnLeave", function() GameTooltip:Hide() end)
       menu.fog = sl
     end
+    if r.key == "mapFade" then -- how visible the map stays while you move, 10-90 % (6.17.0-beta28, as in Quality of Life)
+      local sl = FLT.UI.Slider(menu, 100, 10, 90, 5, function(v)
+        menu.fadeVal:SetText(v .. " %")
+        if Q().Get("mapFadeAlpha") ~= v then Q().Set("mapFadeAlpha", v) end
+      end)
+      sl:SetPoint("TOPLEFT", 26, y - 1); y = y - ROW_H - 2
+      menu.fadeVal = FLT.NewFS(menu, nil, "OVERLAY", "GameFontHighlight"); menu.fadeVal:SetPoint("LEFT", sl, "RIGHT", 8, 0)
+      sl:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L["Map while moving"], 1, 0.82, 0)
+        GameTooltip:AddLine(L["How visible the world map stays while you move: 10 % nearly gone, 90 % nearly solid. Mouse wheel or drag."], 1, 1, 1, true); GameTooltip:Show()
+      end)
+      sl:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      menu.fade = sl
+    end
   end
   menu:SetSize(math.max(170, w), -y + 6)
 end
+FLT._mapMenu = function() if not menu then buildMenu() end; paintMenu(); return menu end -- (tests)
 local function openList(self)
   if not menu then buildMenu() end
   if menu:IsShown() then menu:Hide(); return end
@@ -284,11 +309,11 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function(self)
   self:UnregisterAllEvents()
   if WorldMapFrame and WorldMapFrame.HookScript then
-    WorldMapFrame:HookScript("OnShow", refresh)
-    WorldMapFrame:HookScript("OnShow", function() hookLabel(); zoneLevel() end)
+    FLT.OnMapShown(refresh) -- (MapWatch.lua: no hook on the map with the Gamepad UI)
+    FLT.OnMapShown(function() hookLabel(); zoneLevel() end)
     if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", zoneLevel) end
     hookLabel()
-    WorldMapFrame:HookScript("OnHide", function() if menu then menu:Hide() end end)
+    FLT.OnMapHidden(function() if menu then menu:Hide() end end)
   end
   if Q() and Q().On then
     Q().On("mapButton", refresh)

@@ -97,6 +97,8 @@ def check_ui_layout(ru_map, de_map, verbose=False):
         ("UI/Professions.lua", 'favorButton._label:SetPoint("RIGHT", favorText, "LEFT"', "Professions SideNav: подпись Благосклонности ограничена слева от счётчика"),
         ("UI/Dungeons.lua", 'b._label:SetPoint("RIGHT",b.count,"LEFT"', "Dungeons SideNav: подпись ограничена слева от счётчика"),
         ("UI/Dungeons.lua", "math.max(44, newW)", "Dungeons row: ширина бейджа НОВОЕ учитывается до maxName"),
+        ("UI/Dungeons.lua", 't.name:SetPoint("RIGHT",tag,"LEFT",-6,0)', "Dungeons tiles: название привязано слева от бейджа НОВОЕ"),
+        ("UI/Search.lua", "local function lowCyr", "Search: регистронезависимый поиск по кириллице и ё/е"),
     ]
     for rel, needle, desc in invariants:
         p = ADDON / rel
@@ -214,6 +216,7 @@ def check_ui_layout(ru_map, de_map, verbose=False):
         "how to earn it": 14,
         "Territory": 9,
         "Crafts": 7,
+        "Test roll": 9,
     }
     for k, max_len in tight_limits.items():
         val = ru_map.get(k)

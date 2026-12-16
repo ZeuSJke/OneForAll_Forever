@@ -37,7 +37,9 @@ local function createSettingsPanel(parent)
 
   -- A section in column col (1 = left, 2 = right). Returns an object with
   -- :check(label, hint, get, set[, x, compact]), :button(...), :text(...), :finish().
+  UI.settingsSections = {} -- the sections' names, for the addon's search (UI/Search.lua)
   local function section(col, label, icon)
+    UI.settingsSections[#UI.settingsSections + 1] = label
     local box = CreateFrame("Frame", nil, page)
     box:SetPoint("TOPLEFT", COL_X[col], colY[col]); box:SetWidth(COL_W)
     UI.FramedPanel(box)
@@ -255,7 +257,12 @@ local function createSettingsPanel(parent)
   end)
   rb:SetScript("OnLeave", function() GameTooltip:Hide() end)
   -- next to it by the real width (GoldButton grows with its text: German ran into it, user 07.11.)
-  win:button(L["Noteworthy changes"], 160, function() if FLT.ShowNews then FLT.ShowNews() end end, (rb:GetWidth() or 180) + 12)
+  local nb = win:button(L["Noteworthy changes"], 160, function() if FLT.ShowNews then FLT.ShowNews() end end, (rb:GetWidth() or 180) + 12)
+  -- 6.12.0-beta1 (user 08.12.2026: "kann man die noteworthy changes abschalten? ... einen schalter dafuer neben dem button"): off =
+  -- the window no longer opens by itself after an update; the button and /ofa news still show it. On by default.
+  win:check(L["Show after updates"], L["Opens the Noteworthy changes once by itself when a new version brings news. Off: only this button and /ofa news open them."],
+    function() return db().newsPopup ~= false end,
+    function(v) db().newsPopup = v end, (rb:GetWidth() or 180) + (nb:GetWidth() or 160) + 22, true)
   win:nextRow()
   -- the welcome setup again (5.7.3, user 27.10.)
   local sb = win:button(L["Welcome setup"], 180, function() if FLT.ShowWelcome then FLT.ShowWelcome() end end)

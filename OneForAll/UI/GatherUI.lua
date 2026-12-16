@@ -81,7 +81,7 @@ end
 
 local function itemTip(self)
   if not self.item then return end
-  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
   if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item) else GameTooltip:SetHyperlink("item:" .. self.item) end
   if self.vein then GameTooltip:AddLine(L[self.vein], 1, 1, 1) end
   if self.need then GameTooltip:AddLine(string.format(L["Needs skill %d"], self.need), 1, 0.82, 0) end

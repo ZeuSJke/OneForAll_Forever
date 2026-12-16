@@ -711,6 +711,29 @@ end
 UI.Nine = Nine
 UI.Plate = Plate
 
+-- the list <-> tiles button (6.13.0-beta17: from the dungeon list, now also in the dungeon tracker's head). b.paint(tilesOn) shows
+-- the view a click switches to: three lines (to the list) while the tiles are on, four squares (to the tiles) otherwise.
+function UI.ViewToggle(parent, w, h)
+  local b = GoldButton(parent, "", w, h, nil, 10)
+  -- (the symbol is 10 x 10 since beta18, user 09.12.2026: "schaut etwas gequetscht aus. das gelbe innen bisschen kleiner")
+  local ox, oy = math.floor((w - 10) / 2 + 0.5), math.floor((h - 10) / 2 + 0.5)
+  local bars, cells = {}, {}
+  for k = 1, 3 do
+    local dot = b:CreateTexture(nil, "OVERLAY"); dot:SetSize(2, 2); dot:SetPoint("TOPLEFT", ox, -oy - (k - 1) * 4); dot:SetColorTexture(1, 0.82, 0.3, 1)
+    local bar = b:CreateTexture(nil, "OVERLAY"); bar:SetSize(7, 2); bar:SetPoint("TOPLEFT", ox + 3, -oy - (k - 1) * 4); bar:SetColorTexture(1, 0.82, 0.3, 1)
+    bars[#bars + 1] = dot; bars[#bars + 1] = bar
+  end
+  for k = 0, 3 do
+    local c = b:CreateTexture(nil, "OVERLAY"); c:SetSize(4, 4); c:SetPoint("TOPLEFT", ox + (k % 2) * 6, -oy - math.floor(k / 2) * 6); c:SetColorTexture(1, 0.82, 0.3, 1)
+    cells[#cells + 1] = c
+  end
+  function b.paint(tilesOn)
+    for _, tx in ipairs(bars) do tx:SetShown(tilesOn and true or false) end
+    for _, tx in ipairs(cells) do tx:SetShown(not tilesOn) end
+  end
+  return b
+end
+
 -- Shared page layout --------------------------------------------------------
 -- Panels sit PANEL_INSET px inside the window on both sides; page content is
 -- CONTENT_W wide starting at x=8, so the margin to the gold frame is the same
@@ -1005,8 +1028,13 @@ function UI.SideNav(panel, top, emblem, title)
   return nav, y
 end
 -- an entry at y (top), returns it and the y of the next one
+-- (every entry is kept in UI.navEntries: the addon's search lists the pages of the tabs' side lists, UI/Search.lua, 6.13.0-beta13.
+-- An entry that is an action, not a page, sets b._noSearch.)
+UI.navEntries = {}
 function UI.NavEntry(nav, y, label, icon, h)
   local b = UI.NavButton(nav, label, UI.NAV.entryW, h or UI.NAV.entryH, icon); b:SetPoint("TOPLEFT", UI.NAV.entryX, y)
+  b._searchLabel = label
+  UI.navEntries[#UI.navEntries + 1] = b
   return b, y - (h or UI.NAV.entryH) - (UI.NAV.step - UI.NAV.entryH)
 end
 -- a separator under the entry above y (y = the next entry's top as NavEntry returned it); returns the new y
@@ -1318,7 +1346,8 @@ end
 -- addon may not call directly) through a secure button; onYes runs first.
 local confirmFrame
 -- altLabel / onAlt: an optional third button between Yes and Cancel (6.2.10: "Clear list" / "Keep and add" / Cancel)
-function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
+-- checks (6.14.0-beta26): { { label, ticked }, ... } - ticks under the text; onYes then gets { [i] = true / false }
+function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt, checks)
   if not confirmFrame then
     local f = CreateFrame("Frame", "OneForAllConfirm", UIParent)
     f:SetSize(380, 130); f:SetPoint("CENTER", 0, 80); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true); f:SetToplevel(true)
@@ -1361,10 +1390,27 @@ function UI.Confirm(text, onYes, yesLabel, secureMacro, altLabel, onAlt)
     f.yes:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", yesX, 18)
     f.no:SetPoint("LEFT", f.yes, "RIGHT", 8, 0)
   end
-  f:SetHeight(math.max(120, (f.text:GetStringHeight() or 14) + 84))
+  f.checks = f.checks or {}
+  for _, cb in ipairs(f.checks) do cb:Hide() end
+  local nChecks = type(checks) == "table" and #checks or 0
+  for i = 1, nChecks do
+    local cb = f.checks[i]
+    if not cb then
+      cb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")); cb:SetSize(22, 22)
+      cb.label = FLT.NewFS(cb, nil, "OVERLAY", "GameFontHighlight"); cb.label:SetPoint("LEFT", cb, "RIGHT", 4, 0)
+      f.checks[i] = cb
+    end
+    cb:ClearAllPoints(); cb:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", 30, -6 - (i - 1) * 24)
+    cb.label:SetText(checks[i][1]); cb:SetChecked(checks[i][2] and true or false); cb:Show()
+  end
+  f:SetHeight(math.max(120, (f.text:GetStringHeight() or 14) + 84 + (nChecks > 0 and (nChecks * 24 + 6) or 0)))
   -- above other windows of the same layer (6.5.0-beta18, user 29.11.: over the weights editor its boxes showed through the question)
   if not (InCombatLockdown and InCombatLockdown()) and f.Raise then f:Raise() end
-  f.yes:SetScript("OnClick", function() f:Hide(); if onYes then onYes() end end)
+  f.yes:SetScript("OnClick", function()
+    local ticked
+    if nChecks > 0 then ticked = {}; for i = 1, nChecks do ticked[i] = f.checks[i]:GetChecked() and true or false end end
+    f:Hide(); if onYes then onYes(ticked) end
+  end)
   local combat = InCombatLockdown and InCombatLockdown()
   if secureMacro and not combat and not f.secureYes then
     local sy = CreateFrame("Button", "OneForAllConfirmSecure", f, "SecureActionButtonTemplate")

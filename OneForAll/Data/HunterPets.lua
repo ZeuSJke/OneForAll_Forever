@@ -9,7 +9,7 @@ local _, FLT = ...
 -- percentages match the classic fixed attack speeds (1.0-1.7 / 2.4-2.5 s) - the beast's own speed, not a trainer skill.
 
 FLT.PET_FAMILIES = {
-  {name="Bat", icon="ability_hunter_pet_bat", role="Offense", diet={"Fruit", "Fungus"}, abilities={"Bite", "Cower", "Dive"}, trainer={"Growl", "Arcane Resistance", "Fire Resistance", "Frost Resistance", "Great Stamina", "Natural Armor", "Nature Resistance", "Shadow Resistance"},
+  {name="Bat", icon="ability_hunter_pet_bat", role="Offense", diet={"Fruit", "Fungus"}, abilities={"Bite", "Cower", "Dive", "Sonic Blast"}, trainer={"Growl", "Arcane Resistance", "Fire Resistance", "Frost Resistance", "Great Stamina", "Natural Armor", "Nature Resistance", "Shadow Resistance"},
     modifiers={health="1.00", armor="1.00", damage="1.07"},
     note="Role: Offense.",
     tames={
@@ -869,6 +869,22 @@ FLT.PET_ABILITIES = {
         {name="Aku'mai Snapjaw", level="26-27", zone="Blackfathom Deeps (Dungeon)", npcID=4825, family="Turtle"},
         {name="Snapjaw", level="30-31", zone="Hillsbrad Foothills", npcID=2408, mapID=1424, x=66.1, y=38.2, family="Turtle"},
         {name="Cranky Benj", level="32", zone="Alterac Mountains", npcID=14223, mapID=1416, x=37.3, y=19.8, family="Turtle"},
+      }},
+    }},
+  -- 6.14.0-beta18 (Discord koopa3833 08.12.: "Hunter Pet Abilities not showing bat's Sonic Blast"): the Forever bat ability, ranks and
+  -- texts from wow-petopia.com/forever/abilities.php; its beasts come with Data/HunterPetTames.lua PET_TEACHERS_EXTRA
+  {name="Sonic Blast", icon="ability_vehicle_sonicshockwave", source="wild", families={"Bat"},
+    effect="Emits a piercing shriek, inflicting Nature damage and increasing the casting time of all spells by 30% for 20 sec.",
+    ranks={
+      {rank=1, level=12, tp=0, desc="Emits a piercing shriek, inflicting 15 to 17 Nature damage and increasing the casting time of all spells by 30% for 20 sec.", noSource=true, learnFrom={
+      }},
+      {rank=2, level=24, tp=0, desc="Emits a piercing shriek, inflicting 33 to 39 Nature damage and increasing the casting time of all spells by 30% for 20 sec.", noSource=true, learnFrom={
+      }},
+      {rank=3, level=36, tp=0, desc="Emits a piercing shriek, inflicting 44 to 52 Nature damage and increasing the casting time of all spells by 30% for 20 sec.", noSource=true, learnFrom={
+      }},
+      {rank=4, level=48, tp=0, desc="Emits a piercing shriek, inflicting 62 to 74 Nature damage and increasing the casting time of all spells by 30% for 20 sec.", noSource=true, learnFrom={
+      }},
+      {rank=5, level=60, tp=0, desc="Emits a piercing shriek, inflicting 77 to 91 Nature damage and increasing the casting time of all spells by 30% for 20 sec.", noSource=true, learnFrom={
       }},
     }},
   {name="Swipe", icon="inv_misc_monsterclaw_03", source="wild", families={"Bear"},

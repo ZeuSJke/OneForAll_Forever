@@ -134,8 +134,7 @@ FLT.DUNGEON_REGISTRY["Zul'Farrak"] = {
             liveXPFallback = 410,
             name = "Tabetha's Task",
             requires = 40,
-            faction = "Horde", -- (6.4.1, Discord reevoon: a mage quest from Undercity, was "Both" without a class)
-            class = "MAGE",
+            faction = "Both",
             pickup = "Anastasia Hartwell, Undercity (85.1, 10.0)",
             objective = "Speak with Tabetha in Dustwallow Marsh.",
             turnin = "Tabetha, Dustwallow Marsh",
@@ -184,7 +183,7 @@ FLT.DUNGEON_REGISTRY["Zul'Farrak"] = {
             turnin = "Mazu'kon, Mulgore",
             rewardItems = {
             },
-            rewardSummary = "10,100 XP · 65s · +150 Darkspear Trolls · +300 Earthen Ring",
+            rewardSummary = "10,100 XP · 65s · +300 Earthen Ring · +150 Darkspear Trolls",
         },
         {
             level = 45,
@@ -198,31 +197,44 @@ FLT.DUNGEON_REGISTRY["Zul'Farrak"] = {
             objective = "Track down and collect the spellbook materials requested by the librarian.",
             turnin = "Owen Thadd, Undercity",
             rewardItems = {
+                {221344, "Personal Spellbook", 3},
             },
             rewardSummary = "3,900 XP",
         },
     },
     bosses = {
-        {
-            name = "Antu'sul",
-            npcID = 8127,
-            displayID = 7353,
-            loot = {
-                {9484, "Spellshock Leggings", "Legs, Cloth", 3}, -- Dungeon Journal (user 25.11.2026)
-                {9379, "Sang'thraze the Deflector", "One-Hand, Sword", 3},
-                {9639, "The Hand of Antu'sul", "Main Hand, Mace", 3},
-                {9640, "Vice Grips", "Hands, Plate", 3},
-                {9641, "Lifeblood Amulet", "Neck", 3},
-            },
-        },
+        -- Sandfury Executioner (7274) is no boss here: only an elite with the cage key (user 23.11.2026, like other journals)
         {
             name = "Theka the Martyr",
             npcID = 7272,
             displayID = 6696,
             loot = {
-                {274641, "Theka's Last Breath", "Trinket", 3}, -- Dungeon Journal (user 25.11.2026)
-                {274639, "Sacrificial Chain Vest", "Chest, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
-                {274638, "Sandfury Pauldrons", "Shoulder, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
+                {274641, "Theka's Last Breath", "Trinket", 3},
+                {274639, "Sacrificial Chain Vest", "Chest, Mail", 3},
+                {274638, "Sandfury Pauldrons", "Shoulder, Mail", 3},
+                {254098, "Pattern: Frothing Gloves", "Recipe, Tailoring", 3},
+                {254096, "Pattern: Gilded Gloves", "Recipe, Tailoring", 3},
+                {252920, "Pattern: Skirmisher's Mail Gauntlets", "Recipe, Leatherworking", 3},
+                {251403, "Plans: Officer's Gloves", "Recipe, Blacksmithing", 3},
+            },
+        },
+        {
+            name = "Antu'sul",
+            npcID = 8127,
+            displayID = 7353,
+            loot = {
+                {9640, "Vice Grips", "Hands, Plate", 3},
+                {9639, "The Hand of Antu'sul", "Main Hand, Mace", 3},
+                {9641, "Lifeblood Amulet", "Neck", 3},
+                {9379, "Sang'thraze the Deflector", "One-Hand, Sword", 3},
+                {9484, "Spellshock Leggings", "Legs, Cloth", 3},
+                {251407, "Plans: Justicar's Gloves", "Recipe, Blacksmithing", 3},
+                {252920, "Pattern: Skirmisher's Mail Gauntlets", "Recipe, Leatherworking", 3},
+                {252869, "Pattern: Warden's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {252868, "Pattern: Skulker's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {252870, "Pattern: Skycaller's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {251403, "Plans: Officer's Gloves", "Recipe, Blacksmithing", 3},
+                {251405, "Plans: Warder's Gloves", "Recipe, Blacksmithing", 3},
             },
         },
         {
@@ -233,6 +245,15 @@ FLT.DUNGEON_REGISTRY["Zul'Farrak"] = {
                 {18082, "Zum'rah's Vexing Cane", "Two-Hand, Staff", 3},
                 {18083, "Jumanza Grips", "Hands, Cloth", 3},
                 {274642, "Blood Ritual Ring", "Finger", 3},
+                {252868, "Pattern: Skulker's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {252918, "Pattern: Stalker's Mail Gauntlets", "Recipe, Leatherworking", 3},
+                {252869, "Pattern: Warden's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {251403, "Plans: Officer's Gloves", "Recipe, Blacksmithing", 3},
+                {252871, "Pattern: Mender's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {254106, "Pattern: Radiant Gloves", "Recipe, Tailoring", 3},
+                {252870, "Pattern: Skycaller's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {251404, "Plans: Sentinel's Gloves", "Recipe, Blacksmithing", 3},
+                {251405, "Plans: Warder's Gloves", "Recipe, Blacksmithing", 3},
             },
         },
         {
@@ -240,20 +261,12 @@ FLT.DUNGEON_REGISTRY["Zul'Farrak"] = {
             npcID = 7796,
             displayID = 6690,
             loot = {
-                {274644, "Undying Headdress", "Head, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
-                {274645, "Desert Ziggurat Drape", "Back", 3}, -- Dungeon Journal (user 25.11.2026)
-                {274643, "Gutcutter Hatchet", "Thrown", 3}, -- Dungeon Journal (user 25.11.2026)
-            },
-        },
-        {
-            -- fights with Nekrum Gutchewer; Wowhead Forever zone drops 13.11.2026
-            name = "Ruuzlu",
-            npcID = 7797,
-            displayID = 6687, -- CMaNGOS classic-db creature_template (user 23.11.2026)
-            loot = {
-                {9511, "Bloodletter Scalpel", "One-Hand, Sword", 3}, -- Dungeon Journal (user 25.11.2026)
-                {274654, "Sandfury Guillotine", "Two-Hand, Axe", 3},
-                {274655, "Peacekeeper Wand", "Ranged, Wand", 3},
+                {274644, "Undying Headdress", "Head, Mail", 3},
+                {274645, "Desert Ziggurat Drape", "Back", 3},
+                {274643, "Gutcutter Hatchet", "Thrown, Thrown", 3},
+                {252871, "Pattern: Mender's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {252868, "Pattern: Skulker's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {251400, "Plans: Warder's Boots", "Recipe, Blacksmithing", 3},
             },
         },
         {
@@ -265,6 +278,13 @@ FLT.DUNGEON_REGISTRY["Zul'Farrak"] = {
                 {9473, "Jinxed Hoodoo Skin", "Chest, Leather", 3},
                 {9474, "Jinxed Hoodoo Kilt", "Legs, Leather", 3},
                 {9475, "Diabolic Skiver", "Two-Hand, Polearm", 3},
+                {254102, "Pattern: Black Gloves", "Recipe, Tailoring", 3},
+                {251404, "Plans: Sentinel's Gloves", "Recipe, Blacksmithing", 3},
+                {254098, "Pattern: Frothing Gloves", "Recipe, Tailoring", 3},
+                {252919, "Pattern: Skycaller's Mail Gauntlets", "Recipe, Leatherworking", 3},
+                {252918, "Pattern: Stalker's Mail Gauntlets", "Recipe, Leatherworking", 3},
+                {251407, "Plans: Justicar's Gloves", "Recipe, Blacksmithing", 3},
+                {251403, "Plans: Officer's Gloves", "Recipe, Blacksmithing", 3},
             },
         },
         {
@@ -273,13 +293,16 @@ FLT.DUNGEON_REGISTRY["Zul'Farrak"] = {
             displayID = 6433,
             -- only fights when you talk to him after the stairs event, and he has no boss encounter the tracker could hear
             -- (6.2.17-beta14, Discord djmarscomet 25.11.: "Counts dungeon as not finished")
-            optional = true,
             description = "Fights you on the temple stairs after the prisoner event.",
             loot = {
-                {5616, "Gutwrencher", "One-Hand, Dagger", 3},
                 {274646, "Arch of the Covenant", "Ranged, Bow", 3},
                 {274647, "Farraki Kris", "Main Hand, Dagger", 3},
                 {274648, "The Desert Rose", "Trinket", 3},
+                {8548, "Divino-matic Rod", "Quest Item", 1},
+                {252896, "Pattern: Stalker's Mail Boots", "Recipe, Leatherworking", 3},
+                {251399, "Plans: Sentinel's Boots", "Recipe, Blacksmithing", 3},
+                {251400, "Plans: Warder's Boots", "Recipe, Blacksmithing", 3},
+                {251402, "Plans: Justicar's Boots", "Recipe, Blacksmithing", 3},
             },
         },
         {
@@ -287,9 +310,9 @@ FLT.DUNGEON_REGISTRY["Zul'Farrak"] = {
             npcID = 7795,
             displayID = 6685,
             loot = {
-                {274653, "Deep Ritual Girdle", "Waist, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
-                {274651, "Zealot Plate", "Chest, Plate", 3}, -- Dungeon Journal (user 25.11.2026)
-                {274652, "Wall of Water", "Off Hand, Shield", 3}, -- Dungeon Journal (user 25.11.2026)
+                {274653, "Deep Ritual Girdle", "Waist, Mail", 3},
+                {274651, "Zealot Plate", "Chest, Plate", 3},
+                {274652, "Wall of Water", "Off Hand, Shield", 3},
             },
         },
         {
@@ -301,6 +324,65 @@ FLT.DUNGEON_REGISTRY["Zul'Farrak"] = {
                 {9467, "Gahz'rilla Fang", "One-Hand, Dagger", 3},
                 {9469, "Gahz'rilla Scale Armor", "Chest, Mail", 3},
                 {274657, "Hydra Leather Legs", "Legs, Leather", 3},
+                {254096, "Pattern: Gilded Gloves", "Recipe, Tailoring", 3},
+                {252871, "Pattern: Mender's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {254106, "Pattern: Radiant Gloves", "Recipe, Tailoring", 3},
+                {254098, "Pattern: Frothing Gloves", "Recipe, Tailoring", 3},
+                {252867, "Pattern: Prowler's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {252868, "Pattern: Skulker's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {252869, "Pattern: Warden's Leather Gauntlets", "Recipe, Leatherworking", 3},
+            },
+        },
+        {
+            name = "Zerillis",
+            npcID = 10082,
+            displayID = 9293,
+            rare = true,
+            loot = {
+                {274658, "Dune Hacker", "Main Hand, Axe", 3},
+                {12470, "Sandstalker Ankleguards", "Feet, Leather", 3},
+                {251400, "Plans: Warder's Boots", "Recipe, Blacksmithing", 3},
+            },
+        },
+        {
+            name = "Sandarr Dunereaver",
+            npcID = 10080,
+            displayID = 9291,
+            rare = true,
+            loot = {
+                {274660, "Sandarr's Shoulders", "Shoulder, Mail", 3},
+                {274659, "Bloodsand Belt", "Waist, Plate", 3},
+            },
+        },
+        {
+            name = "Dustwraith",
+            npcID = 10081,
+            displayID = 9292,
+            rare = true,
+            loot = {
+                {12471, "Desertwalker Cane", "Held In Off-Hand", 3},
+                {12469, "Mutilator", "Two-Hand, Sword", 3},
+                {251399, "Plans: Sentinel's Boots", "Recipe, Blacksmithing", 3},
+            },
+        },
+        {
+            -- fights with Nekrum Gutchewer; Wowhead Forever zone drops 13.11.2026
+            name = "Ruuzlu",
+            npcID = 7797,
+            displayID = 6687, -- CMaNGOS classic-db creature_template (user 23.11.2026)
+            loot = {
+                {274654, "Sandfury Guillotine", "Two-Hand, Axe", 3},
+                {274655, "Peacekeeper Wand", "Ranged, Wand", 3},
+                {9511, "Bloodletter Scalpel", "One-Hand, Sword", 3},
+                {252919, "Pattern: Skycaller's Mail Gauntlets", "Recipe, Leatherworking", 3},
+                {254100, "Pattern: Fiery Gloves", "Recipe, Tailoring", 3},
+                {252869, "Pattern: Warden's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {254102, "Pattern: Black Gloves", "Recipe, Tailoring", 3},
+                {254096, "Pattern: Gilded Gloves", "Recipe, Tailoring", 3},
+                {252870, "Pattern: Skycaller's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {252918, "Pattern: Stalker's Mail Gauntlets", "Recipe, Leatherworking", 3},
+                {251407, "Plans: Justicar's Gloves", "Recipe, Blacksmithing", 3},
+                {251405, "Plans: Warder's Gloves", "Recipe, Blacksmithing", 3},
             },
         },
         {
@@ -313,50 +395,18 @@ FLT.DUNGEON_REGISTRY["Zul'Farrak"] = {
                 {9478, "Ripsaw", "Main Hand, Axe", 3},
                 {9479, "Embrace of the Lycan", "Head, Leather", 3},
                 {11086, "Jang'thraze the Protector", "Main Hand, Sword", 3},
-            },
-        },
-        -- Sandfury Executioner (7274) is no boss here: only an elite with the cage key (user 23.11.2026, like other journals)
-        {
-            name = "Zerillis",
-            npcID = 10082,
-            displayID = 9293,
-            rare = true,
-            loot = {
-                {12470, "Sandstalker Ankleguards", "Feet, Leather", 3},
-                {274658, "Dune Hacker", "Main Hand, Axe", 3},
-            },
-        },
-        {
-            name = "Sandarr Dunereaver",
-            npcID = 10080,
-            displayID = 9291,
-            rare = true,
-            loot = {
-                {274660, "Sandarr's Shoulders", "Shoulder, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
-                {274659, "Bloodsand Belt", "Waist, Plate", 3}, -- Dungeon Journal (user 25.11.2026)
-            },
-        },
-        {
-            name = "Dustwraith",
-            npcID = 10081,
-            displayID = 9292,
-            rare = true,
-            loot = {
-                {12471, "Desertwalker Cane", "Held In Off-Hand", 3},
-                {12469, "Mutilator", "Two-Hand, Sword", 3},
+                {254100, "Pattern: Fiery Gloves", "Recipe, Tailoring", 3},
+                {254096, "Pattern: Gilded Gloves", "Recipe, Tailoring", 3},
+                {254102, "Pattern: Black Gloves", "Recipe, Tailoring", 3},
+                {251407, "Plans: Justicar's Gloves", "Recipe, Blacksmithing", 3},
+                {254098, "Pattern: Frothing Gloves", "Recipe, Tailoring", 3},
+                {252871, "Pattern: Mender's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {252867, "Pattern: Prowler's Leather Gauntlets", "Recipe, Leatherworking", 3},
+                {254106, "Pattern: Radiant Gloves", "Recipe, Tailoring", 3},
+                {251404, "Plans: Sentinel's Gloves", "Recipe, Blacksmithing", 3},
+                {251405, "Plans: Warder's Gloves", "Recipe, Blacksmithing", 3},
             },
         },
     },
-    trashLoot = {
-        {9512, "Blackmetal Cape", "Back", 3},
-        {9484, "Spellshock Leggings", "Legs, Cloth", 3},
-        {862, "Runed Ring", "Finger", 3},
-        {6440, "Brainlash", "Finger", 3},
-        {9483, "Flaming Incinerator", "Ranged, Wand", 3},
-        {2040, "Troll Protector", "Off Hand, Shield", 3},
-        {9511, "Bloodletter Scalpel", "One-Hand, Sword", 3},
-        {9481, "The Minotaur", "Two-Hand, Axe", 3},
-        {9480, "Eyegouger", "Two-Hand, Polearm", 3},
-        {9482, "Witch Doctor's Cane", "Two-Hand, Staff", 3},
-    },
+    trashLoot = {},
 }

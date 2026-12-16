@@ -44,18 +44,22 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
             id = 97173,
             liveXPFallback = 12800,
             name = "Blackmaw Magic",
+            turnin = "Archmage Timear, Alterac Mountains",
+            pickup = "Archmage Timear, Alterac Mountains (16.2, 71.7)",
             requires = 52,
             faction = "Alliance",
             objective = "Recover a Blackmaw Ritual Totem from Blackmaw Hold.",
             rewardItems = {
             },
-            rewardSummary = "12,800 XP · 90s · +150 Darnassus · +300 Kirin Tor",
+            rewardSummary = "12,800 XP · 90s · +300 Kirin Tor · +150 Darnassus",
         },
         {
             level = 59,
             id = 97198,
             liveXPFallback = 16100,
             name = "Blackmaw Magic",
+            turnin = "Muln Earthfury, Mulgore",
+            pickup = "Muln Earthfury, Mulgore (33.4, 22.5)",
             requires = 52,
             faction = "Horde",
             objective = "Recover a Blackmaw Ritual Totem from Blackmaw Hold.",
@@ -66,7 +70,7 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
         {
             level = 58,
             id = 92069,
-            requires = 45, -- 6.6.0-beta2: Dungeon Journal 2.1.3 (QuestieDB has none)
+            requires = 45, -- 6.6.0-beta2 (QuestieDB has none)
             liveXPFallback = 12400,
             name = "Claws That Rend, Tusks that Gore",
             faction = "Both",
@@ -85,7 +89,7 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
         {
             level = 55,
             id = 92070,
-            requires = 47, -- 6.6.0-beta2: Dungeon Journal 2.1.3 (QuestieDB has none)
+            requires = 47, -- 6.6.0-beta2 (QuestieDB has none)
             liveXPFallback = 11300,
             name = "A Lost Memento",
             faction = "Both",
@@ -134,6 +138,8 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
             id = 99187,
             liveXPFallback = 13550,
             name = "The Reliquary of Tyr",
+            turnin = "Knight of Mourning, Tirisfal Glades",
+            pickup = "Knight of Mourning, Tirisfal Glades (17.6, 67.4)",
             requires = 50,
             faction = "Horde",
             class = "PALADIN",
@@ -164,6 +170,7 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
             level = 60,
             id = 96246,
             name = "Blackmaw Pouches",
+            objective = "Recover 5 Blackmaw Pouches in Blackmaw Hold for Ekkal in Azshara. Repeatable.",
             requires = 55,
             faction = "Both",
             pickup = "Ekkal, Azshara (42.0, 38.9)",
@@ -172,40 +179,35 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
             },
             rewardSummary = "+100 Timbermaw Hold",
         },
+        {
+            level = 55,
+            id = 92067,
+            name = "Feeding Time!",
+            objective = "Feed Fel-Tainted Flesh to the Flesh-Eating Lasher. Repeatable.",
+            turnin = "Flesh-Eating Lasher, inside Blackmaw Hold",
+            pickup = "Flesh-Eating Lasher, inside Blackmaw Hold",
+            requires = 45,
+            faction = "Both",
+            rewardItems = {
+                {249900, "Regurgitated Seed Pod", 1},
+            },
+        },
     },
     bosses = {
         {
-            name = "Withermaw",
-            npcID = 247195,
-            displayID = 140708,
-            loot = {
-                {280062, "Cloak of the Fleshborer", "Back", 3},
-                {280063, "Bloodfur Bulwark", "Off Hand, Shield", 3},
-                {280064, "Withering Grips", "Hands, Leather", 3},
-            },
-        },
-        {
             name = "Impaan the Imprisoner",
+            aliases = {"Impaan"},
             npcID = 247206,
             displayID = 130432,
             loot = {
-                {280056, "Flameslash Crescent", "Two-Hand, Axe", 3},
                 {280057, "Robes of Dark Summons", "Chest, Cloth", 3},
+                {280056, "Flameslash Crescent", "Two-Hand, Axe", 3},
                 {280058, "Impish Chain Hood", "Head, Mail", 3},
             },
         },
         {
-            name = "Elder Shaman Bloodmane",
-            npcID = 247209,
-            displayID = 130440,
-            loot = {
-                {280068, "Bloody Claws of Attack", "One-Hand, Fist Weapon", 3},
-                {280070, "Veilpiercer Girdle", "Waist, Leather", 3},
-                {280069, "Shamanic Wristguards", "Wrist, Mail", 3},
-            },
-        },
-        {
             name = "Bonesnout the Unbroken",
+            aliases = {"Bonesnout"},
             npcID = 247198,
             displayID = 130427,
             loot = {
@@ -215,13 +217,76 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
             },
         },
         {
-            name = "Varrox Bleakhoof",
-            npcID = 247234,
-            displayID = 130447,
+            name = "Moontouched Wanderer",
+            npcID = 269104,
+            displayID = 12235,
+            rare = true,
             loot = {
-                {280074, "Scalding Flamehoof", "Trinket", 3},
-                {280075, "Bleak Eye Shoulderplates", "Shoulder, Plate", 3},
-                {280076, "Horns of Varrox", "Head, Leather", 3},
+                {280080, "Claymore of Two Moons", "Two-Hand, Sword", 3},
+                {280079, "Lunarlight Robe", "Chest, Leather", 3},
+            },
+        },
+        {
+            -- rare elite (Wowhead Forever NPC 269111, 13.11.2026)
+            name = "Gortek the Apprentice",
+            aliases = {"Gortek"},
+            npcID = 269111,
+            displayID = 145808,
+            rare = true,
+            loot = {
+                {280077, "Fist of Revelation", "One-Hand, Fist Weapon", 3},
+                {280078, "Apprentice's Protective Treads", "Feet, Leather", 3},
+            },
+        },
+        {
+            -- rare elite (Wowhead Forever NPC 250034, 13.11.2026)
+            name = "Tunnelweb Matriarch",
+            npcID = 250034,
+            displayID = 2424,
+            rare = true,
+            loot = {
+                {280085, "Tunnelweb Pincer", "One-Hand, Dagger", 3},
+                {280086, "Octofinger Gauntlets", "Hands, Plate", 3},
+            },
+        },
+        {
+            name = "Sabella No-Eyes",
+            aliases = {"Sabella"},
+            npcID = 269151,
+            rare = true, -- a rare spawn (6.6.0-beta2; was "optional")
+            loot = {
+                {280083, "Truesight Rifle", "Ranged, Gun", 3},
+                {280084, "Furbolg Rib Protector", "Chest, Mail", 3},
+            },
+        },
+        {
+            name = "Mopes",
+            npcID = 247412,
+            rare = true, -- a rare spawn (6.6.0-beta3)
+            loot = {
+                {280082, "Staff of Sorrow", "Two-Hand, Staff", 3},
+                {280081, "Sad-Sack Sandals", "Feet, Cloth", 3},
+            },
+        },
+        {
+            name = "Withermaw",
+            npcID = 247195,
+            displayID = 140708,
+            loot = {
+                {280063, "Bloodfur Bulwark", "Off Hand, Shield", 3},
+                {280062, "Cloak of the Fleshborer", "Back", 3},
+                {280064, "Withering Grips", "Hands, Leather", 3},
+            },
+        },
+        {
+            name = "Elder Shaman Bloodmane",
+            aliases = {"Bloodmane"},
+            npcID = 247209,
+            displayID = 130440,
+            loot = {
+                {280070, "Veilpiercer Girdle", "Waist, Leather", 3},
+                {280069, "Shamanic Wristguards", "Wrist, Mail", 3},
+                {280068, "Bloody Claws of Attack", "One-Hand, Fist Weapon", 3},
             },
         },
         {
@@ -239,73 +304,36 @@ FLT.DUNGEON_REGISTRY["Blackmaw Hold"] = {
             npcID = 247231,
             displayID = 131644,
             loot = {
-                {280071, "Flamebreak Talisman", "Trinket", 3},
                 {280072, "Cowl of Dark Ambition", "Head, Cloth", 3},
                 {280073, "Burnished Pridescales", "Chest, Plate", 3},
+                {280071, "Flamebreak Talisman", "Trinket", 3},
             },
         },
         {
-            name = "Moontouched Wanderer",
-            npcID = 269104,
-            displayID = 12235,
-            rare = true,
+            name = "Varrox Bleakhoof",
+            aliases = {"Varrox"},
+            npcID = 247234,
+            displayID = 130447,
             loot = {
-                {280079, "Lunarlight Robe", "Chest, Leather", 3},
-                {280080, "Claymore of Two Moons", "Two-Hand, Sword", 3},
-            },
-        },
-        {
-            -- rare elite (Wowhead Forever NPC 269111, 13.11.2026)
-            name = "Gortek the Apprentice",
-            npcID = 269111,
-            displayID = 145808,
-            rare = true,
-            loot = {
-                {280078, "Apprentice's Protective Treads", "Feet, Leather", 3}, -- Dungeon Journal (user 25.11.2026)
-                {280077, "Fist of Revelation", "One-Hand, Fist Weapon", 3},
-            },
-        },
-        {
-            -- rare elite (Wowhead Forever NPC 250034, 13.11.2026)
-            name = "Tunnelweb Matriarch",
-            npcID = 250034,
-            displayID = 2424,
-            rare = true,
-            loot = {
-                {280085, "Tunnelweb Pincer", "One-Hand, Dagger", 3},
-                {280086, "Octofinger Gauntlets", "Hands, Plate", 3},
-            },
-        },
-        {
-            name = "Sabella No-Eyes",
-            npcID = 269151,
-            rare = true, -- a rare spawn (6.6.0-beta2, Dungeon Journal 2.1.3; was "optional")
-            loot = {
-                {280083, "Truesight Rifle", "Ranged, Gun", 3}, -- Dungeon Journal (user 25.11.2026)
-                {280084, "Furbolg Rib Protector", "Chest, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
-            },
-        },
-        {
-            name = "Mopes",
-            npcID = 247412,
-            rare = true, -- a rare spawn (6.6.0-beta3, Dungeon Journal 2.1.8)
-            loot = {
-                {280082, "Staff of Sorrow", "Two-Hand, Staff", 3}, -- Dungeon Journal (user 30.11.2026)
-                {280081, "Sad-Sack Sandals", "Feet, Cloth", 3}, -- Dungeon Journal (user 30.11.2026)
+                {280076, "Horns of Varrox", "Head, Leather", 3},
+                {280075, "Bleak Eye Shoulderplates", "Shoulder, Plate", 3},
+                {280074, "Scalding Flamehoof", "Trinket", 3},
             },
         },
     },
     -- trash: blue bind-on-equip drops of the dungeon's enemies - Wowhead Forever, one item ID block per new dungeon
     -- (several confirmed by "Dropped by" a mob of this dungeon), 13.11.2026
     trashLoot = {
+        {287032, "Den Champion's Binding", "Waist, Plate", 3},
+        {251453, "Plans: Breastplate of Salvation", "Recipe, Blacksmithing", 4},
+        {287034, "Grove Subjugator's Blade", "One-Hand, Dagger", 3},
         {287028, "Tormented Cuffs", "Wrist, Cloth", 3},
+        {287036, "Satyr's Touch", "Ranged, Wand", 3},
         {287029, "Nature Guardian's Legguards", "Legs, Leather", 3},
         {287030, "Blackmaw Bindings", "Wrist, Mail", 3},
+        {287033, "Furbolg Berserker's Boots", "Feet, Plate", 3},
+        {252893, "Pattern: Timbermaw Tunic", "Recipe, Leatherworking", 4},
         {287031, "Spearfisher's Waders", "Legs, Mail", 3},
-        {287032, "Den Champion's Binding", "Waist, Plate", 3}, -- Dropped by: Legashi Slayer
-        {287033, "Furbolg Berserker's Boots", "Feet, Plate", 3}, -- Dropped by: Blackmaw Devotee
-        {287034, "Grove Subjugator's Blade", "One-Hand, Dagger", 3}, -- Dropped by: Swarming Imp
         {287035, "Demon Worshipper's Necklace", "Neck", 3},
-        {287036, "Satyr's Touch", "Ranged, Wand", 3},
     },
 }

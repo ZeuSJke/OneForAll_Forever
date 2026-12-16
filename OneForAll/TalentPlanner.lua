@@ -577,6 +577,8 @@ function FLT:CreateTalentPlannerPanel(parent)
   -- row and gives the talent trees more vertical room.
   -- ht8 (user 30.10.): the same side list as every tab: emblem and name, the classes, then the preset actions
   local rail,cy=UI.SideNav(panel,-74,"emblem_talents",L["Talent Trees"])
+  -- the addon's search opens a class's trees (UI/Search.lua, 6.13.0-beta13)
+  FLT.UI.TalentsClass=function(id) local b=classButtons[id]; local f=b and b:GetScript("OnClick"); if f then f(b,"LeftButton") end end
   for _,c in ipairs(CLASSES) do
     local b; b,cy=UI.NavEntry(rail,cy,className(c),"Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"); classButtons[c.id]=b
     -- class crest from the character-creation atlas (slightly cropped)
@@ -636,14 +638,14 @@ function FLT:CreateTalentPlannerPanel(parent)
   end
   cy=cy-UI.NAV.step
   local unsaved=FLT.NewFS(rail, nil,"OVERLAY","GameFontDisableSmall"); unsaved:SetWidth(200); unsaved:SetJustifyH("LEFT")
-  local save; save,cy=UI.NavEntry(rail,cy,L["Save preset"],"Interface\\Icons\\INV_Scroll_03")
+  local save; save,cy=UI.NavEntry(rail,cy,L["Save preset"],"Interface\\Icons\\INV_Scroll_03") save._noSearch=true
   save:SetScript("OnClick",function()
     local i=presetIndex(); local class=classByID(selectedClass)
     UI.Confirm(string.format(L["Save the current talents as %sPreset %d|r for %s?\nThe saved preset is replaced."],FLT.SkinHex("ffd200"),i,className(class)),function()
       copyInto(presetsFor(selectedClass)[i],stateFor(selectedClass)); panel:RefreshTalentPlanner()
     end,L["Save"])
   end)
-  local reset; reset,cy=UI.NavEntry(rail,cy,L["Reset preset"],"Interface\\Icons\\INV_Misc_PocketWatch_01")
+  local reset; reset,cy=UI.NavEntry(rail,cy,L["Reset preset"],"Interface\\Icons\\INV_Misc_PocketWatch_01") reset._noSearch=true
   reset:SetScript("OnClick",function()
     local i=presetIndex(); local class=classByID(selectedClass)
     UI.Confirm(string.format(L["Reset %sPreset %d|r for %s?\nAll talent points of this preset are removed."],FLT.SkinHex("ffd200"),i,className(class)),function()
@@ -652,8 +654,8 @@ function FLT:CreateTalentPlannerPanel(parent)
     end,L["Reset"])
   end)
   -- Import / Export (5.7.3, user 27.10.)
-  local imp; imp,cy=UI.NavEntry(rail,cy,L["Import build"],"Interface\\Icons\\INV_Letter_15")
-  local exp; exp,cy=UI.NavEntry(rail,cy,L["Export build"],"Interface\\Icons\\INV_Letter_09")
+  local imp; imp,cy=UI.NavEntry(rail,cy,L["Import build"],"Interface\\Icons\\INV_Letter_15") imp._noSearch=true
+  local exp; exp,cy=UI.NavEntry(rail,cy,L["Export build"],"Interface\\Icons\\INV_Letter_09") exp._noSearch=true
   for _,b in ipairs({imp,exp}) do
     b:SetScript("OnLeave",function() GameTooltip:Hide() end)
   end

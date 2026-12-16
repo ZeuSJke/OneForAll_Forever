@@ -102,7 +102,7 @@ function UI.CreateRunHistory(parent)
     local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 0.82, 0.3, 0.07) -- a soft hover (the list
     -- highlight texture was a bright white bar, user 23.11.)
     r:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
       if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.id) else GameTooltip:SetHyperlink("item:" .. self.id) end
       GameTooltip:Show()
     end)
@@ -124,7 +124,7 @@ function UI.CreateRunHistory(parent)
     r:SetScript("OnEnter", function(self)
       local e, LR = self.e, FLT.LootRolls
       if not (e and LR) then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
       if e.link then pcall(GameTooltip.SetHyperlink, GameTooltip, e.link) else GameTooltip:SetHyperlink("item:" .. e.id) end
       GameTooltip:AddLine(" ")
       for _, p in ipairs(e.p or {}) do

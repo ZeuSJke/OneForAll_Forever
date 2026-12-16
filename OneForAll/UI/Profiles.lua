@@ -16,7 +16,7 @@ local UI = FLT.UI
 local P = {}
 FLT.Profiles = P
 local DEFAULT = "Default"
-local SCALARS = { "versionNotice", "dungeonRecipes", "nearbyAlertsEnabled", "dungeonMapKey", "petTeachAlerts",
+local SCALARS = { "versionNotice", "newsPopup", "dungeonRecipes", "nearbyAlertsEnabled", "dungeonMapKey", "petTeachAlerts",
   "recipeShowOffline", "recipeShareChannel" }
 local BROWSE = { "hiddenBrackets", "onlyFit", "highFirst" } -- the dungeon list options shown in Settings
 

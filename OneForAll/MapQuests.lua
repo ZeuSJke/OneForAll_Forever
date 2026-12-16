@@ -369,6 +369,29 @@ end
 -- hover watcher: while pins are shown, a small frame on the open map looks every 0.1 s which pin (or route spot) is under
 -- the cursor and shows its tooltip. It is a child of the map, so it never runs while the map is closed.
 local watch, hovered, hoveredHit, wt = nil, nil, false, 0
+-- 6.17.0-beta26 (Discord Endrios 14.12.2026, plugin "OneForAll Gamepad"): with the game's Gamepad UI the map's crosshair (SoftCursor)
+-- counts like the mouse - a pin within 12 units of its middle is under it, the same reach the game gives its own map pins
+-- (Blizzard_MapCanvas UpdateGamepadCursor). Our own check, so plugins need not touch our pins.
+local function padCross()
+  local sc = SoftCursor
+  if not (sc and sc.IsShown and sc:IsShown() and InputUtil and InputUtil.IsGamepadUIEnabled) then return nil end
+  local ok, on = pcall(InputUtil.IsGamepadUIEnabled)
+  if not (ok and on) then return nil end
+  local l, b, w, h = sc:GetRect()
+  if not l then return nil end
+  local s = sc:GetEffectiveScale() or 1
+  return (l + w / 2) * s, (b + h / 2) * s, 12 * ((UIParent and UIParent:GetEffectiveScale()) or 1)
+end
+local function under(p, cx, cy, r)
+  if p:IsMouseOver() then return true end
+  if not cx then return false end
+  local x, y = p:GetCenter()
+  if not x then return false end
+  local s = p:GetEffectiveScale() or 1
+  local dx, dy = x * s - cx, y * s - cy
+  return dx * dx + dy * dy <= r * r
+end
+MQ._padCross, MQ._under = padCross, under -- (tests)
 local function unhover()
   if hovered then if hoveredHit then hitLeave(hovered) else onLeave() end end
   hovered = nil
@@ -378,8 +401,9 @@ local function watchTick(_, el)
   if wt < 0.1 then return end
   wt = 0
   local p, hit
-  for i = 1, used do if pool[i]:IsMouseOver() then p = pool[i]; break end end
-  if not p then for i = 1, nHits do if hits[i]:IsMouseOver() then p, hit = hits[i], true; break end end end
+  local cx, cy, r = padCross()
+  for i = 1, used do if under(pool[i], cx, cy, r) then p = pool[i]; break end end
+  if not p then for i = 1, nHits do if under(hits[i], cx, cy, r) then p, hit = hits[i], true; break end end end
   if p == hovered then return end
   unhover()
   if p then hovered, hoveredHit = p, hit and true or false; if hit then hitEnter(p) else onEnter(p) end end
@@ -471,6 +495,20 @@ function MQ.Refresh()
     end
   end
   local size = whole and SIZE or SIZE * 0.8 -- a bit smaller on the continent
+  -- 6.14.0-beta29 (user 10.12.2026: "nur das turn in zeichen (fragezeichen) unter dem original blizzard fragezeichen"): our "?" goes just
+  -- below the lowest of the map's own quest pins shown now - their level only read from the pins (not from the map's level manager,
+  -- see LM.Canvas), none shown: as before
+  local blizzQ
+  if type(WorldMapFrame.pinPools) == "table" then
+    for tpl, pool in pairs(WorldMapFrame.pinPools) do
+      if type(tpl) == "string" and tpl:find("Quest") and type(pool) == "table" and pool.EnumerateActive then
+        for p in pool:EnumerateActive() do
+          local lv = p.GetFrameLevel and p:GetFrameLevel()
+          if lv and (not blizzQ or lv < blizzQ) then blizzQ = lv end
+        end
+      end
+    end
+  end
   for _, s in ipairs(spotList) do
     local pin = acquire(child)
     pin.spot = s
@@ -488,6 +526,7 @@ function MQ.Refresh()
     if atlas and pin.badge.SetAtlas and pin.badge.atlas ~= atlas then pin.badge.atlas = atlas; pcall(pin.badge.SetAtlas, pin.badge, atlas) end
     pin.badge:SetShown(atlas and pin.badge.atlas == atlas or false)
     pin:SetSize(size, size); pin:SetScale(scale); pin:SetFrameLevel(level + 10) -- above books and entrances (user 10.11.)
+    if blizzQ and #s.turnin > 0 and blizzQ > 1 then pin:SetFrameLevel(blizzQ - 1) end
     pin:ClearAllPoints()
     pin:SetPoint("CENTER", child, "TOPLEFT", (s.x / 100) * w / scale, -(s.y / 100) * h / scale)
     pin:Show()
@@ -519,8 +558,8 @@ local function onHide() listen(false); hideAll() end
 function MQ.Apply()
   if Q("mapQuests") and not hooked and WorldMapFrame then
     hooked = true
-    WorldMapFrame:HookScript("OnShow", onShow)
-    WorldMapFrame:HookScript("OnHide", onHide)
+    FLT.OnMapShown(onShow) -- (MapWatch.lua: no hook on the map with the Gamepad UI)
+    FLT.OnMapHidden(onHide)
     if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", MQ.Refresh) end
     if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", MQ.Refresh) end
   end
