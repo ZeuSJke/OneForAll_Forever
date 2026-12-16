@@ -57,9 +57,9 @@ local META = {
   ["Upper Blackrock Spire"] = {key="ubrs", instanceID=229, short="UBRS", territory="Contested", mapZone="Searing Gorge", mapX=34.8, mapY=85.3, minLevel=59, coordsUnverified=true},
   -- Raids (Raids view of the Dungeons tab): size = players, raidStatus as announced by Blizzard,
   -- attunement "unknown" = not known yet (Onyxia's comes from Data\RaidAttunements.lua)
-  ["Barrow Deeps"] = {key="barrow", raid=true, size=10, raidStatus="New raid, opens 9 December 2026", territory="Contested", mapZone="Mount Hyjal", betaNew=true, minLevel=60, dataStatus="partial", attunement="unknown"},
-  ["Hyjal Summit"] = {key="hyjal", raid=true, size=20, raidStatus="New raid, opens 9 December 2026", territory="Contested", mapZone="Mount Hyjal", betaNew=true, minLevel=60, dataStatus="partial", attunement="unknown"},
-  ["Onyxia's Lair"] = {key="onyxia", instanceID=249, raid=true, size=40, raidStatus="Opens 9 December 2026", territory="Contested", mapZone="Dustwallow Marsh", mapX=52.6, mapY=76.8, minLevel=60, coordsUnverified=true},
+  ["Barrow Deeps"] = {key="barrow", raid=true, size=10, raidStatus="New raid, open since 9 December 2026", territory="Contested", mapZone="Mount Hyjal", betaNew=true, minLevel=60, dataStatus="partial", attunement="unknown"},
+  ["Hyjal Summit"] = {key="hyjal", raid=true, size=20, raidStatus="New raid, open since 9 December 2026", territory="Contested", mapZone="Mount Hyjal", betaNew=true, minLevel=60, dataStatus="partial", attunement="unknown"},
+  ["Onyxia's Lair"] = {key="onyxia", instanceID=249, raid=true, size=40, raidStatus="Open since 9 December 2026", territory="Contested", mapZone="Dustwallow Marsh", mapX=52.6, mapY=76.8, minLevel=60, coordsUnverified=true},
 }
 
 -- Sorted by minimum level (then name). The browse list groups these into
@@ -123,11 +123,11 @@ local function convertBoss(b)
   return {
     name=b.name,
     npcID=b.npcID,
-    -- optional (6.2.16, user 23.11.: like Dungeon Journal - summoned / quest bosses): not needed for a finished run, so it
+    -- optional (6.2.16, user 23.11.: summoned / quest bosses): not needed for a finished run, so it
     -- counts as rare everywhere; only its label says "Optional"
     rare=b.rare or b.optional,
     optional=b.optional,
-    -- 6.2.17 (Discord djmarscomet 24.11.: the Lost Dwarves are friendly to the Alliance; Dungeon Journal does the same): only this
+    -- 6.2.17 (Discord djmarscomet 24.11.: the Lost Dwarves are friendly to the Alliance): only this
     -- faction can fight the boss - the other one does not see it in the tracker and does not need it for a finished run
     factionOnly=b.factionOnly,
     description=b.description,
@@ -237,7 +237,7 @@ FLT.BOSS_LEVELS = {
   [9499] = "55", -- Plugger Spazzring
   [9156] = "57", -- Ambassador Flamelash
   [8923] = "57", -- Panzor the Invincible
-  [9039] = "56", -- Doom'rel
+  [9039] = "57", -- The Seven (was 56)
   [9035] = "55", -- Anger'rel
   [9938] = "57", -- Magmus
   [8929] = "58", -- Princess Moira Bronzebeard
@@ -256,7 +256,7 @@ FLT.BOSS_LEVELS = {
   [14323] = "59", -- Guard Slip'kik
   [14325] = "61", -- Captain Kromcrush
   [14324] = "60", -- Cho'Rush the Observer
-  [11501] = "61-62", -- King Gordok
+  [11501] = "62", -- King Gordok (was 61-62)
   [14353] = "60", -- Mizzle the Crafty
   -- Dire Maul: West
   [11489] = "60", -- Tendris Warpwood
@@ -264,7 +264,7 @@ FLT.BOSS_LEVELS = {
   [11487] = "60", -- Magister Kalendris
   [11467] = "59", -- Tsu'zee
   [11496] = "61", -- Immol'thar
-  [11486] = "60-61", -- Prince Tortheldrin
+  [11486] = "61", -- Prince Tortheldrin (was 60-61)
   [14506] = "62", -- Lord Hel'nurath
   [14690] = "60", -- Revanchion
   -- Lower Blackrock Spire
@@ -273,7 +273,7 @@ FLT.BOSS_LEVELS = {
   [9218] = "58", -- Spirestone Battle Lord
   [9217] = "58", -- Spirestone Lord Magus
   [9236] = "58", -- Shadow Hunter Vosh'gajin
-  [9237] = "58", -- War Master Voone
+  [9237] = "59", -- War Master Voone (was 58)
   [10596] = "59", -- Mother Smolderweb
   [10376] = "60", -- Crystal Fang
   [10584] = "60", -- Urok Doomhowl
@@ -298,7 +298,7 @@ FLT.BOSS_LEVELS = {
   [10504] = "60", -- Lord Alexei Barov
   [10502] = "60", -- Lady Illucia Barov
   [14695] = "60", -- Lord Blackwood
-  [16118] = "58-60", -- Kormok
+  [16118] = "60", -- Kormok (was 58-60)
   [14516] = "62", -- Death Knight Darkreaver
   [1853] = "61", -- Darkmaster Gandling
   -- Stratholme
@@ -355,19 +355,19 @@ FLT.BOSS_LEVELS = {
   [3977] = "42", -- High Inquisitor Whitemane
   -- The Temple of Atal'Hakkar
   [8580] = "50", -- Atal'alarion
-  [5712] = "51", -- Atal'ai Defenders
+  [5712] = "51", -- Zolo
   [5708] = "51", -- Spawn of Hakkar
-  [8443] = "49-50", -- Avatar of Hakkar
+  [8443] = "55", -- Avatar of Hakkar (was 49-50)
   [5710] = "54", -- Jammal'an the Prophet
   [5711] = "53", -- Ogom the Wretched
-  [5721] = "53", -- Dreamscythe
+  [5721] = "51-53", -- Dreamscythe and Weaver (was 53)
   [5720] = "51", -- Weaver
-  [5719] = "52", -- Morphaz
+  [5719] = "52-53", -- Morphaz and Hazzas (was 52)
   [5722] = "53", -- Hazzas
   [5709] = "55", -- Shade of Eranikus
   -- Uldaman
   [6910] = "40", -- Revelosh
-  [6906] = "41", -- Baelog
+  [6906] = "41", -- The Lost Dwarves
   [6907] = "40", -- Eric "The Swift"
   [6908] = "40", -- Olaf
   [7228] = "40", -- Ironaya
@@ -380,7 +380,7 @@ FLT.BOSS_LEVELS = {
   [8127] = "48", -- Antu'sul
   [7272] = "46", -- Theka the Martyr
   [7271] = "46", -- Witch Doctor Zum'rah
-  [7796] = "46", -- Nekrum Gutchewer
+  [7796] = "45", -- Nekrum Gutchewer (was 46)
   [7275] = "47", -- Shadowpriest Sezz'ziz
   [7604] = "45", -- Sergeant Bly
   [7795] = "46", -- Hydromancer Velratha
@@ -431,12 +431,12 @@ FLT.BOSS_LEVELS = {
   [6489] = "33", -- Ironspine
   [14693] = "34", -- Scorn
   -- Shadowfang Keep
-  [4275] = "26", -- Archmage Arugal
+  [4275] = "24", -- Archmage Arugal (was 26)
   [4627] = "24-25", -- Arugal's Voidwalker
   [3887] = "24", -- Baron Silverlaine
   [4278] = "24", -- Commander Springvale
   [3872] = "25", -- Deathsworn Captain
-  [3864] = "19-20", -- Fel Steed / Shadow Charger
+  [3864] = "19-21", -- Fel Steed / Shadow Charger (was 19-20)
   [4274] = "25", -- Fenrus the Devourer
   [4279] = "24", -- Odo the Blindwatcher
   [3886] = "22", -- Razorclaw the Butcher
@@ -558,6 +558,16 @@ FLT.BOSS_LEVELS = {
   [7797] = "46", -- Ruuzlu
   [255699] = "19", -- Lordaeron Captain
   [246931] = "27-28", -- Mana Wraith
+  -- 6.12.0-beta8: levels of the bosses new in this version
+  [246016] = "30", -- Arcanic Enigma
+  [260274] = "40", -- Min'loth the Serpent
+  [253218] = "61", -- Izha'Rel and Tor'Rel
+  [5713] = "51", -- Gasher
+  [5715] = "52", -- Hukku
+  [5714] = "51", -- Loro
+  [5717] = "52", -- Mijan
+  [5716] = "52", -- Zul'Lor
+  [16042] = "62", -- Lord Valthalak
 }
 
 -- a boss this character can fight (6.2.17: factionOnly bosses - the Lost Dwarves, the Lordaeron Captain - only for that faction)

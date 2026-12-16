@@ -223,7 +223,7 @@ local PET_SPELL = {
   ["Fire Resistance"] = 23992, ["Frost Resistance"] = 24446, ["Furious Howl"] = 24597, ["Great Stamina"] = 4187,
   Growl = 2649, ["Lava Breath"] = 444678, ["Lightning Breath"] = 24844, ["Mine!"] = 1265054, ["Natural Armor"] = 24545,
   ["Nature Resistance"] = 24492, Pinch = 1264735, Prowl = 24450, ["Savage Rend"] = 1265065, ["Scorpid Poison"] = 24583,
-  ["Shadow Resistance"] = 24488, ["Shell Shield"] = 26064, Swipe = 1264494, ["Tendon Rip"] = 1265038,
+  ["Shadow Resistance"] = 24488, ["Shell Shield"] = 26064, ["Sonic Blast"] = 1264478, Swipe = 1264494, ["Tendon Rip"] = 1265038,
   Thunderstomp = 26090, ["Trickster's Dance"] = 1310612, Web = 1265843,
 }
 FLT.PET_ABILITY_SPELL = PET_SPELL -- (for the tests)
@@ -1337,6 +1337,7 @@ local function createPetsPanel(parent)
     local i = hit.kind == "abilities" and abilityIndex[hit.key] or hit.key
     if v and v.focus and i then v.focus(i) end
   end
+  UI.PetsOpen = function(kind, key) if current then openHit({ kind = kind, key = key }) end end -- the addon's search (UI/Search.lua)
   runSearch = function(t)
     if not current then return end
     if t == "" then

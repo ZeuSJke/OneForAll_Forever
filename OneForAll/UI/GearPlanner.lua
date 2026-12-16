@@ -10,6 +10,12 @@ local Who = FLT.Who or {}
 local function realFn(name) return Who[name] or function(...) local fn = _G[name]; if fn then return fn(...) end end end
 local UnitClass, UnitLevel, UnitFactionGroup, UnitRace, UnitName = realFn("UnitClass"), realFn("UnitLevel"), realFn("UnitFactionGroup"),
   realFn("UnitRace"), realFn("UnitName")
+-- the name in the head: first and surname of the character planned for (6.15.0-beta2)
+local function plannedName()
+  local d = Who.Data and Who.Data()
+  if d then return FLT.ShowName(Who.key, d) or d.name or "" end
+  return FLT.MyName()
+end
 local GetInventoryItemLink, GetInventoryItemID = realFn("GetInventoryItemLink"), realFn("GetInventoryItemID")
 local GetInventoryItemTexture, GetInventoryItemQuality = realFn("GetInventoryItemTexture"), realFn("GetInventoryItemQuality")
 local function planAlt() return Who.Active and Who.Active() or false end
@@ -410,6 +416,17 @@ local function fixPrereqChains()
     local k = fac == "Alliance" and "alliance" or "horde"
     for _, chain in pairs(C) do for _, st in ipairs(chain) do if st[k] then st.id = st[k] end end end
   end
+  -- 6.14.0-beta12: a breadcrumb only some races / classes get (races / cls masks from QuestieDB, tools/dungeon-gen/breadcrumbs.lua)
+  -- leaves the chains of everyone else; a chain left empty goes too (no "Chain" chip for a quest without steps)
+  if C then
+    for qid, chain in pairs(C) do
+      local keep, cut = {}, false
+      for _, st in ipairs(chain) do
+        if (st.races or st.cls) and not FLT.QuestForMe({ races = st.races, cls = st.cls }) then cut = true else keep[#keep + 1] = st end
+      end
+      if cut then C[qid] = #keep > 0 and keep or nil end
+    end
+  end
   if not (C and QR and QR.quests) then return end
   for qid, chain in pairs(C) do
     if QR.quests[qid] and FLT.QuestForMe(FLT.QuestInfo(qid)) then
@@ -542,11 +559,13 @@ local function buildIndex()
       end
     end
   end
+  local closedCraft = {} -- products of recipes that are not in Forever: not suggested as a world drop below either (6.16.0-beta4)
   for prof, list in pairs(FLT.PROFESSION_RECIPES or {}) do
     -- level ~ skill / 5 (300 skill ~ level 60), only used to skip items far above the level limit
     for _, r in ipairs(list) do
       local sk = r.req or r.y
-      if r.i and not FLT.RecipeNotInForever(r) then
+      if r.i and FLT.RecipeNotInForever(r) then closedCraft[r.i] = true end
+      if r.i and not closedCraft[r.i] then
         local e = add(r.i, r.n, r.q, L[prof] .. (sk and (" " .. sk) or ""), sk and math.floor(sk / 5) or nil)
         if e then e.prof, e.ps = prof, r.s end -- the profession button opens this recipe (6.0.2, user 31.10.)
       end
@@ -557,9 +576,12 @@ local function buildIndex()
   -- (dungeon and crafted BoE came first), "World drop" - any mob around its level can drop it, or the auction house has it.
   -- Only items with fixed stats: a random bonus item ("of the Eagle") has no stats of its own (those: Cheap Upgrades).
   local B, SK = FLT.BOE_ITEMS, FLT.BOE_SKILL
+  -- (6.16.0-beta4, user 13.12.2026 "items ... aus molten core oder zul gurub ... die sind ja nicht verfuegbar": the Bind on Equip
+  -- product of a recipe that is not in Forever - Lava Core / Bloodvine crafts - came back here as a "World drop"; raid-only BoE
+  -- drops are left out of Data/BoeItems.lua by tools/boe-items/raid_drops.lua)
   for i = 1, #(B or {}) - 1, 2 do
     local req = B[i + 1]
-    local e = add(B[i], nil, nil, L["World drop"], req > 0 and req or nil)
+    local e = not closedCraft[B[i]] and add(B[i], nil, nil, L["World drop"], req > 0 and req or nil)
     if e then
       e.world = true
       if req > 0 then e.req = req end
@@ -1207,7 +1229,7 @@ function UI.CreateGearPlanner(parent)
     specBtn.text:SetText(spec and ((GVx.DisplayName and GVx.DisplayName() or L[spec]) .. (GVx.FromPawn and GVx.FromPawn() and "  |cff8fd16a(Pawn)|r" or "")
       .. (baseSet and ("  |cff6fb2ff" .. baseSet .. "|r") or "")) or ""); specBtn:SetShown(spec ~= nil)
     pawnCb:SetShown(GVx and GVx.HasPawn and GVx.HasPawn() or false); pawnCb:SetChecked(GVx and GVx.UsePawn and GVx.UsePawn() or false)
-    nameFS:SetText(UnitName and UnitName("player") or "")
+    nameFS:SetText(plannedName()) -- first and surname (6.15.0-beta2)
     specBtn:SetWidth((specBtn.text:GetStringWidth() or 60) + 18)
     -- centre the face and the three rows together
     head:SetWidth(FACE + 8 + math.max(nameFS:GetStringWidth() or 80, who:GetStringWidth() or 100, specBtn:GetWidth()))
@@ -1280,7 +1302,7 @@ function UI.CreateGearPlanner(parent)
   FLT.SetTex(charBtn.chev, UI.ASSET_ROOT .. "chevron"); charBtn.chev:SetTexCoord(0, 0.5, 0, 1); charBtn.chev:Hide()
   charBtn:SetScript("OnClick", function() if canSwitch then strip:SetShown(not strip:IsShown()); GameTooltip:Hide() end end)
   charBtn:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(UnitName and UnitName("player") or "", 1, 0.82, 0)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(plannedName(), 1, 0.82, 0)
     if canSwitch then GameTooltip:AddLine(L["Click: plan for another of your characters."], 1, 1, 1, true) end
     GameTooltip:Show()
   end)
@@ -1304,7 +1326,7 @@ function UI.CreateGearPlanner(parent)
       local d = self.d or {}
       local cc = type(RAID_CLASS_COLORS) == "table" and RAID_CLASS_COLORS[d.class]
       GameTooltip:SetOwner(self, "ANCHOR_TOP")
-      GameTooltip:AddLine(type(d.full) == "string" and d.full:gsub("%-.*$", "") or d.name or "?", cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1)
+      GameTooltip:AddLine(FLT.ShowName(self.key, d) or "?", cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1)
       GameTooltip:AddLine(string.format(L["Level %d"], d.lv or 1) .. "  " .. ((type(LOCALIZED_CLASS_NAMES_MALE) == "table" and LOCALIZED_CLASS_NAMES_MALE[d.class]) or d.class or ""), 1, 1, 1)
       GameTooltip:AddLine(self.mine and L["The character you are playing."] or L["Click: plan for this character - gear, upgrades, Cheap Upgrades and wishlist."], 0.8, 0.8, 0.8, true)
       GameTooltip:Show()
@@ -1824,18 +1846,23 @@ function UI.CreateGearPlanner(parent)
     b:Hide(); bisSpecBtns[i] = b
   end
   local bisTitle = newText(right, "GameFontNormal", 135, GOLD)
-  -- which list: a drop-down with "Pre Raid" as the only list for now (6.2.13-beta23, user 21.11.: "verdeutlicht dass da noch mehr
-  -- kommt"; the raid list follows once wowtbc.gg has one)
+  -- which list: "Pre Raid" (6.2.13-beta23) or "T1" (6.16.0, user 14.12.2026: "natuerlich auch die T1 uebernehmen") - the lists of
+  -- Data/BisLists.lua, the same as the tooltips' choice (QoL.BIS_TIP_LISTS); bisView.list keeps the pick for this session
+  local BIS_LIST_OPTS = { { key = "preraid", label = L["Pre Raid"] }, { key = "t1", label = "T1" } }
+  local function bisListLabel() for _, o in ipairs(BIS_LIST_OPTS) do if o.key == bisView.list then return o.label end end return L["Pre Raid"] end
+  bisView.list = "preraid"
   local bisSrc = UI.GoldButton(right, L["Pre Raid"], 112, 22, nil, 11); bisSrc:SetPoint("TOPRIGHT", -32, -79)
   do local arrow = bisSrc:CreateTexture(nil, "OVERLAY"); arrow:SetSize(12, 12); arrow:SetPoint("RIGHT", -8, 0)
     FLT.SetTex(arrow, UI.ASSET_ROOT .. "chevron"); arrow:SetTexCoord(0, 0.5, 0, 1) end
   bisSrc:SetScript("OnClick", function(self)
     GameTooltip:Hide()
-    UI.OpenDropDown(self, { { key = "preraid", label = L["Pre Raid"] } }, "preraid", function() refreshList() end)
+    UI.OpenDropDown(self, BIS_LIST_OPTS, bisView.list, function(k)
+      bisView.list = k; self:SetLabel(bisListLabel()); sf:SetVerticalScroll(0); refreshList()
+    end)
   end)
   bisSrc:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT"); GameTooltip:AddLine(L["BiS List"], 1, 0.82, 0)
-    GameTooltip:AddLine(L["The best items per slot before raids (\"Pre Raid\") from wowtbc.gg's WoW Forever BiS lists, checked daily. BiS = their pick for the slot, the others are good alternatives. More lists come later."], 1, 1, 1, true)
+    GameTooltip:AddLine(L["The best items per slot from wowtbc.gg's WoW Forever BiS lists, checked daily: \"Pre Raid\" before raids, \"T1\" with the first raid tier. BiS = their pick for the slot, the others are good alternatives."], 1, 1, 1, true)
     GameTooltip:Show()
   end)
   bisSrc:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1869,10 +1896,10 @@ function UI.CreateGearPlanner(parent)
     return pvpItems[id] or nil
   end
   local function bisEntries(token, spec, ids)
-    local key = token .. ":" .. spec
+    local key = token .. ":" .. spec .. ":" .. (bisView.list or "preraid")
     if bisCache[key] then return bisCache[key] end
     local out, lists = {}, FLT.BIS_LISTS and FLT.BIS_LISTS[token] and FLT.BIS_LISTS[token][spec]
-    local data = lists and lists.preraid
+    local data = lists and lists[bisView.list or "preraid"]
     if data then
       for _, sl in ipairs(BIS_SLOTS) do
         local seen, n, picks, alts = {}, 0, {}, {}
@@ -1904,6 +1931,7 @@ function UI.CreateGearPlanner(parent)
   local function showBis(on)
     for _, b in pairs(bisClassBtns) do b:SetShown(on) end
     bisTitle:SetShown(on); bisSrc:SetShown(on); bisSlotBtn:SetShown(on)
+    if on then bisSrc:SetLabel(bisListLabel()) end
     if on then bisSlotBtn:SetLabel(bisView.slot and (SW(SLOT_NAME[bisView.slot]) or "") or L["All slots"]) end
     box:SetShown(not on); title:SetShown(not on)
     if not on then for _, b in ipairs(bisSpecBtns) do b:Hide() end clear:SetShown(search ~= ""); return nil end
@@ -2011,12 +2039,12 @@ function UI.CreateGearPlanner(parent)
     r:SetScript("OnEnter", function(self)
       local e = self.e
       if e.link then -- a bonus variant from the Cheap Upgrade Scan: its own stats
-        if H.anchorItemTooltip then H.anchorItemTooltip(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
+        if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
         if not pcall(GameTooltip.SetHyperlink, GameTooltip, e.link) then GameTooltip:AddLine(e.name or (L["Item"] .. " " .. e.id)) end
         GameTooltip:Show(); return
       end
       if H.tryShowItemTooltip and H.tryShowItemTooltip(self, { id = e.id, name = e.name, quality = e.q }) then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
       if not pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. e.id) then GameTooltip:AddLine(e.name or (L["Item"] .. " " .. e.id)) end
       GameTooltip:Show()
     end)
@@ -2084,7 +2112,7 @@ function UI.CreateGearPlanner(parent)
     r.sub._ofaNoAnchor = true
     r:SetScript("OnEnter", function(self)
       local o = self.o
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
       local ok = false
       if o.i then ok = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. o.i)
       elseif o.s and GameTooltip.SetSpellByID then ok = pcall(GameTooltip.SetSpellByID, GameTooltip, o.s) end
@@ -2126,7 +2154,7 @@ function UI.CreateGearPlanner(parent)
   local bisOpt, bisKey = {}, {}
   for _, sl in ipairs(BIS_SLOTS) do bisKey[sl[2]] = sl[1] end
   function PW.bisEnchant(token, spec, slot)
-    local t = FLT.BIS_ENCHANTS; t = t and t[token]; t = t and t[spec]; t = t and t.preraid
+    local t = FLT.BIS_ENCHANTS; t = t and t[token]; t = t and t[spec]; t = t and t[bisView.list or "preraid"]
     local p = t and t[bisKey[slot] or ""]
     if not p then return nil end
     local o = bisOpt[p]

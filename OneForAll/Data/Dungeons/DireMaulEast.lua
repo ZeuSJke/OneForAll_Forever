@@ -86,32 +86,6 @@ FLT.DUNGEON_REGISTRY["Dire Maul: East"] = {
             turnin = "Lorekeeper Lydros, inside Dire Maul",
             rewardSummary = "13,200 XP",
         },
-        {
-            level = 60,
-            id = 96076,
-            name = "In Demand - Ancient Elven Curiosities",
-            requires = 60,
-            faction = "Both",
-            pickup = "Pix Xizzix, Stranglethorn Vale (28.5, 75.9)",
-            objective = "Travel to Dire Maul to acquire a Felvine Seed from Alzzin the Wildshaper, an Ancient Memento from Prince Tortheldrin, and an Earthstone Diamond Pinky Ring from King Gordok, and bring them to Pix Xizzix in Booty Bay.",
-            turnin = "Pix Xizzix, Stranglethorn Vale",
-            rewardItems = {
-                {271994, "Undermine Satchel", 1},
-            },
-        },
-        {
-            level = 60,
-            id = 7581,
-            name = "The Prison's Bindings",
-            requires = 60,
-            faction = "Both",
-            class = "WARLOCK",
-            pickup = "Daio the Decrepit, Blasted Lands (34.1, 50.1)",
-            objective = "Travel to Dire Maul in Feralas and recover 15 Satyr Blood from the Wildspawn Satyr that inhabit the Warpwood Quarter. Return to Daio in the Tainted Scar when this is done. ",
-            turnin = "Daio the Decrepit, Blasted Lands",
-            rewardItems = {
-            },
-        },
     },
     bosses = {
         {
@@ -119,8 +93,9 @@ FLT.DUNGEON_REGISTRY["Dire Maul: East"] = {
             npcID = 14354,
             displayID = 7552,
             loot = {
-                {18316, "Obsidian Bauble", "Off Hand", 3}, -- Dungeon Journal (user 25.11.2026)
-                {18320, "Demondash Spaulders", "Shoulder, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
+                {18316, "Obsidian Bauble", "Off Hand", 3},
+                {18320, "Demondash Spaulders", "Shoulder, Mail", 3},
+                {18267, "Recipe: Runn Tum Tuber Surprise", "Recipe, Cooking", 2},
             },
         },
         {
@@ -128,11 +103,11 @@ FLT.DUNGEON_REGISTRY["Dire Maul: East"] = {
             npcID = 11490,
             displayID = 11335,
             loot = {
-                {18306, "Gloves of Shadowy Mist", "Hands, Cloth", 2},
-                {18308, "Clever Hat", "Head, Leather", 2},
                 {18313, "Helm of Awareness", "Head, Plate", 3},
-                {18319, "Fervent Helm", "Head, Mail", 3},
                 {18323, "Satyr's Bow", "Ranged, Bow", 3},
+                {18319, "Fervent Helm", "Head, Mail", 3},
+                {18308, "Clever Hat", "Head, Leather", 3},
+                {18306, "Gloves of Shadowy Mist", "Hands, Cloth", 3},
             },
         },
         {
@@ -140,11 +115,12 @@ FLT.DUNGEON_REGISTRY["Dire Maul: East"] = {
             npcID = 13280,
             displayID = 5489,
             loot = {
-                {18305, "Breakwater Legguards", "Legs, Plate", 2},
-                {18307, "Riptide Shoes", "Feet, Cloth", 2},
-                {18317, "Tempest Talisman", "Neck", 3},
                 {18322, "Waterspout Boots", "Feet, Leather", 3},
+                {18317, "Tempest Talisman", "Neck", 3},
                 {18324, "Waveslicer", "Two-Hand, Axe", 3},
+                {18305, "Breakwater Legguards", "Legs, Plate", 3},
+                {18307, "Riptide Shoes", "Feet, Cloth", 3},
+                {7091, "Pattern: Truefaith Gloves", "Recipe, Tailoring", 2},
             },
         },
         {
@@ -152,11 +128,11 @@ FLT.DUNGEON_REGISTRY["Dire Maul: East"] = {
             npcID = 14327,
             displayID = 14378,
             loot = {
-                {18354, "Pimgib's Collar", "Trinket", 3}, -- Dungeon Journal (user 25.11.2026)
-                {18301, "Lethtendris's Wand", "Ranged, Wand", 2},
-                {18302, "Band of Vigor", "Finger", 2},
-                {18311, "Quel'dorai Channeling Rod", "Two-Hand, Staff", 3},
                 {18325, "Felhide Cap", "Head, Leather", 3},
+                {18311, "Quel'dorai Channeling Rod", "Two-Hand, Staff", 3},
+                {18301, "Lethtendris's Wand", "Ranged, Wand", 3},
+                {18302, "Band of Vigor", "Finger", 3},
+                {18354, "Pimgib's Collar", "Trinket", 3},
             },
         },
         {
@@ -183,28 +159,21 @@ FLT.DUNGEON_REGISTRY["Dire Maul: East"] = {
             displayID = 16000, -- CMaNGOS classic-db creature_template (user 23.11.2026)
             description = "Summoned with a brazier from the Tier 0.5 set quests.",
             loot = {
-                {22304, "Ironweave Gloves", "Hands, Cloth", 3},
                 {22314, "Huntsman's Harpoon", "Two-Hand, Polearm", 3},
-                {22315, "Hammer of Revitalization", "Main Hand, Mace", 3},
-                {22345, "Totem of Rebirth", "Relic, Totem", 3},
-                {22401, "Libram of Hope", "Relic, Libram", 3},
                 {22472, "Boots of Ferocity", "Feet, Leather", 3},
+                {22315, "Hammer of Revitalization", "Main Hand, Mace", 3},
+                {22304, "Ironweave Gloves", "Hands, Cloth", 3},
+                {22401, "Libram of Hope", "Relic, Libram", 3},
+                {22345, "Totem of Tides", "Relic, Totem", 3},
+                {21984, "Left Piece of Lord Valthalak's Amulet", "Quest Item", 1},
+                {22046, "Right Piece of Lord Valthalak's Amulet", "Quest Item", 1},
             },
         },
     },
     trashLoot = {
-        {18289, "Barbed Thorn Necklace", "Neck", 3},
-        {18295, "Phasing Boots", "Feet, Cloth", 3},
         {18296, "Marksman Bands", "Wrist, Mail", 3},
+        {18289, "Barbed Thorn Necklace", "Neck", 3},
         {18298, "Unbridled Leggings", "Legs, Leather", 3},
-        {18338, "Wand of Arcane Potency", "Ranged, Wand", 3},
-        {18340, "Eidolon Talisman", "Neck", 3},
-        {18344, "Stonebark Gauntlets", "Hands, Leather", 3},
-        {18354, "Pimgib's Collar", "Trinket", 3},
-        {18493, "Bulky Iron Spaulders", "Shoulder, Plate", 3},
-        {18494, "Denwatcher's Shoulders", "Shoulder, Mail", 3},
-        {18496, "Heliotrope Cloak", "Back", 3},
-        {18497, "Sublime Wristguards", "Wrist, Cloth", 3},
-        {18498, "Hedgecutter", "One-Hand, Axe", 3},
+        {18295, "Phasing Boots", "Feet, Cloth", 3},
     },
 }

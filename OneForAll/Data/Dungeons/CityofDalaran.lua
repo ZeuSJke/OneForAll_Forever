@@ -99,7 +99,7 @@ FLT.DUNGEON_REGISTRY["City of Dalaran"] = {
             id = 92457,
             liveXPFallback = 9400,
             name = "Starving Arcane",
-            requires = 24,
+            requires = 30,
             faction = "Alliance",
             pickup = "Image of Archmage Modera, Alterac Mountains (14.3, 59.6)",
             objective = "Defeat 8 Seeking Remnants, 8 Saturated Remnants, and 8 Mana Echoes inside the City of Dalaran for Archmage Modera outside of Dalaran.",
@@ -116,7 +116,7 @@ FLT.DUNGEON_REGISTRY["City of Dalaran"] = {
             id = 92458,
             liveXPFallback = 9400,
             name = "Heart of Disruption",
-            requires = 24,
+            requires = 30,
             faction = "Alliance",
             pickup = "Image of Archmage Modera, Alterac Mountains (14.3, 59.6)",
             objective = "Collect the Arcane Mote for the Image of Archmage Modera near the City of Dalaran.",
@@ -134,7 +134,7 @@ FLT.DUNGEON_REGISTRY["City of Dalaran"] = {
             id = 96984,
             liveXPFallback = 9400,
             name = "Heart of Disruption",
-            requires = 24,
+            requires = 30,
             faction = "Horde",
             pickup = "Image of Archmage Modera, Alterac Mountains (14.3, 59.6)",
             objective = "Collect the Arcane Mote in the City of Dalaran for Magus Wordeen Voidglare in Tarren Mill.",
@@ -147,39 +147,25 @@ FLT.DUNGEON_REGISTRY["City of Dalaran"] = {
             },
             rewardSummary = "9,400 XP",
         },
-        {
-            level = 33,
-            id = 92432,
-            name = "An Alarming Request",
-            requires = 30,
-            faction = "Alliance",
-            pickup = "Emissary Jacques, Hillsbrad Foothills (48.3, 60.0)",
-            objective = "Report to the Image of Archmage Modera near the City of Dalaran.",
-            turnin = "Image of Archmage Modera, Alterac Mountains",
-            rewardItems = {
-            },
-        },
-        {
-            level = 33,
-            id = 92459,
-            name = "Friend of the Kirin Tor",
-            requires = 24,
-            faction = "Alliance",
-            pickup = "Image of Archmage Modera, Alterac Mountains (14.3, 59.6)",
-            objective = "Speak to Archmage Celindra in the City of Dalaran.",
-            turnin = "Archmage Celindra, Alterac Mountains",
-            rewardItems = {
-            },
-        },
     },
     bosses = {
+        {
+            name = "Atrexis the Grave Knight",
+            npcID = 247126,
+            displayID = 145787,
+            loot = {
+                {273032, "Bonebinder's Signet", "Finger", 3},
+                {273036, "Graveweave Bindings", "Wrist, Cloth", 3},
+                {273033, "Gravespike Repeater", "Ranged, Crossbow", 3},
+            },
+        },
         {
             name = "Arcane Anomaly",
             npcID = 245999,
             displayID = 129891,
             loot = {
-                {273031, "Runemender's Seal", "Finger", 3},
                 {273034, "Ephemeral Grips", "Hands, Cloth", 3},
+                {273031, "Runemender's Seal", "Finger", 3},
                 {273035, "Mana-Warped Chain Shirt", "Chest, Mail", 3},
             },
         },
@@ -189,29 +175,8 @@ FLT.DUNGEON_REGISTRY["City of Dalaran"] = {
             displayID = 129894,
             loot = {
                 {273037, "Felbough Arm", "Two-Hand, Polearm", 3},
-                {273038, "Garb of Fallen Felbark", "Chest, Leather", 3},
                 {273039, "Blightleaf Rope", "Waist, Cloth", 3},
-            },
-        },
-        {
-            name = "Mana Devourer",
-            npcID = 246008,
-            displayID = 129895,
-            loot = {
-                {273040, "Spine of the Devourer", "Two-Hand, Staff", 3},
-                {273041, "Slitherwrap Girdle", "Waist, Leather", 3},
-                {273042, "Manascale Treads", "Feet, Mail", 3},
-            },
-        },
-        {
-            name = "Arcanic Enigma",
-            npcID = 246016,
-            displayID = 129900,
-            description = "Mana elemental needed for the quest Power Overwhelming.",
-            loot = {
-                {273043, "Wand of Mana Concentration", "Ranged, Wand", 3},
-                {273044, "Violet Sorcerer's Robes", "Chest, Cloth", 3},
-                {273045, "Drape of Shifting Energy", "Back", 3},
+                {273038, "Garb of Fallen Felbark", "Chest, Leather", 3},
             },
         },
         {
@@ -226,19 +191,25 @@ FLT.DUNGEON_REGISTRY["City of Dalaran"] = {
             },
         },
         {
-            name = "Mana Wraith",
-            npcID = 246931,
-            displayID = 130220,
-            loot = {},
+            name = "Mana Devourer",
+            npcID = 246008,
+            displayID = 129895,
+            loot = {
+                {273041, "Slitherwrap Girdle", "Waist, Leather", 3},
+                {273040, "Spine of the Devourer", "Two-Hand, Staff", 3},
+                {273042, "Manascale Treads", "Feet, Mail", 3},
+            },
         },
         {
-            name = "Atrexis the Grave Knight",
-            npcID = 247126,
-            displayID = 145787,
+            name = "Arcanic Enigma",
+            aliases = {"Mana Elemental"},
+            npcID = 246016,
+            displayID = 129900,
+            description = "Mana elemental needed for the quest Power Overwhelming.",
             loot = {
-                {273032, "Bonebinder's Signet", "Finger", 3},
-                {273033, "Gravespike Repeater", "Ranged, Crossbow", 3},
-                {273036, "Graveweave Bindings", "Wrist, Cloth", 3},
+                {273045, "Drape of Shifting Energy", "Back", 3},
+                {273044, "Violet Sorcerer's Robes", "Chest, Cloth", 3},
+                {273043, "Wand of Mana Concentration", "Ranged, Wand", 3},
             },
         },
         {
@@ -247,9 +218,9 @@ FLT.DUNGEON_REGISTRY["City of Dalaran"] = {
             displayID = 130235,
             rare = true,
             loot = {
-                {273053, "Tendonscraper Dagger", "Main Hand, Dagger", 3},
-                {273054, "Cartilage Shapers", "Hands, Leather", 3},
                 {273055, "Bonepile Gaze", "Off Hand, Shield", 3},
+                {273054, "Cartilage Shapers", "Hands, Leather", 3},
+                {273053, "Tendonscraper Dagger", "Main Hand, Dagger", 3},
             },
         },
         {
@@ -257,9 +228,9 @@ FLT.DUNGEON_REGISTRY["City of Dalaran"] = {
             npcID = 246020,
             displayID = 130061,
             loot = {
+                {273052, "Ponderous Orb", "Held In Off-Hand", 3},
                 {273049, "Archmagister's Faceted Pendant", "Neck", 3},
                 {273051, "Violet Sorcerer's Mantle", "Shoulder, Cloth", 3},
-                {273052, "Ponderous Orb", "Held In Off-Hand", 3},
                 {273103, "Blueprint: Arcane Salvager", "Blueprint", 2},
             },
         },
@@ -267,17 +238,15 @@ FLT.DUNGEON_REGISTRY["City of Dalaran"] = {
     -- trash: blue bind-on-equip drops of the dungeon's enemies - Wowhead Forever, one item ID block per new dungeon
     -- (several confirmed by "Dropped by" a mob of this dungeon), 13.11.2026
     trashLoot = {
-        -- the Violet Sorcerer's Vestments pieces from the trash mobs (QuestieDB Forever: Mana Echo, Saturated Remnant, Fragmented
-        -- Sentry ...; 6.7.0-beta23, user 01.12.: "jetzt ist eine gute gelegenheit")
         {286987, "Violet Sorcerer's Sandals", "Feet, Cloth", 3},
-        {286988, "Violet Sorcerer's Leggings", "Legs, Cloth", 3},
         {286989, "Violet Sorcerer's Wraps", "Hands, Cloth", 3},
+        {286988, "Violet Sorcerer's Leggings", "Legs, Cloth", 3},
+        {286995, "Guardian's Emblem", "Neck", 3},
         {286990, "Arcane Remnant Leggings", "Legs, Leather", 3},
         {286991, "Roused Nature Footwraps", "Feet, Leather", 3},
-        {286992, "Construct's Grips", "Hands, Mail", 3}, -- Dropped by: Fragmented Sentry
+        {286992, "Construct's Grips", "Hands, Mail", 3},
         {286993, "Suffused Bindings", "Waist, Mail", 3},
         {286994, "Tattered Kirin Tor Cloak", "Back", 3},
-        {286995, "Guardian's Emblem", "Neck", 3},
         {286996, "City Guard's Tarnished Blade", "One-Hand, Sword", 3},
     },
 }

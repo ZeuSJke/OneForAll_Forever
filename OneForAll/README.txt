@@ -12,6 +12,7 @@ Commands
 /oneforall bank          Explain bank scanning
 /oneforall profdata      Show embedded profession-data status
 /oneforall portraits     Show which source each boss portrait came from
+/oneforall ranks         List the lower spell ranks found and where they are (bar slot, stance / form bar, Click Casting)
 /oneforall craft         Open/close the Crafting List
 /oneforall setup         Open the welcome setup again
 /oneforall dmap         Open the dungeon map like M does in a dungeon (for testing)
@@ -71,6 +72,236 @@ and add the file to OneForAll.toc before UI\MainFrame.lua.
 
 Changelog (newest first)
 ========================
+
+6.17.0 - Your position on the dungeon map is back
+================================================
+Dungeon position
+- Your position on the dungeon map is back (Quality of Life > World Map, on by default; on the map's cog "Show own position"): inside
+  a dungeon an arrow on its map shows where you stand and where you look, and your floor stays bright. Since Blizzard's update of
+  5 December the game no longer tells addons distances inside dungeons; OneForAll now works the position out from WHERE the game's
+  navigation marker of several flight masters appears on your screen - written new, with our own measurements.
+- Works zoomed out and with a steep camera too: markers at the screen's edge count through our own rule of where the game puts them.
+  Stand still a moment and turn the camera once around for the most exact place. The arrow walks along while you move (a few yards
+  behind, not fully smooth yet), stays bright while you stand and is pulled into the nearest room. When no position comes for a while
+  the map says so.
+- Little work for the game: it only calculates again after the camera or you moved, with 32 well-chosen flight masters per dungeon.
+- /ofa dpos shows what it sees (for bug reports); /ofa dpos log, probe and calib are test tools.
+
+Small dungeon map
+- No frame any more, only the map: the title bar (drag it to move the window, with the close button), the map's buttons and the size
+  grip show while the mouse is over it, and stay while you move over a boss or a button. Resizing at the corner lets go of the mouse.
+- "Background opacity" in its settings (cog) makes only the black area around the map see-through - 50 % by default.
+- The position arrow is bigger and glides to each new place.
+
+World map
+- The world map button menu has "See-through map while moving" with its opacity slider too.
+- See-through map while moving keeps working when you start moving with the map already open.
+- With a controller (Gamepad UI) OneForAll's quest icons show their tooltip under the map's crosshair too.
+
+Fixes and more
+- Buff reminder: no cards while you are on a flight path; the Soulstone Resurrection card uses the best Soulstone in your bags on you
+  (your target stays).
+- Quest preparation: fixed a Lua error when a step has several quest givers of your side (e.g. Zul'Farrak). Thanks to Doadin for the
+  report and the fix.
+- Info bar: the XP tooltip shows the right number of finished quests again.
+- Plugin API: api.GetLanguage() tells plugins the language OneForAll shows its texts in.
+- Data: QuestieDB (quest icons, rewards, reagent sources, pet spawns, names), BiS lists of wowtbc.gg and the client data of build
+  1.60.1.71427 (item set bonuses, two enchants) updated.
+
+6.16.1 - More recipe materials after the hotfix
+===============================================
+- Alchemy: 25 more recipes follow WoW Forever's lowered materials - the four classic flasks (Supreme Power, Distilled Wisdom, Titans,
+  Chromatic Resistance: 20 + 6 instead of 30 + 10), Major and Superior Mana Potion, Greater Arcane Elixir, Elixir of Shadow Power,
+  Greater Mageblood, Greater Cleric's, Mighty Rage Potion, Distilled Firewater and more; Elixir of Sages, Elixir of the Owl and Major
+  Mender's, Spellblasting and Frenzy Potion use a Crystal Vial instead of an Imbued Vial. Profit, Skill-Up Helper and Crafting List
+  count with them.
+
+6.16.0 - Raid maps and boss abilities, recipe materials after the hotfix, windows like the game's
+=============================================================================================
+Raids
+- Dungeons & Raids: Hyjal Summit and The Barrow Deeps have a map (Map button), drawn from the game's own minimap, with the bosses'
+  positions (approximate, from public raid logs); click a boss for its loot. Hyjal Summit's map shows the valley with the bosses.
+- The boss page of a raid has a Loot | Abilities switch: Abilities lists what the boss does in the fight (icon, name, the game's
+  description and tooltip) for Hyjal Summit, The Barrow Deeps and Onyxia's Lair. Ability data: ForeverDungeons by rakfunk_.
+- Raids: the head says just "Open" (the date ran out of it).
+
+Professions
+- The materials of 189 recipes follow WoW Forever's hotfix of 9 December (fewer bars, bolts, pearls, dyes, shards and elementals -
+  Tailoring 101, Leatherworking 35, Blacksmithing 32, Enchanting 17, Engineering 3, Alchemy 1). Profit, Skill-Up Helper and Crafting
+  List count with the new amounts.
+
+Gear
+- Gear Planner / Armory: no more suggestions from raids that are not in WoW Forever (Molten Core, Zul'Gurub, Ahn'Qiraj ...): their Bind
+  on Equip trash drops are gone from the world drop list, and items made with recipes that are not in Forever no longer come back as
+  "World drop".
+- Armory > Gear Planner > BiS List: the T1 lists (the first raid tier) of wowtbc.gg next to Pre Raid - pick the list in the drop-down
+  above the items; the enchants of each list come along. The item tooltips' BiS lines can show T1 too (Quality of Life, "BiS list").
+- Gear Value: stat weights from Geared Forever 1.5.
+- Fixed a Lua error in item tooltips right after login with gear sets that have a spec ("attempt to get length of upvalue 'pairList'").
+
+Windows and tooltips
+- The OneForAll window behaves like the game's own windows: the one you clicked last (character, bags, spellbook ... or OneForAll) is in
+  front, and it follows the mouse from the first pixel when you drag it.
+- Inside a dungeon or raid the window jumps to its bosses & loot only the first time you open it; after that it opens on the page you
+  left (again once after the next loading screen).
+- Tooltips of list rows hang above right of the mouse and move with it, like the boss loot: raid boss abilities, Armory and Gear Planner
+  lists, Characters, Crafting List, Skill-Up Helper, Profit, gathering guide, Merchant's Favor, recipes, books, run history and quest
+  rewards.
+- Auction house OFA tab: looks like the game's own Browse page - framed side list and item list, grey filter buttons with an arrow, the
+  game's input fields, column tabs with a sort arrow and thin scroll bars, your gold down left; the buy page the same way.
+
+Gamepad UI
+- With a controller connected OneForAll no longer hooks the world map's opening and closing - a small watcher of its own notices the
+  map instead. Before, opening the quest log or closing the map with the controller could block the controller's own actions (B,
+  interact) until /reload. Without a controller nothing changes.
+- A click on a book or dungeon entrance on the world map opens OneForAll over the open map instead of closing it.
+- Zone transitions, boats, zeppelins and the tram on the world map switch the map through the game's own map code.
+- Class colours: OneForAll no longer writes its notes onto the game's health bars (this could block the controller too).
+
+Other fixes
+- Quest icons: profession quests (The Art of the Armorsmith, The Origins of Smithing, The Way of the Weaponsmith, Wild Leather Vest) no
+  longer show on the map for characters without that profession.
+- Dungeon quests: "Chain starts at" stands above the quest's own giver, so the place where a chain begins comes first.
+- World map: the game's map pin is not set in combat (OneForAll's own marker then) - setting it could be blocked by the game.
+
+Data
+- Quest data (QuestieDB) and the BiS lists updated.
+
+6.15.0 - First and surname, where your gear set items are
+=========================================================
+- Names: your characters are named with first and surname (for example "Smoergi Temp") in every list of OneForAll - gold and
+  profession cooldowns on the info bar (and their "is ready" message), Armory > Characters, the head and the character picker of
+  the Gear Planner, the Gear Sets head, the Crafting List, the dungeon tracker's loot tooltip and the OFA tab in the auction
+  house - also without a guild: each character learns its surname from the game when you log in with it once.
+- Armory > Gear Sets: a small field beside each slot shows where the set's item is - worn, in your bags or in your bank. The bank
+  has a red rim (take it out before you put the set on), an item that is nowhere a red cross.
+- Gear Sets: an item of a set that you wear takes its enchant and random suffix ("of the Gorilla") from the worn one, so both are
+  valued the same.
+- Armory sets: items you wear count as owned again.
+- Loot rolls: your own roll no longer shows up twice (once with your first name, once with first and surname).
+- Dungeon tracker: in Blackrock Spire a room of the other wing (the bridge to Drakkisath) no longer ends the run and starts a new one.
+- Raids: more loot for Hyjal Summit and the Barrow Deeps.
+- Quest icons: Divine Grace no longer shows at priest trainers for races that cannot take it.
+- Trainer window, rogue poisons: the Alliance chain starts with Mathias and the Defias and Klaven's Tower.
+- Quest data updated.
+
+6.14.0 - Raids, gear sets quick add, quest preparation route
+============================================================
+New
+- Raids: Barrow Deeps, Hyjal Summit and Onyxia's Lair with the loot of every boss and its trash, the bosses' NPC IDs and types,
+  and a portrait for every boss right away (Time-Lost Battalion, a group fight, shows an hourglass). Tier tokens (Corrupted ...
+  of the Warden / Sentinel / Harbinger) have a button that opens Armory > Raid Sets > Forever T1 for their classes.
+- Gear Sets: Shift + right-click a piece of gear in your bags (also Baganator / Bagnon) - a question adds it to the gear set
+  you wear and equips it; other sets it is an upgrade for are offered with ticks. Bind on Equip items say that they bind.
+  Switch: Quality of Life > Gear Value "Shift + right-click adds to the gear set" (on by default); a quick tip on the Gear Sets page.
+- Quest preparation: the route follows the distance from you, a chain step you work on sits where its objective is done (mobs,
+  objects, places - new data from QuestieDB) and shows its progress like the quest log, 13 more breadcrumb quests (only for the
+  races and classes that can take them, the nearest giver of your faction), and the list ends at the dungeon's door.
+- /ofa ranks lists the lower spell ranks "Check low spell ranks" finds and where each one is (bar slot, stance / form bar,
+  Click Casting).
+Changed
+- Dungeon tracker quest list: quests you still have to do come first; quests ready to turn in are short and at the bottom.
+- Boss loot: the item tooltip hangs at the mouse, the rows are smaller, a boss's recipes stand only in its Recipes section (its own
+  first, the section opens by itself); dungeon lists scroll a smaller step per wheel turn.
+- Gear Sets keep the hands right: shields, held-in-off-hand items and off-hand weapons only in the off hand, main-hand and
+  two-hand weapons only in the main hand (also no two-hander together with a shield); sets that had it wrong are put right.
+- Library Books: a nearby book writes one chat line instead of the popup.
+- World map: OneForAll's turn-in "?" lies under the game's own quest marks.
+- Armory: no "Source not known yet" note on the WoW Forever sets any more.
+- Data: QuestieDB of 10.12.2026, talents of 08.12.2026.
+Fixed
+- Blackmaw Hold, "Get to the Roots of It" (Horde): its lead-in is the Horde's Beneath Nordrassil from Jediga in Azshara.
+- Minimap button collector: add-on buttons whose names start with "Minimap" are collected too.
+- Library Books: a counter text too long for the side list (German) puts the count on its own line.
+- Hunter pets: the bats' Sonic Blast (ranks 1-5) with the beasts that teach it.
+- Razorfen Kraul dungeon map: Roogug at his place in WoW Forever.
+
+6.13.0 - Search over the whole addon, dungeon tiles, tracker portraits, the game's map pin
+=========================================================================================
+New
+- Search: a magnifier in the window's head opens a search field that slides open with the cursor in it. It finds the tabs
+  and the pages of their side lists (Gear Planner, Gear Sets, History, Attunements, Camping Buffs, Merchant's Favor ...),
+  dungeons and raids, bosses and their loot, dungeon quests and keys, Library Books, the recipes of all professions and the
+  materials they use, Hunter Pets (families, abilities, tameable beasts, rare tames), every talent, the Skill-Up Helper and
+  Profit, the profession trainers, the trainer window with your class quests, flight masters, zeppelins, ships, airships
+  and the Deeprun Tram, the Quality of Life options, the sections of the Settings tab and every piece of gear of the game -
+  the five best hits, best first. A click (or Enter) jumps there; trainers and transports show on the map. A last line
+  searches the Quality of Life settings for the text. Escape or a second click on the magnifier closes it.
+- Dungeons & Raids: a button right of the search box switches the list to tiles and back (also for the raids): three tiles in
+  a row inside the level bands, each with the dungeon's picture dimmed behind its name, level, zone, quests, key and the
+  Prepare / Map buttons. The key is a key symbol with a tick or cross and a tooltip naming it.
+- Dungeon tracker: a second layout "Portraits only", the default now (also once after the update): every boss as a square
+  portrait, six in a row ("Bosses per row" 4 - 6). Gold edge = the next boss, blue = a rare, silver = optional, grey with a
+  green check = killed; upgrade, wishlist, quest and Real marks sit in the corners. Clicks and the tooltip work as in the
+  list. A button next to the "+" in the tracker's head switches between list and portraits (also Quality of Life > Dungeon
+  tracker > Layout); the settings grey out what does not belong to the layout in use.
+- Map buttons set the game's own map pin and track it (with the game's sound): it can be shared with a Shift-click, removed
+  with a Ctrl-click and shows on the minimap. It replaces a pin you set yourself; where the game allows no pin (inside
+  dungeons) OneForAll's marker is used. An icon of ours right on the pin turns faint and lets clicks through.
+- Buff reminder: a watched buff that an item in your bags gives (its "Use:" text names the buff - "Well Fed" and any buff food,
+  elixirs, scrolls) can be clicked: the card uses that item (the highest one you can use, then the one you carry most of; not
+  in combat). New column "Spec" in Watched buffs: tick one or more specs and the buff only reminds you while one of them is
+  chosen in the Gear Planner.
+Changed
+- Dungeon tracker modules: the quest list and the loot rolls have an X in their head that switches them off (the "+" brings
+  them back). The quest list names the dungeon in its head, its Share is a small symbol (grey outside a group), it starts
+  switched off (also once after the update) and hangs on the tracker's right side again for everybody, once. The folded loot
+  rolls are lower. The loot window of a boss is only as wide as its items and lists no recipes.
+- Dire Maul: North: the Gordok Tribute shows a chest, its blue items stand above the green ones.
+- Data: QuestieDB of 09.12.2026, the BiS lists of 09.12.2026, stat weights from Geared Forever 1.4, client data of build
+  1.60.1.71346 (trainer spells, item sets, profession fees ...).
+Fixed
+- Quality of Life > Dungeon tracker > Settings no longer leaves an empty tracker window on screen inside a dungeon when the
+  tracker is switched off or closed.
+
+6.12.0 - Quest preparation, quests in the dungeon tracker, tracker modules, dungeon data reworked
+=================================================================================================
+New
+- Quest preparation: a list of steps to fetch every quest of a dungeon before you enter it - where to accept each quest, the
+  chain steps before it and optional lead-ins. Open it with the Prepare symbol in the dungeon list (new column "Prepare") or
+  in a dungeon's Quests tab. It shows what you can do now, place by place: your zone first with the nearest step on top, then
+  the other zones of your continent, then the other continent. Every step has a Map button and a Target button (targets the
+  quest giver and gives it the yellow star, not in combat); a click on a step opens its quest in OneForAll. Chain steps you
+  are working on stand under "In your quest log (chain)" with a button that opens them in the quest log; steps you take
+  inside the dungeon stand last under the dungeon's name. A step that leads to several quests is listed once. Quests can be
+  taken off the list (x) and the list rebuilt. The top line shows how many of the quests are in your log; the window closes
+  when you enter a dungeon.
+- Dungeon tracker: a quest list with the quests of the dungeon you are in - your objectives, what is ready to turn in, what
+  you did not take, what is done - in the order of the bosses, with "Share" for your group. Quests you can still pick up
+  inside the dungeon carry the dungeon mark. A click opens the quest in OneForAll.
+- Dungeon tracker modules: the quest list and the loot rolls can be dragged off the tracker, dropped anywhere, or docked to
+  the left, right, top or bottom of the tracker or of each other (a gold line shows where it snaps). Both have a height grip
+  at their bottom (right-click: automatic height). The new "+" in the tracker's head shows / hides them. When the loot rolls
+  fold by themselves their head stays (module on); a click on the head folds / unfolds it.
+- Zul'Farrak has a key entry "Mallet of Zul'Farrak" (Attunements and the dungeon's key button).
+- Settings > Window: "Show after updates" next to the Noteworthy changes button (on by default). Off: the window no longer
+  opens by itself after an update; the button and /ofa news still show it.
+- /ofa tracker roll and a "Test roll" button on the test tracker: a made-up loot roll to try the loot rolls module.
+Changed
+- Dungeons: boss lists, loot (with recipes, quest items and trash loot) and the dungeon quests of all dungeons were reworked;
+  quests that lacked a giver, a turn-in place or an objective have them now. Sunken Temple: the six trolls are single bosses
+  with their points on the dungeon map.
+- Dungeon list: the Territory column is gone. Dungeon tracker: the map and quest buttons in its head, the fold handles on its
+  side and bottom line and the setting "Hide loot-roll button" are gone.
+- Professions: about 320 recipes that had no source have one now (dungeon bosses, vendors, mobs, quest rewards, world objects,
+  trainers); reputation recipes name the reputation they need.
+- Skill-Up Helper: a step no longer runs across the skill where the next rank has to be trained - it ends 5 points past the
+  rank's learn level, then the trainer step follows. The Discolored Healing Potions are only planned with "Patterns from
+  vendors" on, and the plan names the quests their teacher wants first (with the items they need).
+- "Move Blizzard windows" no longer moves the loot window (the game's Edit Mode places it).
+- Data: QuestieDB of 8 December 2026, the BiS lists of wowtbc.gg and the pet ability teachers of Petopia of 8 December 2026.
+Fixed
+- Dungeon tracker: marking a boss or rare works again with TrinketMenu installed.
+- Chat font size: switching it off puts the chat windows' old size back.
+- Blackrock Depths: the two KILL ON SIGHT quests start at the posters in Kargath; "Operation: Death to Angerforge" lists both
+  as steps.
+- Library: a book put into the bank while the bank is open counts at once. The book popup's check no longer runs when it is
+  switched off.
+- Skill-Up guide: redrawn at most once a second while you craft. Cheap Upgrade Scan: an older scan's timer can no longer stop
+  a newer scan.
+- Scroll bars of the tracker's quest list and the quest preparation only show when there is something to scroll.
+- Buff reminder: a new character starts with an empty list (it took over an old account-wide list, e.g. another class's
+  buffs). The "Watched buffs" window opens in front of OneForAll's window at the first click.
 
 6.11.0 - Gear Sets, Gear Planner search over all gear, BiS enchants, Tarnished Undermine Reals
 ==============================================================================================
@@ -509,7 +740,7 @@ Quality of Life and more
 
 6.2.16 - Hotfix: boss lists for a clean dungeon tracker
 =======================================================
-- Boss lists checked against Dungeon Journal, so the dungeon tracker finishes runs cleanly: quest and event enemies are no
+- Boss lists checked, so the dungeon tracker finishes runs cleanly: quest and event enemies are no
   longer listed as bosses (Veng and Maraudos in Maraudon, Verek, Mizzle the Crafty, the Scourge Invasion bosses, Stratholme
   Courier, Spawn of Hakkar, Zarla Ober, Zin'aka).
 - New "Optional" bosses (own row in the tracker, not needed to finish a run): summoned and quest bosses such as Theldren, Mor

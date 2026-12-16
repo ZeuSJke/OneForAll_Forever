@@ -155,6 +155,27 @@ function LR.Scan()
   return out
 end
 
+-- /ofa ranks (6.14.0-beta30, user 10.12.2026: a player is told about two spells that are not on his bars - "kann man das irgendwie
+-- pruefen?"): every lower rank found and where it is - bar slot (with the page / stance or form bar) and Click Casting
+local function slotPlace(slot)
+  if slot > 180 then return string.format(L["slot %d (gamepad bar)"], slot) end
+  if slot >= 145 then return string.format(L["slot %d (action bar %d)"], slot, 6 + math.floor((slot - 145) / 12)) end
+  if slot >= 73 then return string.format(L["slot %d (stance / form bar %d)"], slot, 1 + math.floor((slot - 73) / 12)) end
+  if slot >= 13 and slot <= 24 then return string.format(L["slot %d (action bar 1, page 2)"], slot) end
+  return string.format(L["slot %d (bar page %d)"], slot, 1 + math.floor((slot - 1) / 12))
+end
+function LR.Report()
+  local list = LR.Scan()
+  if #list == 0 then msg(L["No lower spell ranks found on your bars or in Click Casting."]); return end
+  msg(string.format(L["Lower spell ranks found: %d"], #list))
+  for _, e in ipairs(list) do
+    local where = {}
+    for _, s in ipairs(e.slots) do where[#where + 1] = slotPlace(s) end
+    if (e.clicks or 0) > 0 then where[#where + 1] = string.format(L["Click Casting (%d)"], e.clicks) end
+    msg(string.format(L["%s rank %d -> %d: %s"], e.name, e.rank, e.newRank, table.concat(where, ", ")))
+  end
+end
+
 -- put the highest rank into the slots (out of combat). Returns how many slots changed.
 local function pickup(id)
   if C_Spell and C_Spell.PickupSpell then return pcall(C_Spell.PickupSpell, id) end

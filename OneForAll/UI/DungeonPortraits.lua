@@ -86,8 +86,37 @@ local function ejDisplay(dungeon, boss)
   return found
 end
 
+-- 6.14.0-beta8 (user 10.12.2026: "wie sieht es mit den portraits aus? wann kommen die?"): the new raid bosses have no NPC ID in any
+-- source we may use, so neither a portrait nor their level can be learned. Targeting / hovering a creature whose name is such a boss's
+-- (or one of its aliases) remembers its NPC ID (OneForAllDB.bossNpcByName) and gives it to the boss - from then on everything works
+-- as for the other bosses (portrait, level, type, the tracker).
+local fillNpcIDs
+do
+  local filled
+  fillNpcIDs = function(force)
+    if filled and not force then return end
+    filled = true
+    local s = type(OneForAllDB) == "table" and OneForAllDB.bossNpcByName
+    if type(s) ~= "table" then return end
+    for _, d in ipairs(FLT.DUNGEONS or {}) do
+      for _, b in ipairs(d.bosses or {}) do
+        if not b.npcID and b.name and s[b.name] then b.npcID = s[b.name] end
+      end
+    end
+  end
+end
+FLT.FillBossNpcIDs = function() fillNpcIDs(true) end
+
 local askCreature -- below
+-- wait for the game to tell a boss's model (target / mouseover / SetCreature), then draw the portrait again
+local function waitFor(tex, npc, dungeon, boss)
+  tex._ofaNpc = npc
+  waiting[npc] = waiting[npc] or setmetatable({}, { __mode = "k" })
+  waiting[npc][tex] = { dungeon = dungeon, boss = boss }
+  askCreature(npc)
+end
 local function setBossPortrait(tex, dungeon, boss)
+  fillNpcIDs()
   if not tex then return false end
   tex:SetTexCoord(0.04, 0.96, 0.04, 0.96)
   tex._ofaNpc = nil
@@ -98,7 +127,17 @@ local function setBossPortrait(tex, dungeon, boss)
     return true
   end
   local id = boss and boss.displayID
-  if showDisplay(tex, id) then note(dungeon, boss, "data", id); return true end
+  -- 6.14.0-beta21: a model from an unproven list (displayCheck) - the one the game tells wins, and the game is asked once
+  local check = id and boss.displayCheck and npc
+  if check then
+    local seen = learned(npc, "displayID")
+    if seen and seen ~= id and showDisplay(tex, seen) then note(dungeon, boss, "seen in game", seen); return true end
+  end
+  if showDisplay(tex, id) then
+    note(dungeon, boss, "data", id)
+    if check and not learned(npc, "displayID") then waitFor(tex, npc, dungeon, boss) end
+    return true
+  end
   id = learned(npc, "displayID")
   if showDisplay(tex, id) then note(dungeon, boss, "seen in game", id); return true end
   id = ejDisplay(dungeon, boss)
@@ -107,12 +146,7 @@ local function setBossPortrait(tex, dungeon, boss)
   -- server-only display); a portrait learned in game still replaces it
   if boss and boss.fallbackIcon then FLT.SetTex(tex, boss.fallbackIcon) else FLT.SetTex(tex, UNKNOWN_PORTRAIT) end
   tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  if npc then
-    tex._ofaNpc = npc
-    waiting[npc] = waiting[npc] or setmetatable({}, { __mode = "k" })
-    waiting[npc][tex] = { dungeon = dungeon, boss = boss }
-    askCreature(npc)
-  end
+  if npc then waitFor(tex, npc, dungeon, boss) end
   note(dungeon, boss, "unknown")
   return false
 end
@@ -188,12 +222,35 @@ end
 -- Learn level and display ID of dungeon bosses when you target or mouse over
 -- them (or their nameplate appears). Updates portraits that are on screen.
 do
-  local bossNpc
+  local bossNpc, noIdByName
   local function buildBossSet()
-    bossNpc = {}
+    fillNpcIDs()
+    bossNpc, noIdByName = {}, {}
     for _, d in ipairs(FLT.DUNGEONS or {}) do
-      for _, b in ipairs(d.bosses or {}) do if b.npcID then bossNpc[b.npcID] = true end end
+      for _, b in ipairs(d.bosses or {}) do
+        if b.npcID then bossNpc[b.npcID] = true
+        elseif b.name and not b.customIcon then
+          for _, n in ipairs(b.aliases or { b.name }) do
+            noIdByName[n:lower()] = b
+            if FLT.Name then local loc = FLT.Name(n); if type(loc) == "string" then noIdByName[loc:lower()] = b end end
+          end
+          noIdByName[b.name:lower()] = b
+        end
+      end
     end
+  end
+  -- a creature named like a boss without NPC ID: that is its NPC ID
+  local function claim(unit, id)
+    local name = UnitName and UnitName(unit)
+    if type(name) ~= "string" or (FLT.IsSecret and FLT.IsSecret(name)) then return false end
+    local b = noIdByName[name:lower()]
+    if not b or b.npcID then return false end
+    if type(OneForAllDB) ~= "table" then return false end
+    OneForAllDB.bossNpcByName = OneForAllDB.bossNpcByName or {}
+    OneForAllDB.bossNpcByName[b.name] = id
+    b.npcID = id; bossNpc[id] = true
+    for k, v in pairs(noIdByName) do if v == b then noIdByName[k] = nil end end
+    return true
   end
   local probe
   local function learn(unit)
@@ -204,7 +261,7 @@ do
     id = tonumber(id)
     if kind ~= "Creature" or not id then return end
     if not bossNpc then buildBossSet() end
-    if not bossNpc[id] then return end
+    if not bossNpc[id] and not (next(noIdByName) and claim(unit, id)) then return end
     if UnitLevel then local lv = UnitLevel(unit); if not (FLT.IsSecret and FLT.IsSecret(lv)) then remember(id, "level", lv) end end
     if UnitCreatureType then
       local ok, ctype = pcall(UnitCreatureType, unit)

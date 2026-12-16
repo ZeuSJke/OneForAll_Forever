@@ -3,7 +3,7 @@
 ## Notes: All-in-one WoW Forever companion: dungeons, quests, loot, item sets and reputation rewards, Library Books, professions, talent planning, hunter pets and quality of life helpers.
 ## Author: Smoergi
 ## X-License: GPL-3.0-or-later
-## Version: 6.11.0
+## Version: 6.17.0
 ## IconTexture: Interface\AddOns\OneForAll\Assets\minimap_icon
 ## OptionalDeps: Baganator
 ## SavedVariables: OneForAllDB, ForeverCompanionDB, ForeverLibraryTrackerDB
@@ -72,6 +72,7 @@ Data\Dungeons\BarrowDeeps.lua
 Data\Dungeons\HyjalSummit.lua
 Data\Dungeons\OnyxiasLair.lua
 Data\DungeonQuestChains.lua
+Data\QuestObjectives.lua
 Data\QuestMissable.lua
 Data\DungeonEncounters.lua
 Data\DungeonWings.lua
@@ -80,6 +81,7 @@ Data\RaidAttunements.lua
 Data\AttunementGraph.lua
 Data\DungeonDropChance.lua
 Data\BossInfo.lua
+Data\BossAbilities.lua
 Data\HunterPets.lua
 Data\HunterPetSpells.lua
 Data\HunterPetTames.lua
@@ -95,9 +97,13 @@ Data\FavorCrates.lua
 Data\ProfessionTools.lua
 Data\Armory.lua
 Data\DungeonMaps.lua
+Data\DungeonMapsRaids.lua
 Data\DungeonMapExtras.lua
 Data\DungeonMapNPCs.lua
 Data\DungeonRoutes.lua
+Data\DungeonAnchors.lua
+Data\DungeonEdge.lua
+DungeonLocator.lua
 Data\DungeonLoadscreens.lua
 Data\MapLandmarks.lua
 Data\TransportTimes.lua
@@ -120,6 +126,7 @@ Data\Disenchant.lua
 Data\Enchants.lua
 DungeonData.lua
 Core.lua
+MapWatch.lua
 Characters.lua
 Reals.lua
 QoL.lua
@@ -165,7 +172,10 @@ UI\Armory.lua
 UI\AHTab.lua
 UI\QuestShare.lua
 UI\RunTracker.lua
+UI\TrackerDock.lua
 UI\LootRolls.lua
+UI\TrackerQuests.lua
+UI\QuestPrep.lua
 UI\RunHistory.lua
 UI\Attunements.lua
 TalentData.lua
@@ -176,6 +186,7 @@ UI\TrainerSpells.lua
 UI\HunterPets.lua
 UI\LowRank.lua
 UI\QoL.lua
+UI\Search.lua
 UI\MainFrame.lua
 Minimap.lua
 MinimapCollector.lua

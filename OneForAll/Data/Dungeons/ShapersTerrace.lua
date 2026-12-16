@@ -26,13 +26,14 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
                 {279904, "Crystalline Pauldrons", 3},
                 {279906, "Potent Treads", 3},
             },
-            rewardSummary = "17,650 XP · +100 Earthen Ring · +50 Orgrimmar",
+            rewardSummary = "17,650 XP · +50 Orgrimmar · +100 Earthen Ring",
         },
         {
             level = 60,
             id = 95790,
             liveXPFallback = 17650,
             name = "Digestible Research",
+            pickup = "Partially Digested Journal, inside Shaper's Terrace",
             requires = 55,
             faction = "Alliance",
             objective = "Collect 15 Partially Digested Journal Pages from the Shaper's Terrace.",
@@ -49,6 +50,7 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
             id = 95924,
             liveXPFallback = 17650,
             name = "Panic at the Digsite",
+            turnin = "Curator Thorius, Ironforge",
             requires = 55,
             faction = "Alliance",
             pickup = "Curator Thorius, Ironforge (71.5, 15.7)",
@@ -65,6 +67,7 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
             id = 95925,
             liveXPFallback = 17650,
             name = "Mapping the Way Forward",
+            turnin = "Curator Thorius, Ironforge",
             requires = 55,
             faction = "Alliance",
             pickup = "Curator Thorius, Ironforge (71.5, 15.7)",
@@ -82,6 +85,7 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
             id = 95926,
             liveXPFallback = 17650,
             name = "The Dark Crystal",
+            turnin = "Master Apothecary Faranell, Undercity",
             requires = 55,
             faction = "Horde",
             pickup = "Master Apothecary Faranell, Undercity (48.8, 69.3)",
@@ -92,7 +96,7 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
                 {279910, "Beastslayer's Trident", 3},
                 {279912, "Faintly Glowing Orb", 3},
             },
-            rewardSummary = "17,650 XP · +50 Orgrimmar · +100 Undercity",
+            rewardSummary = "17,650 XP · +100 Undercity · +50 Orgrimmar",
         },
         {
             level = 60,
@@ -109,7 +113,7 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
                 {279932, "Slime-Resistant Shroud", 3},
                 {279902, "Reinforced Muck Protectors", 3},
             },
-            rewardSummary = "17,650 XP · 90s · +50 Orgrimmar · +100 Undercity",
+            rewardSummary = "17,650 XP · 90s · +100 Undercity · +50 Orgrimmar",
         },
     },
     bosses = {
@@ -118,30 +122,9 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
             npcID = 253201,
             displayID = 142989,
             loot = {
-                {280011, "Deeproar Cord", "Waist, Cloth", 3}, -- Dungeon Journal (user 25.11.2026)
                 {280009, "Titanosaur Scale Pendant", "Neck", 3},
+                {280011, "Deeproar Cord", "Waist, Cloth", 3},
                 {280010, "Gargantuan Wristguards", "Wrist, Plate", 3},
-            },
-        },
-        {
-            name = "Ravasaur Hunters",
-            npcID = 261811, -- Tor'Rel, the one of the pair Wowhead lists drops for (Izha'Rel 253218)
-            displayID = 143039,
-            aliases = {"Izha'Rel and Tor'Rel", "Tor'Rel", "Izha'Rel"},
-            loot = {
-                {280012, "Talon of Tor'Rel", "One-Hand, Sword", 3},
-                {280013, "Frostfang Mail Vest", "Chest, Mail", 3},
-                {280014, "Raptorscale Bulwark", "Off Hand, Shield", 3},
-            },
-        },
-        {
-            name = "Thunderhoof",
-            npcID = 261812,
-            displayID = 144514,
-            loot = {
-                {280018, "Hammer of Thundering Hooves", "Two-Hand, Mace", 3},
-                {280019, "Dinofrill Casque", "Head, Mail", 3},
-                {280020, "Deep Jungle Rifle", "Ranged, Gun", 3},
             },
         },
         {
@@ -150,8 +133,18 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
             displayID = 144511,
             loot = {
                 {280015, "Venomvessel Ring", "Finger", 3},
-                {280016, "Spiderchitin Wrap", "Chest, Leather", 3},
                 {280017, "Octoclaw Chain Boots", "Feet, Mail", 3},
+                {280016, "Spiderchitin Wrap", "Chest, Leather", 3},
+            },
+        },
+        {
+            name = "Thunderhoof",
+            npcID = 261812,
+            displayID = 144514,
+            loot = {
+                {280018, "Hammer of Thundering Hooves", "Two-Hand, Mace", 3},
+                {280020, "Deep Jungle Rifle", "Ranged, Gun", 3},
+                {280019, "Dinofrill Casque", "Head, Mail", 3},
             },
         },
         {
@@ -159,9 +152,9 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
             npcID = 262127,
             displayID = 144515,
             loot = {
-                {280021, "Tooth of the Matriarch", "One-Hand, Dagger", 3},
-                {280022, "Scaleguard Scimitar", "One-Hand, Sword", 3},
                 {280045, "Regal Direhorn Drape", "Back", 3},
+                {280022, "Scaleguard Scimitar", "One-Hand, Sword", 3},
+                {280021, "Tooth of the Matriarch", "One-Hand, Dagger", 3},
             },
         },
         {
@@ -169,27 +162,8 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
             npcID = 261974,
             displayID = 143035,
             loot = {
-                {280028, "Heartflame Gauntlets", "Hands, Plate", 3},
                 {280029, "Cinderedge Crescent", "One-Hand, Axe", 3},
-            },
-        },
-        {
-            name = "King Op",
-            npcID = 261993,
-            displayID = 143129,
-            rare = true,
-            loot = {
-                {280027, "Crownroar Chestplate", "Chest, Plate", 3}, -- Dungeon Journal (user 25.11.2026)
-                {280026, "Albinofur Grips", "Hands, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
-            },
-        },
-        {
-            name = "Snowtalon",
-            npcID = 262297,
-            displayID = 143122,
-            loot = {
-                {280026, "Albinofur Grips", "Hands, Mail", 3},
-                {280027, "Crownroar Chestplate", "Chest, Plate", 3},
+                {280028, "Heartflame Gauntlets", "Hands, Plate", 3},
             },
         },
         {
@@ -202,16 +176,36 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
             },
         },
         {
+            name = "Snowtalon",
+            npcID = 262297,
+            displayID = 143122,
+            loot = {
+                {280026, "Albinofur Grips", "Hands, Mail", 3},
+                {280027, "Crownroar Chestplate", "Chest, Plate", 3},
+            },
+        },
+        {
             name = "Vitrix",
             npcID = 272561,
             displayID = 147098,
             loot = {
-                {280031, "Sparklance Wand", "Ranged, Wand", 3}, -- Dungeon Journal (user 25.11.2026)
-                {280029, "Cinderedge Crescent", "One-Hand, Axe", 3}, -- Dungeon Journal (user 25.11.2026)
-                {280028, "Heartflame Gauntlets", "Hands, Plate", 3}, -- Dungeon Journal (user 25.11.2026)
-                {280026, "Albinofur Grips", "Hands, Mail", 3},
-                {280027, "Crownroar Chestplate", "Chest, Plate", 3},
                 {280032, "Bolt's Charged Eyeball", "Trinket", 3},
+                {280026, "Albinofur Grips", "Hands, Mail", 3},
+                {280031, "Sparklance Wand", "Ranged, Wand", 3},
+                {280029, "Cinderedge Crescent", "One-Hand, Axe", 3},
+                {280027, "Crownroar Chestplate", "Chest, Plate", 3},
+                {280028, "Heartflame Gauntlets", "Hands, Plate", 3},
+            },
+        },
+        {
+            name = "Izha'Rel and Tor'Rel",
+            npcID = 253218,
+            displayID = 143039,
+            aliases = {"Izha'Rel and Tor'Rel", "Tor'Rel", "Izha'Rel", "Ravasaur Hunters"},
+            loot = {
+                {280014, "Raptorscale Bulwark", "Off Hand, Shield", 3},
+                {280013, "Frostfang Mail Vest", "Chest, Mail", 3},
+                {280012, "Talon of Tor'Rel", "One-Hand, Sword", 3},
             },
         },
         {
@@ -219,11 +213,21 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
             npcID = 261809,
             displayID = 143832,
             loot = {
-                {273128, "Maker's Spark", "Crafting Reagent", 2}, -- Dungeon Journal (user 25.11.2026)
-                {273116, "Blueprint: Arcane Forge", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
                 {280023, "Nanaya's Control Spire", "Two-Hand, Staff", 3},
-                {280024, "Legplates of Reinforced Crystal", "Legs, Plate", 3},
                 {280025, "Leggings of Curation", "Legs, Cloth", 3},
+                {273128, "Maker's Spark", "Crafting Reagent", 2},
+                {280024, "Legplates of Reinforced Crystal", "Legs, Plate", 3},
+                {273116, "Blueprint: Arcane Forge", "Blueprint", 2},
+            },
+        },
+        {
+            name = "King Op",
+            npcID = 261993,
+            displayID = 143129,
+            rare = true,
+            loot = {
+                {280027, "Crownroar Chestplate", "Chest, Plate", 3},
+                {280026, "Albinofur Grips", "Hands, Mail", 3},
             },
         },
     },
@@ -231,14 +235,15 @@ FLT.DUNGEON_REGISTRY["Shaper's Terrace"] = {
     -- (several confirmed by "Dropped by" a mob of this dungeon), 13.11.2026
     trashLoot = {
         {287037, "Shaper's Robe", "Chest, Cloth", 3},
+        {287044, "Predator's Shroud", "Back", 3},
+        {287045, "Ancient Mattock", "One-Hand, Axe", 3},
+        {252938, "Pattern: Blue Dragonscale Helm", "Recipe, Leatherworking", 4},
         {287038, "Naturopathy Footpads", "Feet, Cloth", 3},
         {287039, "Tattered Explorer's Cuffs", "Wrist, Leather", 3},
         {287040, "Dinosaur Hide Belt", "Waist, Leather", 3},
         {287041, "Time-Forgotten Bindings", "Wrist, Mail", 3},
         {287042, "Pauldrons of the Stone Guardian", "Shoulder, Plate", 3},
         {287043, "Predaceous Band", "Finger", 3},
-        {287044, "Predator's Shroud", "Back", 3},
-        {287045, "Ancient Mattock", "One-Hand, Axe", 3}, -- Dropped by: Ravasaur Juvenile
         {287046, "Pylon Poker", "Two-Hand, Staff", 3},
     },
 }

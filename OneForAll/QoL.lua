@@ -25,9 +25,11 @@ local DEFAULTS = {
   tipMousePos = "BOTTOMRIGHT", -- Tooltip at the mouse: off, bottom right preselected (user 13.11.; the list showed "Top left" before)
   mapLandmarks = true, lmDungeons = true, lmFlight = true, lmTransport = true, lmTransitions = true, -- transitions: on like all landmarks (user 01.11.) -- Map Landmarks: on with all parts (user 16.10.)
   gearValue = true, -- Gear Planner Value in item tooltips: on (user 16.10.)
+  gearSetQuick = true, -- Shift + right-click on gear in the bags adds it to the worn set and equips it (6.14.0-beta3): on (user 09.12.2026: "ja mit option, standardmaessig an")
   gearSetSpec = true, -- equipping a gear set picks its spec for the Gear Value (6.11.0-beta21): on (user 07.12.2026: "standardmaessig an")
   bisTip = true, -- the BiS lists in item tooltips (6.7.0-beta24): on (user 01.12.2026: "standardmaessig eingeschaltet")
   bisTipList = "preraid", -- which BiS list the tooltips show (6.7.0-beta27, user 01.12.: "Standard liste Pre-Raid")
+  dungeonPos = true, -- your position on the dungeon maps (6.4.0-beta7; on by default, user 28.11.2026 14:51)
   miniDungeonMap = true, -- M in a dungeon opens only the map in a small window (6.4.0-beta10; on by default, user 28.11.2026 14:51)
   dungeonPath = false, -- the way through the dungeon on the dungeon maps (6.6.0-beta5; off by default since beta9, user 30.11.2026 17:07: "wir lassen
   -- die routen erstmal standardmaessig aus")
@@ -155,7 +157,7 @@ QoL.JUNK_KEY_OPTIONS = { { key = "alt-right", label = N"Alt + right-click" }, { 
 -- auction prices (6.4.0-beta1, user 27.11.: "ein Schalter in QOL Auto/TSM/Auctionator"), see SkillUp.lua SU.AHPriceSrc
 -- the BiS list the item tooltips show (6.7.0-beta27, user 01.12.: "ein drop down, wo momentan nur die pre-raid liste drin ist. spaeter kommt
 -- ja noch mehr"); a key of Data/BisLists.lua's lists
-QoL.BIS_TIP_LISTS = { { key = "preraid", label = N"Pre Raid" } }
+QoL.BIS_TIP_LISTS = { { key = "preraid", label = N"Pre Raid" }, { key = "t1", label = "T1" } } -- T1 since 6.16.0 (user 14.12.2026)
 QoL.AH_SOURCE_OPTIONS = { { key = "auto", label = N"Auto (the fresher price)" }, { key = "tsm", label = "TSM" },
   { key = "auctionator", label = "Auctionator" } }
 QoL.GV_MODE_OPTIONS = { { key = "overall", label = N"Whole gear" }, { key = "item", label = N"Item against item" },
@@ -993,7 +995,9 @@ do
     end
     if type(c[field]) ~= "table" then
       local d, copy = db(), {}
-      for k, v in pairs(d and d[field] or {}) do copy[k] = v end
+      -- (only a character from before 6.2.13 takes the old account list over; a new character - c.fresh, Core.lua - starts empty:
+      -- 6.12.0, user 08.12.2026: his new paladin showed his priest's buffs)
+      if not c.fresh then for k, v in pairs(d and d[field] or {}) do copy[k] = v end end
       c[field] = copy
     end
     return c[field]
@@ -1017,6 +1021,28 @@ do
     local m = tonumber(buffWhere()[name])
     return (m and m > 0 and m < 15) and m or 15
   end
+  -- For which specs a buff reminds (6.13.0-beta2 / beta3, user 08.12.2026: "eine spalte spec ... standardmaessig auf all ... dann gilt
+  -- der buff reminder nur wenn man diesen spec im gearplanner ausgewaehlt hat", "dropdown mit multi auswahl"):
+  -- OneForAllCharDB.buffSpecs[key] = mask of the class's specs (bit 2^(i-1) = spec i of the Gear Planner's list), no entry = every
+  -- spec. The spec in use: the one picked there, else (active spec, an own weight profile, a Pawn scale) the one your talents make.
+  local function buffSpecs() return charList("buffSpecs") end
+  local function specNow()
+    local GV = FLT.GearValue
+    if not (GV and GV.Specs) then return nil end
+    local ok, _, pick, auto = pcall(GV.Specs)
+    if not ok then return nil end
+    return type(pick) == "number" and pick or auto
+  end
+  function QoL.BuffSpecs(name) local m = tonumber(buffSpecs()[name]); return m and m > 0 and m or nil end
+  -- mask nil / 0 / every spec of the class = every spec (no entry)
+  function QoL.SetBuffSpecs(name, mask, count)
+    if not buffList()[name] then return end
+    mask = tonumber(mask)
+    if mask and (mask <= 0 or (count and mask >= 2 ^ count - 1)) then mask = nil end
+    buffSpecs()[name] = mask
+    checkBuffs()
+  end
+  function QoL.BuffSpecChanged() if QoL.Get("buffReminder") and next(buffSpecs()) then checkBuffs() end end
   -- weapon enchants (6.0.3, user 01.11.: oils, sharpening stones, poisons): key "<item name>@mh" / "@oh"
   local SLOTS = { mh = 16, oh = 17 }
   local SLOT_LABEL = { mh = N"main hand", oh = N"off hand" } -- shown with L[...]
@@ -1404,6 +1430,99 @@ do
     layoutCard(c)
     return c
   end
+  -- 6.13.0-beta1 (user 08.12.2026: "dass dieser well fed buff angeklickt werden kann und dann isst man buff-food aus der tasche ...
+  -- es gibt verschiedene buff-food"): a watched buff that is no spell of yours and no weapon item, but that an item in your bags
+  -- GIVES - its "Use:" text names the buff (any food that makes you "well fed"). The card's click uses that item. Of several the
+  -- one with the highest required level you can use, then the one you carry most of. Found per buff and kept until the bags change.
+  local buffItems = {} -- buff name -> { id, name } or false
+  local function useText(bag, slot, id)
+    local out
+    if C_TooltipInfo and C_TooltipInfo.GetBagItem then -- the item's own tooltip lines
+      local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
+      if ok and type(data) == "table" and type(data.lines) == "table" then
+        for _, l in ipairs(data.lines) do
+          if type(l.leftText) == "string" and not FLT.IsSecret(l.leftText) then out = (out or "") .. " " .. l.leftText end
+        end
+      end
+    end
+    if out then return out end
+    local itemSpell = C_Item and C_Item.GetItemSpell or GetItemSpell
+    if not itemSpell then return "" end
+    local _, spellID = itemSpell(id) -- (name, spell ID)
+    if not spellID then return "" end -- nothing to use
+    local desc = (C_Spell and C_Spell.GetSpellDescription or GetSpellDescription)
+    local ok, text = pcall(function() return desc and desc(spellID) end)
+    if ok and type(text) == "string" and text ~= "" then return text end
+    return nil -- not loaded yet: ask again later
+  end
+  -- buffs given by an item whose use text does not name the buff (6.17.0-beta27, Discord tamorand 13.12.2026: the Soulstone card's
+  -- click did nothing - it tried to cast the buff). Buff spell ID -> items, best first; used on yourself (target = true)
+  local ITEM_BUFFS = {
+    [20707] = { 16896, 16895, 16893, 16892, 5232 }, -- Soulstone Resurrection: Major, Greater, (plain), Lesser, Minor Soulstone
+  }
+  local function namedItemBuff(buff)
+    for spellID, items in pairs(ITEM_BUFFS) do
+      local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(spellID)
+      local name = (type(info) == "table" and info.name) or (GetSpellInfo and GetSpellInfo(spellID))
+      if name and name:lower() == buff:lower() then
+        for _, id in ipairs(items) do
+          if QoL.Count(id) > 0 then
+            local info2 = C_Item and C_Item.GetItemInfo or GetItemInfo
+            return { id = id, name = (info2 and info2(id)) or ("item:" .. id), target = true }
+          end
+        end
+        return false
+      end
+    end
+  end
+  local function buffItem(buff)
+    if buffItems[buff] ~= nil then return buffItems[buff] or nil end
+    local named = namedItemBuff(buff)
+    if named ~= nil then return named or nil end -- (not cached: the bags decide each time, and the check is a few lookups)
+    local numSlots = C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
+    local itemID = C_Container and C_Container.GetContainerItemID or GetContainerItemID
+    local info = C_Item and C_Item.GetItemInfo or GetItemInfo
+    if not (numSlots and itemID and info) then return nil end
+    local low, level = buff:lower(), UnitLevel and UnitLevel("player") or 60
+    local seen, best, complete = {}, nil, true
+    for bag = 0, 4 do
+      for slot = 1, numSlots(bag) or 0 do
+        local id = itemID(bag, slot)
+        if id and not seen[id] then
+          seen[id] = true
+          local text = useText(bag, slot, id)
+          if text == nil then complete = false
+          elseif text:lower():find(low, 1, true) then
+            local name, _, _, _, minLevel = info(id)
+            if not name then complete = false
+            elseif (minLevel or 0) <= level then
+              local n = QoL.Count(id)
+              if not best or (minLevel or 0) > best.lvl or ((minLevel or 0) == best.lvl and n > best.n) then
+                best = { id = id, name = name, lvl = minLevel or 0, n = n }
+              end
+            end
+          end
+        end
+      end
+    end
+    if complete or best then buffItems[buff] = best or false end -- (an item not loaded yet and nothing found: look again next time)
+    return best
+  end
+  QoL._buffItem = buffItem -- tests
+  -- a spell of yours (in your spellbook)? Then the card casts it, whatever your bags hold.
+  local function knownSpell(name)
+    local ok, known = pcall(function()
+      local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
+      return (type(info) == "table" and info.name) or (GetSpellInfo and GetSpellInfo(name))
+    end)
+    return ok and known and true or false
+  end
+  -- the bags changed: look again (and set the cast buttons anew when cards are up)
+  function QoL.BuffBags()
+    if next(buffItems) == nil then return end
+    wipe(buffItems)
+    if syncBuffButton and holder and holder:IsShown() then syncBuffButton() end
+  end
   -- the cast buttons: made, set, placed and shown / hidden only out of combat. Placed on UIParent at the icon's
   -- spot, NOT anchored to the card: a frame that a protected button hangs on becomes protected itself, and then the
   -- cards could not be hidden in combat (beta20 ADDON_ACTION_BLOCKED; beta18: no anchoring to textures either).
@@ -1423,7 +1542,9 @@ do
         sb:SetScript("OnEnter", function(self)
           local it = self:GetAttribute("item")
           GameTooltip:SetOwner(self, "ANCHOR_TOP")
-          GameTooltip:AddLine(it and string.format(self:GetAttribute("target-slot") == 17 and L["Click: use %s on your off hand"] or L["Click: use %s on your main hand"], it) or string.format(L["Click: cast %s"], self:GetAttribute("spell") or ""), 1, 0.82, 0)
+          local slot = self:GetAttribute("target-slot")
+          GameTooltip:AddLine(it and string.format(slot == 17 and L["Click: use %s on your off hand"] or slot and L["Click: use %s on your main hand"] or L["Click: use %s"], self.itemName or it)
+            or string.format(L["Click: cast %s"], self:GetAttribute("spell") or ""), 1, 0.82, 0)
           GameTooltip:Show()
         end)
         sb:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1437,8 +1558,14 @@ do
           local item, slot = weapon(c.spell)
           if item then -- use the item on that weapon (the game's own "target-slot")
             sb:SetAttribute("type", "item"); sb:SetAttribute("item", item); sb:SetAttribute("target-slot", slot); sb:SetAttribute("spell", nil)
-            sb:SetAttribute("unit", nil)
+            sb:SetAttribute("unit", nil); sb.itemName = nil
+          elseif not knownSpell(c.spell) and buffItem(c.spell) then -- an item in your bags gives this buff (buff food): use it
+            local it = buffItem(c.spell)
+            sb:SetAttribute("type", "item"); sb:SetAttribute("item", "item:" .. it.id); sb:SetAttribute("target-slot", nil); sb:SetAttribute("spell", nil)
+            -- an item used on someone (Soulstone): on yourself, your target stays (6.17.0-beta27)
+            sb:SetAttribute("unit", it.target and "player" or nil); sb.itemName = it.name
           else
+            sb.itemName = nil
             -- always on yourself (6.2.2, user 09.11.: with a friendly target the buff went on the target)
             sb:SetAttribute("type", "spell"); sb:SetAttribute("spell", c.spell); sb:SetAttribute("item", nil); sb:SetAttribute("target-slot", nil)
             sb:SetAttribute("unit", "player")
@@ -1502,6 +1629,7 @@ do
           list[cur], list[key] = list[key], nil
           ids[key] = nil
           local wh = buffWhere(); wh[cur], wh[key] = wh[key], nil
+          local bs = buffSpecs(); bs[cur], bs[key] = bs[key], nil
           if d and d.buffIcons and d.buffIcons[key] then d.buffIcons[cur], d.buffIcons[key] = d.buffIcons[key], nil end
           key = cur
         end
@@ -1574,6 +1702,15 @@ do
       for i = #due, 1, -1 do
         if math.floor(QoL.BuffWhere(due[i]) / here) % 2 == 0 then table.remove(due, i) end
       end
+      -- for another spec than the one in use (buffSpec): no card
+      local bs = buffSpecs()
+      if next(bs) then
+        local sp = specNow()
+        for i = #due, 1, -1 do
+          local want = tonumber(bs[due[i]])
+          if want and want > 0 and sp and math.floor(want / 2 ^ (sp - 1)) % 2 == 0 then table.remove(due, i) end
+        end
+      end
       -- two watched buffs of one family both due: one card (familyPick)
       for i = #due, 1, -1 do
         local e = family(due[i])
@@ -1606,7 +1743,10 @@ do
     end
     -- dead or a ghost (user 07.11.): no cards, nothing can be cast; UNIT_AURA after the resurrection checks again
     local dead = not test and UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")
-    if #due == 0 or dead or (not test and QoL.Get("buffSleepCities") and inCapital()) then
+    -- on a flight path (6.17.0-beta27, Discord svish 14.12.2026 "Sleep during flight"): nothing can be cast there - no cards;
+    -- PLAYER_CONTROL_GAINED after landing checks again
+    local flying = not test and UnitOnTaxi and UnitOnTaxi("player")
+    if #due == 0 or dead or flying or (not test and QoL.Get("buffSleepCities") and inCapital()) then
       if holder then holder:Hide() end
     else
       if not holder then makeHolder() end
@@ -1671,8 +1811,8 @@ do
     checkBuffs()
     return name
   end
-  function QoL.RemoveBuffReminder(name) buffList()[name] = nil; buffIDs()[name] = nil; buffWhere()[name] = nil; buffSeen[name] = nil; checkBuffs() end
-  function QoL.ClearBuffReminders() wipe(buffList()); wipe(buffIDs()); wipe(buffWhere()); wipe(buffSeen); checkBuffs() end
+  function QoL.RemoveBuffReminder(name) buffList()[name] = nil; buffIDs()[name] = nil; buffWhere()[name] = nil; buffSpecs()[name] = nil; buffSeen[name] = nil; checkBuffs() end
+  function QoL.ClearBuffReminders() wipe(buffList()); wipe(buffIDs()); wipe(buffWhere()); wipe(buffSpecs()); wipe(buffSeen); checkBuffs() end
   -- a place (1 / 2 / 4 / 8) on or off for a watched buff; false when it would be the last one (one place always stays)
   function QoL.SetBuffWhere(name, bit, on)
     if not buffList()[name] then return false end
@@ -1945,16 +2085,29 @@ local function applyCamera(on)
   end
 end
 
+-- The game keeps a chat window's font size for good, so "off" has to put the old one back (6.12.0-beta11, Discord samwise126 04.12.2026:
+-- the chat stayed at our size after switching it off): the sizes found at the first change are remembered per character
+-- (OneForAllCharDB.chatFontOrig) and restored when the option goes off. Who had it on before this version gets back what the game
+-- holds now (our size) - the chat tab's own "Font Size" menu sets it then.
 local function applyChatFont(size)
-  size = tonumber(size)
-  if not size or size <= 0 then return end
+  size = tonumber(size); if size and size <= 0 then size = nil end
+  local c = type(OneForAllCharDB) == "table" and OneForAllCharDB or nil
+  local orig = c and c.chatFontOrig
+  if not size and not orig then return end
+  if size and c and not orig then orig = {}; c.chatFontOrig = orig end
   for i = 1, tonumber(NUM_CHAT_WINDOWS) or 10 do
     local cf = _G["ChatFrame" .. i]
     if type(cf) == "table" then
-      if FCF_SetChatWindowFontSize then pcall(FCF_SetChatWindowFontSize, nil, cf, size)
-      else local f, _, fl = cf:GetFont(); if f then cf:SetFont(f, size, fl) end end
+      local f, cur, fl = cf:GetFont()
+      if size and orig and not orig[i] and cur then orig[i] = math.floor(cur + 0.5) end
+      local to = size or (orig and orig[i])
+      if to then
+        if FCF_SetChatWindowFontSize then pcall(FCF_SetChatWindowFontSize, nil, cf, to)
+        elseif f then cf:SetFont(f, to, fl) end
+      end
     end
   end
+  if not size and c then c.chatFontOrig = nil end
 end
 
 -- Game settings (CVars) shown as switches; they stay in sync with the game menu.
@@ -1985,22 +2138,29 @@ end
 -- ---------------------------------------------------------------------------
 -- "Brighter colors" (5.6.8, user 22.10.): the client's health bar art is dark, desaturated and tinted it makes
 -- the class colors dull; a plain bar instead, the original art is put back when it is switched off
+-- 6.16.0-beta1 (Discord oftiel 11.12.2026, Gamepad UI: 91x SetPreferredGamepadInteractTarget() blocked in one session, on every
+-- target change): what we remember about the game's bars lives in OUR tables (weak keys), never as fields on Blizzard's frames -
+-- a field written onto them taints them
+-- (on FLT, not a new local: QoL.lua is at Lua's limit of 200 locals)
+FLT._barMem = { tex = setmetatable({}, { __mode = "k" }),    -- [texture] = { atlas, file }
+                 on = setmetatable({}, { __mode = "k" }),     -- [bar] = true
+                 color = setmetatable({}, { __mode = "k" }) } -- [bar] = { r, g, b }
 local function plainBar(tex, on)
   if on then
-    if not tex.ofaOrigTex then tex.ofaOrigTex = { tex.GetAtlas and tex:GetAtlas(), tex:GetTexture() } end
+    if not FLT._barMem.tex[tex] then FLT._barMem.tex[tex] = { tex.GetAtlas and tex:GetAtlas(), tex:GetTexture() } end
     tex:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
-  elseif tex.ofaOrigTex then
-    local o = tex.ofaOrigTex; tex.ofaOrigTex = nil
+  elseif FLT._barMem.tex[tex] then
+    local o = FLT._barMem.tex[tex]; FLT._barMem.tex[tex] = nil
     if o[1] and tex.SetAtlas then tex:SetAtlas(o[1]) elseif o[2] then tex:SetTexture(o[2]) end
   end
 end
 local function restoreBar(bar)
-  if not bar.ofaColored then return end
-  bar.ofaColored = nil
+  if not FLT._barMem.on[bar] then return end
+  FLT._barMem.on[bar] = nil
   local tex = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
   if tex and tex.SetDesaturated then tex:SetDesaturated(false) end
   if tex then plainBar(tex, false) end
-  local o = bar.ofaOrigColor
+  local o = FLT._barMem.color[bar]
   if o then bar:SetStatusBarColor(o[1], o[2], o[3]) end
 end
 local function colorBar(bar, unit)
@@ -2018,11 +2178,11 @@ local function colorBar(bar, unit)
   if FLT.IsSecret(cls) then restoreBar(bar); return end
   local c = cls and (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS or {})[cls]
   if not c then restoreBar(bar); return end
-  if not bar.ofaColored and bar.GetStatusBarColor then
+  if not FLT._barMem.on[bar] and bar.GetStatusBarColor then
     local r, g, b = bar:GetStatusBarColor()
-    bar.ofaOrigColor = { r or 1, g or 1, b or 1 }
+    FLT._barMem.color[bar] = { r or 1, g or 1, b or 1 }
   end
-  bar.ofaColored = true
+  FLT._barMem.on[bar] = true
   local tex = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
   if tex then plainBar(tex, QoL.Get("classBright") and true or false) end
   if tex and tex.SetDesaturated then tex:SetDesaturated(true) end
@@ -2052,7 +2212,9 @@ end
 local MOVABLE = {
   "CharacterFrame", "SpellBookFrame", "QuestLogFrame", "FriendsFrame", "GossipFrame", "QuestFrame",
   "MerchantFrame", "MailFrame", "OpenMailFrame", "BankFrame", "TradeFrame", "TaxiFrame", "PetStableFrame",
-  "DressUpFrame", "ItemTextFrame", "TabardFrame", "GuildRegistrarFrame", "PetitionFrame", "LootFrame",
+  "DressUpFrame", "ItemTextFrame", "TabardFrame", "GuildRegistrarFrame", "PetitionFrame",
+  -- (the loot window "LootFrame" was in here up to 6.11.0; out since 6.12.0-beta11: the game's Edit Mode places it ("Loot Window"),
+  -- and our saved place nailed it to one spot - Discord daperdude 08.12.2026)
   "ClassTrainerFrame", "TradeSkillFrame", "CraftFrame", "PlayerTalentFrame", "TalentFrame", "InspectFrame",
   "AuctionFrame", "AuctionHouseFrame", "MacroFrame", "KeyBindingFrame", "GuildFrame", "CommunitiesFrame",
   "ContainerFrameCombinedBags", -- the "Combined Backpack" (user 27.10.)
@@ -2127,8 +2289,6 @@ local function applyPos(f, name)
   -- the full screen map has its own place (6.2.13-beta15, Discord kritch 21.11.: "if you move the quest map it changes the
   -- alignment of the fullscreen map") - the saved place is only for the small map
   if f.IsMaximized and f:IsMaximized() then return end
-  -- "Open loot window at mouse" (6.2.6, Discord 0xveri 12.11.): the game puts the loot window at the cursor - leave it there
-  if name == "LootFrame" and GetCVar and GetCVar("lootUnderMouse") == "1" then return end
   if not p or not QoL.Get("moveWindows") then return end
   if inCombat() and f:IsProtected() then return end
   local x, y = QoL.OnScreen(f, p[1], p[2])
@@ -2305,6 +2465,8 @@ end
 local function setupMovable()
   if not QoL.Get("moveWindows") and not QoL.Get("resizeWindows") then return end
   for _, name in ipairs(MOVABLE) do makeMovable(name) end
+  positions().LootFrame = nil -- no longer ours (6.12.0-beta11): the place and size saved for the loot window are dropped
+  local sc = db() and db().windowScale; if sc then sc.LootFrame = nil end
   -- the game lines up its windows (UIParent panels) again whenever one opens: our places again after that
   if type(UpdateUIPanelPositions) == "function" and not QoL._panelHook then
     QoL._panelHook = true
@@ -4142,6 +4304,7 @@ local EVENTS = {
 for _, e in ipairs(EVENTS) do pcall(ev.RegisterEvent, ev, e) end
 if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_AURA", "player") else pcall(ev.RegisterEvent, ev, "UNIT_AURA") end
 pcall(ev.RegisterEvent, ev, "MINIMAP_UPDATE_TRACKING") -- Find Herbs / Minerals in the buff reminder (6.2.2)
+pcall(ev.RegisterEvent, ev, "PLAYER_CONTROL_LOST"); pcall(ev.RegisterEvent, ev, "PLAYER_CONTROL_GAINED") -- buff reminder: flight paths (6.17.0-beta27)
 -- buff reminder: weapon enchants are no aura (user 05.11.: Flametongue clicked off gave no card until another buff
 -- changed) - the weapon enchant / inventory events check too (debounced)
 pcall(ev.RegisterEvent, ev, "WEAPON_ENCHANT_CHANGED")
@@ -4226,13 +4389,15 @@ local function onEventSafe(_, event, ...)
     if SPK.pending then applySparkles() end; if QoL.Get("buffReminder") then checkBuffs() end
     if movablePending then local l = movablePending; movablePending = nil; for name in pairs(l) do makeMovable(name) end end
   elseif event == "PLAYER_REGEN_DISABLED" then QoL.BuffCombatStart()
+  elseif event == "PLAYER_CONTROL_LOST" or event == "PLAYER_CONTROL_GAINED" then
+    if QoL.Get("buffReminder") then C_Timer.After(0.5, checkBuffs) end -- a flight path starts / ends (UnitOnTaxi is set a moment later)
   elseif event == "ZONE_CHANGED_NEW_AREA" then if QoL.Get("buffReminder") and QoL.Get("buffSleepCities") then checkBuffs() end
   elseif event == "CHAT_MSG_LOOT" then lootMessage(...)
   elseif event == "CHAT_MSG_MONEY" then moneyMessage()
   elseif event == "CHAT_MSG_SKILL" then QoL.SkillMessage(...)
   elseif event == "PLAYER_MONEY" then moneyChanged()
   elseif event == "UPDATE_INVENTORY_DURABILITY" then checkDurability()
-  elseif event == "BAG_UPDATE_DELAYED" then updateBagSlots(); bagsChanged()
+  elseif event == "BAG_UPDATE_DELAYED" then updateBagSlots(); bagsChanged(); if QoL.BuffBags then QoL.BuffBags() end
   elseif event == "QUEST_LOG_UPDATE" or event == "PLAYER_XP_UPDATE" or event == "PLAYER_LEVEL_UP" or event == "QUEST_WATCH_LIST_CHANGED" then
     -- QUEST_LOG_UPDATE fires very often; read the quest log at most twice a second
     if QoL.Get("questXP") and not xpPending then

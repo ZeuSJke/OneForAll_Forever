@@ -224,6 +224,7 @@ function SU.Acquire(prof, r, p, opts, fac)
     -- Discolored Healing Potions, which only the Odd Child / Apothecary Renferrel teach): a Forever recipe is planned
     -- only when we know who teaches it (Data/ProfessionFees.lua teach) or a trainer offered it to you (its fee is seen)
     if not fee and (r.s < 1000000 or not SU.RecipeTrainers(prof, r.s)) then return nil end
+    if opts.vendor ~= true and SU.RecipeSpecial(prof, r.s) then return nil end -- (a trip and quests, like a pattern from a vendor)
     return fee or 0, "trainer", fee == nil
   end
   if r.fav then return nil end -- Merchant's Favor: paid with Favor, not planned
@@ -238,6 +239,7 @@ function SU.Acquire(prof, r, p, opts, fac)
   return nil
 end
 
+SU.TRAIN_SLACK = 5 -- a step that leads up to a rank's training goes this many points past the rank's learn level (see SU.Build)
 -- Ranks: { name, spell, cap, copper, req, level }
 function SU.Ranks(prof) local f = FLT.PROFESSION_FEES and FLT.PROFESSION_FEES[prof]; return f and f.ranks or {} end
 local function capFor(prof, p)
@@ -604,6 +606,27 @@ function SU.Build(prof, segs, ctx)
     end
     rows[#rows + 1] = g
   end
+  -- a step ends where a rank has to be trained (6.12.0-beta17, user 08.12.2026 + Discord a.cid 07.12.: "craft from 220 to 230", and
+  -- only then "go to a trainer" - but without the next rank the skill stops at 225): the plan trains a rank at t.at, so a step that
+  -- runs across that point is cut and the training comes between its two halves. The cut sits SU.TRAIN_SLACK points past t.at
+  -- (beta18, user 08.12.2026 16:00: "man kann ja auch pech haben und nur auf 49 kommen ... 50 + puffer"): the planned crafts of
+  -- the first half then reach the rank's learn level even with bad luck - never past the end of the rank before (cap - 75)
+  do
+    local cut = {}
+    for _, g in ipairs(rows) do
+      if not g.toolStep then
+        for _, t in ipairs(ctx.trainings or {}) do
+          local at = math.min(t.at + SU.TRAIN_SLACK, math.max(t.at, t.cap - 75))
+          if g.a < t.at and at < g.b then
+            cut[#cut + 1] = { r = g.r, a = g.a, b = at, a0 = g.a0 }
+            g = { r = g.r, a = at, b = g.b }
+          end
+        end
+      end
+      cut[#cut + 1] = g
+    end
+    rows = cut
+  end
   local steps, totalV = {}, 0
   for _, g in ipairs(rows) do
     local e, v = 0, 0
@@ -616,7 +639,7 @@ function SU.Build(prof, segs, ctx)
   local pool, mats, shop = {}, {}, {}
   local function avail(id) if pool[id] == nil then pool[id] = SU.HaveMat(id) end return pool[id] end
   local plan = { prof = prof, from = ctx.from, to = ctx.to, steps = {}, shop = shop, mats = mats, cost = 0, recipeCost = 0,
-    trainCost = 0, resale = 0, expected = 0, safe = 0, guessed = false, feeUnknown = false, learned = {}, choices = {} }
+    trainCost = 0, resale = 0, expected = 0, safe = 0, guessed = false, feeUnknown = false, learned = {}, choices = {}, questsNoted = {} }
   local learned = plan.learned -- recipes learned on the way (once)
   local tools = {} -- tool items the plan already has (owned or made / bought once)
   local ensureTool
@@ -706,6 +729,20 @@ function SU.Build(prof, segs, ctx)
       if ctx.feeUnknown[r] then plan.feeUnknown = true end
       plan.recipeCost = plan.recipeCost + (ctx.acqC[r] or 0); plan.cost = plan.cost + (ctx.acqC[r] or 0)
       step.cost = step.cost + (ctx.acqC[r] or 0)
+    end
+    -- the quests a special teacher wants first, once per plan: named in the step, their buyable items on the shopping list (beta20)
+    if step.learn == "trainer" then
+      local grp = SU.RecipeSpecial(prof, r.s)
+      if grp and not plan.questsNoted[grp] then
+        plan.questsNoted[grp] = true
+        local qs = SU.SpecialQuests(prof, r.s, ctx.fac)
+        if #qs > 0 then
+          step.quests = qs
+          local holder = { use = {} } -- (not the step's own materials: the guide counts those against the crafts)
+          for _, q in ipairs(qs) do for _, m in ipairs(q[3] or {}) do need(m[1], m[2], step, 0, holder) end end
+          step.questUse = holder.use
+        end
+      end
     end
     ensureTool(r, step, 0)
     for _, g in ipairs(r.r or {}) do need(g[1], g[2] * safe, step, 0) end
@@ -823,6 +860,31 @@ function SU.RecipeVendors(r)
 end
 -- the trainers of my faction who teach a recipe (Data/ProfessionFees.lua teach groups, 6.2.6-beta25); nil = no data
 local teachIdx = {}
+-- a recipe only special NPCs teach, after their quests (Data/ProfessionFees.lua teach group with special = true: the Discolored
+-- Healing Potions of the Odd Child / Apothecary Renferrel). 6.12.0-beta19 (user 08.12.2026: sent to Silverpine with "Patterns
+-- from vendors" off, and the NPC taught nothing before his quest): planned only with that switch on, and the step says so
+local specialIdx = {}
+function SU.RecipeSpecial(prof, spell)
+  if not prof then return false end -- (the guide's tooltip asks without a profession)
+  local idx = specialIdx[prof]
+  if not idx then
+    idx = {}
+    local f = FLT.PROFESSION_FEES and FLT.PROFESSION_FEES[prof]
+    for _, g in ipairs(f and f.teach or {}) do if g.special then for _, s in ipairs(g[2]) do idx[s] = g end end end
+    specialIdx[prof] = idx
+  end
+  return idx[spell] or false
+end
+-- the quests such an NPC wants first that this character has not done yet: { { questID, name, { { item, n } ... } } ... } in
+-- order (beta20, user 08.12.2026: "dafuer auch materialien braucht z.B. murloc augen ... mit einberechnen und auch davor im AH kaufen")
+function SU.SpecialQuests(prof, spell, fac)
+  local g = SU.RecipeSpecial(prof, spell)
+  local out = {}
+  for _, q in ipairs(g and g.quests and g.quests[fac or myFaction() or ""] or {}) do
+    if not (FLT.IsQuestDone and FLT:IsQuestDone(q[1])) then out[#out + 1] = q end
+  end
+  return out
+end
 function SU.RecipeTrainers(prof, spell)
   local f = FLT.PROFESSION_FEES and FLT.PROFESSION_FEES[prof]
   if not (f and f.teach) then return nil end

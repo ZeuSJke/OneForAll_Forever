@@ -442,7 +442,7 @@ local function ensureMarker()
   local function sync()
     local current = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
     marker:SetAlpha((current == marker.mapID) and 1 or 0)
-    marker:EnableMouse(current == marker.mapID)
+    marker:EnableMouse(current == marker.mapID and not marker.pinned) -- (pinned: the game's pin is the one to click)
     if marker.areaFrame then marker.areaFrame:SetAlpha((current == marker.mapID) and 1 or 0) end
   end
   marker.sync = sync
@@ -462,13 +462,8 @@ local function ensureMarker()
   return marker
 end
 
--- a controller in use (GamePadEnable alone is 1 also without one, user 06.11.)
-local function padActive()
-  if not GetCVar or GetCVar("GamePadEnable") ~= "1" then return false end
-  local ok, ids = pcall(function() return C_GamePad and C_GamePad.GetAllDeviceIDs and C_GamePad.GetAllDeviceIDs() end)
-  return ok and type(ids) == "table" and #ids > 0
-end
-FLT.PadActive = padActive
+-- a controller in use: FLT.PadActive (MapWatch.lua, 6.16.0-beta1 - the map watch there needs it before this file)
+local padActive = FLT.PadActive
 -- the controller drives the cursor right now (6.2.12-beta22, Discord nexneko 18.11.: "Keyboard + Mouse, no gamepad - cannot click
 -- on the sign post": GamePadEnable = 1 and some device that counts as a pad, so padActive() was true for a mouse player). A
 -- click on a map pin with a controller needs the game's controller cursor; without the function: padActive()
@@ -483,6 +478,8 @@ end
 local function forceMap(mapID)
   -- the map is open already: only switch it (no panel shown from our code)
   if WorldMapFrame and WorldMapFrame:IsShown() and WorldMapFrame.SetMapID then
+    -- (6.16.0-beta1: with a controller through the game's own code - SetMapID from ours tainted the map)
+    if padActive() then return FLT.SwitchMap(mapID) and true or "pending" end
     if pcall(WorldMapFrame.SetMapID, WorldMapFrame, mapID) then return true end
   end
   -- with a controller the map must be opened by the player (6.2.2, Discord kaanu 08.11.): opened from addon code it
@@ -556,11 +553,42 @@ local function drawArea(m, area, w, h)
   f:Show()
 end
 
+-- 6.13.0-beta4 (user 09.12.2026: "stattdessen den pin aus dem spiel ... das soll fest sein und wenn der gleich verfolgt werden wuerde
+-- waere toll"): the place gets the GAME's map pin (C_Map.SetUserWaypoint) and is tracked at once (C_SuperTrack) - it can be shared
+-- with a Shift-click, removed with a Ctrl-click, stays when the map closes and shows on the minimap. It replaces a pin the player
+-- set himself (the game has only one). Where the game allows no pin (CanSetUserWaypointOnMap: e.g. inside dungeons) or the client
+-- lacks the API: false, and our own marker is used as before.
+local pinSound, pinSoundAt = nil, 0
+local function gamePin(mapID, x, y)
+  if not (C_Map and C_Map.SetUserWaypoint and C_Map.CanSetUserWaypointOnMap and UiMapPoint and UiMapPoint.CreateFromCoordinates) then return false end
+  -- not in combat (6.16.0-beta2, Discord nescanesca 24.11.2026: ADDON_ACTION_BLOCKED Frame:SetPassThroughButtons() - setting the pin
+  -- makes the map's waypoint layer build its pin from our code, which is protected in combat): our own marker then
+  if InCombatLockdown and InCombatLockdown() then return false end
+  local ok, done = pcall(function()
+    if not C_Map.CanSetUserWaypointOnMap(mapID) then return false end
+    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(mapID, x / 100, y / 100))
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+    return true
+  end)
+  if ok and done then
+    -- the game's sound for a tracked pin (6.13.0-beta5, user 09.12.2026); once per place (the marker is placed twice)
+    local key, t = mapID .. ":" .. x .. ":" .. y, GetTime and GetTime() or 0
+    if (pinSound ~= key or t - pinSoundAt > 2) and PlaySound and type(SOUNDKIT) == "table" then
+      local snd = SOUNDKIT.UI_MAP_WAYPOINT_SUPER_TRACK_ON or SOUNDKIT.UI_MAP_WAYPOINT_CLICK_TO_PLACE
+      if snd then pcall(PlaySound, snd) end
+    end
+    pinSound, pinSoundAt = key, t
+  end
+  return ok and done and true or false
+end
+FLT._gamePin = gamePin -- tests
+
 local function positionMarker(book, mapID)
   if not WorldMapFrame then return end
 
   -- Some clients only accept SetMapID after the frame has become visible.
-  if WorldMapFrame.SetMapID then
+  -- (not with a controller, 6.16.0-beta1: FLT.SwitchMap switched it through the game's code; SetMapID from ours taints the map)
+  if WorldMapFrame.SetMapID and not padActive() then
     local current = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
     if current ~= mapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, mapID) end
   end
@@ -580,9 +608,21 @@ local function positionMarker(book, mapID)
     m:SetPoint("BOTTOM", parent, "TOPLEFT", (book.x / 100) * w, -(book.y / 100) * h + 3)
     m.mapID = mapID
     m.label = book.label or book.name
+    -- the game's pin marks the place; ours only stays (unseen) to carry the outline of an area, and goes when the pin is removed
+    m.pinned = gamePin(mapID, book.x, book.y)
+    m.icon:SetShown(not m.pinned)
+    if m.pinned and not book.area then m:Hide(); return end
     m:Show()
     drawArea(m, book.area, w, h)
     m.sync()
+    if m.pinned and not m.pinEvent then
+      m.pinEvent = true
+      if pcall(m.RegisterEvent, m, "USER_WAYPOINT_UPDATED") then
+        m:SetScript("OnEvent", function(self)
+          if self.pinned and self:IsShown() and C_Map.HasUserWaypoint and not C_Map.HasUserWaypoint() then self:Hide() end
+        end)
+      end
+    end
   end
 end
 
@@ -590,11 +630,12 @@ end
 local function pendingHook()
   if FLT._mapPendingHook or not (WorldMapFrame and WorldMapFrame.HookScript) then return end
   FLT._mapPendingHook = true
-  WorldMapFrame:HookScript("OnShow", function(f)
+  FLT.OnMapShown(function(f)
     local p = FLT._mapPending
     if not p then return end
     FLT._mapPending = nil
-    if f.SetMapID then pcall(f.SetMapID, f, p.mapID) end
+    if InCombatLockdown and InCombatLockdown() then return end
+    FLT.SwitchMap(p.mapID)
     if not p.book then return end -- a whole zone (FLT:ShowZoneMap): no marker
     C_Timer.After(0.05, function() positionMarker(p.book, p.mapID) end)
     C_Timer.After(0.25, function() positionMarker(p.book, p.mapID) end)

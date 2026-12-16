@@ -146,6 +146,22 @@ FLT.DUNGEON_KEYS = {
       },
     },
   },
+  -- Zul'Farrak (6.12.0-beta3, user 08.12.2026: "das wuerde ich auf jeden fall in irgendeiner form uebernehmen. das ist eine
+  -- questchain die viele spieler interessiert"): the Mallet of Zul'Farrak summons
+  -- Gahz'rilla. No quests, three steps; our own texts, Qiaga's position from QuestieDB (NPC 7996), item IDs 9241 / 9240.
+  ["Zul'Farrak"] = {
+    {
+      item = 9240,
+      name = "Mallet of Zul'Farrak",
+      required = false,
+      summary = "Rings the gong at the pool in Zul'Farrak and summons the boss Gahz'rilla. One Mallet in the group is enough.",
+      steps = {
+        { name = "Sacred Mallet", pickup = "Qiaga the Keeper, The Hinterlands (48.6, 68.2)", objective = "Kill Qiaga the Keeper at the top of the Altar of Zul in The Hinterlands and loot the Sacred Mallet. She is a level 50 elite among level 45-50 trolls: bring help." },
+        { name = "Mallet of Zul'Farrak", pickup = "The altar at the top of Jintha'Alor, The Hinterlands", objective = "Carry the Sacred Mallet up through the troll city Jintha'Alor to the altar at its very top and use it there: it becomes the Mallet of Zul'Farrak." },
+        { name = "Ring the gong", pickup = "Gong of Zul'Farrak, inside Zul'Farrak", objective = "Use the Mallet of Zul'Farrak at the gong by the pool inside Zul'Farrak to summon Gahz'rilla. You keep the Mallet." },
+      },
+    },
+  },
   ["Maraudon"] = {
     {
       item = 17191,

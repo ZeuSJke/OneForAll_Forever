@@ -109,10 +109,20 @@ end
 -- Kept per GUID (6.9.0-beta5, Discord silverwf 04.12. "all my alts has wrong names ... from already deleted characters"): characters
 -- that share a first name share OneForAllCharDB (the game names the per-character file by the first name), so one name for the file
 -- gave every "Licher" the surname of whoever learned his last. The old field fullName is no longer read.
+-- 6.15.0-beta1 (user 11.12.2026: "Manche haben sich schon beschwert dass nur der Vorname dran steht ... immer vor und Nachname
+-- dauerhaft zu ermitteln. Auch ohne Gilde"): on WoW Forever UnitName / UnitFullName give the SURNAME as their second value (there
+-- are no realms there), so every character knows its full name itself - asked here, stored for the alts' lists
 function FLT.FullName(set)
   local c = OneForAllCharDB
   if type(c) ~= "table" then return nil end
   local g = (UnitGUID and UnitGUID("player")) or "?"
+  if set == nil and UnitName then
+    local first, sur = UnitName("player")
+    if type(first) == "string" and first ~= "" and type(sur) == "string" and sur ~= "" then
+      local own = first .. " " .. sur
+      if not (type(c.fullNames) == "table" and c.fullNames[g] == own) then set = own end
+    end
+  end
   if set ~= nil then
     if type(c.fullNames) ~= "table" then c.fullNames = {} end
     c.fullNames[g] = set or nil; c.fullName = nil
@@ -149,13 +159,35 @@ function FLT.CharSave(tbl, d, legacy)
   if old and old ~= key then tbl[old] = nil end
 end
 -- the name to show; with the class when another of my characters (or this one) has the same name
+-- 6.15.0-beta2 (user 11.12.2026: "da wird nur vorname angezeigt, bitte alle stellen durchschauen"): the name shown for a character -
+-- first and surname when known (its own entry, else its info bar entry - every list keeps the same GUID key), else the first name
+local function plainFull(f)
+  if type(f) ~= "string" then return nil end
+  f = f:gsub("%-.*$", "")
+  return f:find(" ", 1, true) and f or nil
+end
+function FLT.ShowName(key, d)
+  local full = plainFull(type(d) == "table" and d.full)
+  if not full and key ~= nil and type(OneForAllDB) == "table" and type(OneForAllDB.infoGold) == "table" then
+    local g = OneForAllDB.infoGold[key]
+    full = plainFull(type(g) == "table" and g.full)
+  end
+  if full then return full end
+  return (FLT.CharOf(key, d))
+end
+-- this character's name to show: first and surname (from the game, FLT.FullName)
+function FLT.MyName()
+  return plainFull(FLT.FullName and FLT.FullName()) or (UnitName and (UnitName("player"))) or ""
+end
 function FLT.CharLabel(tbl, key, d)
   local name, _, cls = FLT.CharOf(key, d)
+  -- 6.15.0-beta1: first and surname whenever the character's full name is known (before: only when two shared a first name)
+  local full = FLT.ShowName(key, d)
+  if full and full ~= name and full:find(" ", 1, true) then return full end
   local dup = name == (UnitName and UnitName("player"))
   if not dup then
     for k, o in pairs(tbl) do if k ~= key and FLT.CharOf(k, o) == name then dup = true; break end end
   end
-  if dup and type(d) == "table" and d.full and d.full ~= name then return d.full end -- "Smörgi Banklshofer"
   local cn = dup and cls and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[cls]
   return cn and (name .. " (" .. cn .. ")") or name
 end
@@ -206,6 +238,24 @@ function FLT:ScanBags()
       if id then self.bagItems[id] = true end
     end
   end
+end
+
+-- 6.15.0-beta5: is an item worn / how many does the player have. The Forever client has no global IsEquippedItem / GetItemCount
+-- (only C_Item's), so ask the gear slots themselves and C_Item first
+function FLT.IsWorn(id)
+  id = tonumber(id); if not id then return false end
+  if GetInventoryItemID then
+    for s = 0, 19 do local ok, w = pcall(GetInventoryItemID, "player", s); if ok and w == id then return true end end
+  end
+  local f = (C_Item and C_Item.IsEquippedItem) or IsEquippedItem
+  if f then local ok, on = pcall(f, id); if ok and on then return true end end
+  return false
+end
+function FLT.ItemCount(id, bank)
+  local f = (C_Item and C_Item.GetItemCount) or GetItemCount
+  if not (f and id) then return 0 end
+  local ok, n = pcall(f, id, bank and true or false)
+  return ok and tonumber(n) or 0
 end
 
 function FLT:ScanBank()
@@ -321,6 +371,7 @@ f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("BAG_UPDATE_DELAYED")
 f:RegisterEvent("BANKFRAME_OPENED")
 f:RegisterEvent("BANKFRAME_CLOSED")
+f:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
 f:RegisterEvent("QUEST_TURNED_IN")
 f:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == ADDON then
@@ -334,8 +385,12 @@ f:SetScript("OnEvent", function(_, event, arg1)
     -- in with 4.3 takes over the old turn-ins/manual marks. The old bank scan is
     -- dropped because it may belong to another character; it is rebuilt on the
     -- next bank visit.
+    -- a character that never had data of ours (a new one): marked, so it does not inherit old account-wide lists (6.12.0, the
+    -- buff reminder gave every new character the list of the user's priest - QoL.lua charList)
+    local newChar = OneForAllCharDB == nil
     OneForAllCharDB = OneForAllCharDB or {}
     local char = OneForAllCharDB
+    if newChar then char.fresh = true end
     if not char.initialized then
       if OneForAllDB.confirmedDone or OneForAllDB.manualDone then
         char.confirmedDone = OneForAllDB.confirmedDone
@@ -379,13 +434,24 @@ f:SetScript("OnEvent", function(_, event, arg1)
     if FLT.CreateMinimapButton then FLT:CreateMinimapButton() end
     if FLT.StartNearbyMonitor then FLT:StartNearbyMonitor() end
   elseif event == "BAG_UPDATE_DELAYED" then
+    -- (6.12.0-beta12: with the bank open its content is read again - a book put into the bank counted as missing until the next visit;
+    -- never while it is closed, the game gives no bank content then and the saved list would be emptied)
+    if FLT._bankOpen then FLT:ScanBank() end
     FLT:Refresh()
+  elseif event == "PLAYERBANKSLOTS_CHANGED" then
+    -- comes once per changed slot: one scan a moment later
+    if FLT._bankOpen and not FLT._bankScanQueued and C_Timer and C_Timer.After then
+      FLT._bankScanQueued = true
+      C_Timer.After(0.3, function() FLT._bankScanQueued = nil; if FLT._bankOpen then FLT:ScanBank(); FLT:Refresh() end end)
+    end
   elseif event == "QUEST_TURNED_IN" then
     FLT:RecordObservedTurnIn(arg1)
     FLT:Refresh()
   elseif event == "BANKFRAME_OPENED" then
+    FLT._bankOpen = true
     FLT:ScanBank(); FLT:Refresh()
   elseif event == "BANKFRAME_CLOSED" then
+    FLT._bankOpen = nil
     FLT:Refresh()
   end
 end)
@@ -407,6 +473,8 @@ SlashCmdList.ONEFORALL = function(cmd)
     if FLT.RunTracker then FLT.RunTracker.Toggle() end
   elseif cmd == "tracker test" then
     if FLT.RunTracker then FLT.RunTracker.Test() end
+  elseif cmd == "tracker roll" then
+    if FLT.RunTracker then FLT.RunTracker.TestRoll() end
   elseif cmd == "where" then
     -- Prints the current map and coordinates, to correct map pins in the data.
     local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
@@ -538,6 +606,35 @@ SlashCmdList.ONEFORALL = function(cmd)
       if st.lastErr then msg("Last message the game refused: result " .. st.lastErr .. " (7 = channel refused, 3/8 = throttled).") end
       if st.refused then msg("The game refuses the channel for this character right now (low level?).") end
     end
+  elseif cmd == "dpos" then -- position on the dungeon map (6.4.0-beta7, test): what the locator sees
+    local DL = FLT.DungeonLocator
+    if DL and DL.Status then for _, line in ipairs(DL.Status()) do print("|cff33ccffOneForAll|r " .. line) end end
+  elseif cmd == "dpos probe" then -- 6.17.0-beta12 (test): what the client still tells inside the instance
+    local DL = FLT.DungeonLocator
+    if DL and DL.Probe then
+      local lines = DL.Probe()
+      for _, line in ipairs(lines) do print("|cff33ccffOneForAll|r " .. line) end
+      if OneForAllDB then OneForAllDB.dposProbe = lines end
+    end
+  elseif cmd == "dpos log" then -- 6.17.0-beta3 (test): record the raw marker readings into OneForAllDB.dposLog, again to stop
+    local DL = FLT.DungeonLocator
+    if DL and DL.Log then
+      local on = DL.Log(not DL.logging)
+      print("|cff33ccffOneForAll|r dungeon position log " .. (on and "ON - stand still, then turn the camera slowly; /ofa dpos log again to stop, then /reload"
+        or ("OFF - " .. #((OneForAllDB and OneForAllDB.dposLog) or {}) .. " lines; /reload saves them")))
+    end
+  elseif cmd == "dpos calib" then -- 6.17.0-beta17 (test): our own measurement of the marker at the screen's edge, outside instances
+    local DL = FLT.DungeonLocator
+    if DL and DL.Calib then
+      local on, info = DL.Calib(not DL.Calibrating())
+      if on then
+        print("|cff33ccffOneForAll|r edge measurement ON (" .. info .. " targets) - stand still, hold the RIGHT mouse button and turn slowly, flat to steep; /ofa dpos calib again to stop, then /reload")
+      elseif type(info) == "number" then
+        print("|cff33ccffOneForAll|r edge measurement OFF - " .. info .. " lines; /reload saves them")
+      else
+        print("|cff33ccffOneForAll|r edge measurement only works outside dungeons (" .. tostring(info) .. ")")
+      end
+    end
   elseif cmd == "dmap" then -- the dungeon map as on M (outside a dungeon: the first one with a map), for testing
     if FLT.ToggleDungeonMap then FLT.ToggleDungeonMap(true) end
   elseif cmd == "profscan" then
@@ -559,6 +656,8 @@ SlashCmdList.ONEFORALL = function(cmd)
     end
   elseif cmd == "debug" then
     FLT:PrintDebug()
+  elseif cmd == "ranks" then
+    if FLT.LowRank and FLT.LowRank.Report then FLT.LowRank.Report() end
   elseif cmd == "portraits" then
     if FLT.PrintPortraitDebug then FLT:PrintPortraitDebug() else msg("Portrait diagnostics are not available until the UI module has loaded.") end
   elseif cmd == "bank" then

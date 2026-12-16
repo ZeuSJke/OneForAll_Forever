@@ -67,7 +67,7 @@ local RULES = {
 }
 local compiled
 -- the line without what the client may put round it (6.2.17-beta49, user 25.11. 20:30: rolls stayed "Rolling..." - WoW Forever puts a
--- "[Loot]: " tag (a lootHistory link) before the roll lines and can colour or link the names; Dungeon Journal 2.1.3 handles the same):
+-- "[Loot]: " tag (a lootHistory link) before the roll lines and can colour or link the names):
 -- the tag gone, player links and coloured names as plain text, item links kept
 local function clean(text)
   return (text:gsub("|HlootHistory:[^|]*|h.-|h:?%s*", ""):gsub("^%[[^%]|]*%]:%s*", "")
@@ -94,7 +94,13 @@ local function parse(text)
 end
 LR._parse = parse -- tests
 
-local function me() return plain(UnitName and (UnitName("player"))) or "?" end
+-- our own name: first and surname (6.15.0-beta3, user 11.12.2026 "mein name doppelt": our own choice came in as "Smoergi" ("You"),
+-- the game's roll line as "Smoergi Tempzwo" - two rows for one player)
+local function me()
+  local n = FLT.MyName and plain(FLT.MyName())
+  if type(n) == "string" and n ~= "" then return n end
+  return plain(UnitName and (UnitName("player"))) or "?"
+end
 local function realName(name)
   if name == true or name == YOU or name == "You" then return me() end
   return (type(name) == "string" and name:gsub("%-.*$", "")) or "?"
@@ -256,6 +262,31 @@ function LR.OnStart(c, rollID)
   changed(c, true, e)
 end
 
+-- /ofa tracker roll (6.12.0-beta26, user 08.12.2026: "einen testbefehl um das loot roll fenster zu testen mit einem roll"): a made-up
+-- roll on an item - it starts, three players choose, two roll, one wins (over six seconds, like a real one)
+function LR.Test(c, id, link)
+  if not (c and id) then return end
+  c.rolls = c.rolls or {}
+  local e = { id = id, link = link, t = now(), p = {}, test = true }
+  table.insert(c.rolls, 1, e)
+  changed(c, true, e)
+  local me = me()
+  local function later(s, fn) if C_Timer and C_Timer.After then C_Timer.After(s, fn) else fn() end end
+  later(2, function()
+    e.p = { { n = me, c = classOf(me), k = "need" }, { n = "Anna", k = "greed" }, { n = "Borin", k = "pass" } }
+    changed(c, false, e)
+  end)
+  later(4, function()
+    if e.p[1] then e.p[1].r = 87 end
+    if e.p[2] then e.p[2].r = 42 end
+    changed(c, false, e)
+  end)
+  later(6, function()
+    e.done, e.winner, e.doneAt = true, me, now()
+    changed(c, false, e); foldLater()
+  end)
+end
+
 -- the choices: the game's own words and dice / coin / shard / cross
 local CHOICE = {
   need = { tex = "Interface\\Buttons\\UI-GroupLoot-Dice-Up", col = { 0.30, 0.85, 0.35 } },
@@ -321,11 +352,12 @@ local function row(i)
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  if FLT.TrackerDock then FLT.TrackerDock.Drag(r, "rolls") end -- (dragging a row drags the list)
   rows[i] = r
   return r
 end
 refresh = function()
-  if not panel then return end
+  if not panel or panel.folded then return end -- (folded to its head: nothing to paint)
   local c = current()
   local list = c and c.rolls or {}
   local y, i = 0, 0
@@ -383,88 +415,108 @@ refresh = function()
 end
 LR._refresh = function() if refresh then refresh() end end -- tests
 
--- down below the tracker, or up above it when the screen ends below
-local function place()
-  local f = panel.owner
-  panel:ClearAllPoints()
-  local bottom = (f:GetBottom() or 0) * (f:GetEffectiveScale() or 1)
-  local need = (panel:GetHeight() or 200) * (f:GetEffectiveScale() or 1)
-  if bottom - need < 0 then panel:SetPoint("BOTTOM", f, "TOP", 0, 2); panel.up = true
-  else panel:SetPoint("TOP", f, "BOTTOM", 0, -2); panel.up = false end
+-- where it hangs: UI/TrackerDock.lua (below the tracker unless the player moved it; beta25)
+local HEAD_H = 24 -- (28 until 6.13.0-beta17, user 09.12.2026: "das geschlossene loot roll fenster ... bisschen kleiner von der hoehe")
+local function place() if FLT.TrackerDock then FLT.TrackerDock.Place("rolls") end end
+-- folded = only its head "Loot rolls" stands (beta25, user 08.12.2026: "wenn sich loot roll einklappt sollte der kopfbereich noch
+-- stehen bleiben"); a click on the head folds / unfolds it, a new roll unfolds it
+local function setFolded(on)
+  if not panel then return end
+  panel.folded = on and true or false
+  panel.scroll:SetShown(not on); if panel.grip then panel.grip:SetShown(not on) end
+  panel:SetHeight(on and HEAD_H or math.max(90, math.min(500, tonumber(cfg().rollsH) or 200)))
+  if on then panel.empty:Hide() else refresh() end
+  place()
 end
+LR._setFolded = setFolded -- tests
 armHide = function()
   if hideTimer then hideTimer:Cancel(); hideTimer = nil end
   local s = tonumber(cfg().rollsHide) or 0
-  if s <= 0 or not (panel and panel:IsShown()) or not (C_Timer and C_Timer.NewTimer) then return end
+  if s <= 0 or not (panel and panel:IsShown()) or panel.folded or not (C_Timer and C_Timer.NewTimer) then return end
   -- a roll still running: look again in a few seconds (before, nothing was armed then and the list stayed open for good)
   if anyOpen(current()) then hideTimer = C_Timer.NewTimer(5, function() hideTimer = nil; armHide() end); return end
   hideTimer = C_Timer.NewTimer(s, function()
     hideTimer = nil
     if not (panel and panel:IsShown()) then return end
-    if panel:IsMouseOver() or anyOpen(current()) then armHide() else panel:Hide(); place() end
+    if panel:IsMouseOver() or anyOpen(current()) then armHide()
+    elseif cfg().rollsOn then setFolded(true) -- the module is on: its head stays
+    else panel:Hide(); if FLT.TrackerDock then FLT.TrackerDock.PlaceAll() end end -- only shown for a roll: gone again
   end)
 end
 LR.Rearm = function() armHide() end
 openPanel = function(auto)
   if not panel then return end
   if not panel:IsShown() then panel:Show() end
-  place(); refresh()
+  setFolded(false)
+  if FLT.TrackerDock then FLT.TrackerDock.PlaceAll() end
   armHide()
 end
+-- the "+" menu of the tracker: the module on / off (off: it still shows for a new roll with "Always show the current loot roll")
 function LR.Toggle()
   if not panel then return end
-  if panel:IsShown() then panel:Hide(); if hideTimer then hideTimer:Cancel(); hideTimer = nil end; place() else openPanel() end
+  local on = not cfg().rollsOn
+  cfg().rollsOn = on or nil
+  if on then openPanel()
+  else
+    panel:Hide(); if hideTimer then hideTimer:Cancel(); hideTimer = nil end
+    if FLT.TrackerDock then FLT.TrackerDock.PlaceAll() end
+  end
 end
 
--- on the tracker's bottom line: the arrow that opens the list (UI/RunTracker.lua calls this once it built its window)
+function LR.Close()
+  if not panel then return end
+  cfg().rollsOn = nil
+  panel:Hide(); if hideTimer then hideTimer:Cancel(); hideTimer = nil end
+  if FLT.TrackerDock then FLT.TrackerDock.PlaceAll() end
+end
+
+-- a module of the tracker (UI/RunTracker.lua calls this once it built its window)
 function LR.Attach(f)
   if panel then return end
   panel = CreateFrame("Frame", nil, f); panel._ofaNoBG = true; panel.owner = f
   panel.bg = UI.UnmarkBG(UI.FramedPanel(panel))
   panel:SetSize(W, math.max(90, math.min(500, tonumber(cfg().rollsH) or 200)))
-  panel:SetFrameStrata("DIALOG"); panel:EnableMouse(true); panel:SetResizable(true)
-  if panel.SetResizeBounds then panel:SetResizeBounds(W, 90, W, 500) end
-  local title = FLT.NewFS(panel, nil, "OVERLAY", "GameFontNormal"); title:SetPoint("TOPLEFT", 10, -8); title:SetText(L["Loot rolls"])
+  panel:SetFrameStrata("DIALOG"); panel:EnableMouse(true)
+  local title = FLT.NewFS(panel, nil, "OVERLAY", "GameFontNormal"); title:SetPoint("TOPLEFT", 10, -6); title:SetText(L["Loot rolls"])
   local sf = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate"))
-  sf:SetPoint("TOPLEFT", 6, -28); sf:SetPoint("BOTTOMRIGHT", -24, 16)
+  sf:SetPoint("TOPLEFT", 6, -28); sf:SetPoint("BOTTOMRIGHT", -24, 14)
   local child = CreateFrame("Frame", nil, sf); child:SetSize(W - 30, 1); sf:SetScrollChild(child)
   panel.scroll, panel.child = sf, child
   panel.empty = FLT.NewFS(panel, nil, "OVERLAY", "GameFontDisableSmall"); panel.empty:SetPoint("TOPLEFT", 12, -34)
   panel.empty:SetPoint("RIGHT", -12, 0); panel.empty:SetJustifyH("LEFT"); panel.empty:SetText(L["No loot rolls in this run yet."])
-  -- the corner: drag for a taller or shorter list (kept)
-  local grip = CreateFrame("Button", nil, panel); grip:SetSize(14, 14); grip:SetPoint("BOTTOMRIGHT", -2, 2)
-  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-  grip:SetScript("OnMouseDown", function() panel:StartSizing(panel.up and "TOP" or "BOTTOM") end)
-  grip:SetScript("OnMouseUp", function()
-    panel:StopMovingOrSizing()
-    local RT = FLT.RunTracker; if RT and RT.Cfg then RT.Cfg().rollsH = math.floor(panel:GetHeight() + 0.5) end
-    panel:SetWidth(W); place(); refresh()
-  end)
   panel:SetScript("OnLeave", function() armHide() end)
-  panel:Hide()
-  -- the arrow, in the middle of the tracker's bottom line
-  -- the handle of OneForAll's own window (its height grip, grip_height.tga, same size; user 24.11. 23:46: "die gleiche groesse und
-  -- breite wie im addon selbst, das schaut dann schoen dezent aus"), here a click opens / closes the list instead of dragging
-  -- smaller and dark bronze (user 25.11. 17:15: "etwas kleiner ... vielleicht in dunkel bronze, dann sticht der nicht so hervor")
-  local t = CreateFrame("Button", nil, f); t:SetSize(70, 12); t:SetPoint("CENTER", f, "BOTTOM", 0, 1)
-  t:SetFrameLevel((f:GetFrameLevel() or 0) + 20)
-  local bar = t:CreateTexture(nil, "ARTWORK"); bar:SetSize(44, 11); bar:SetPoint("CENTER")
-  FLT.SetTex(bar, UI.ASSET_ROOT .. "grip_height"); bar:SetDesaturated(true); bar:SetVertexColor(0.62, 0.44, 0.22); bar:SetAlpha(0.9)
-  local hi = t:CreateTexture(nil, "HIGHLIGHT"); hi:SetSize(44, 11); hi:SetPoint("CENTER")
-  FLT.SetTex(hi, UI.ASSET_ROOT .. "grip_height"); hi:SetBlendMode("ADD")
-  t:SetScript("OnClick", function() LR.Toggle() end)
-  t:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine(L["Loot rolls"], 1, 0.82, 0.2)
+  -- docking, dragging and the height grip are the tracker modules' common ones (UI/TrackerDock.lua, beta25: the corner grip and the
+  -- arrow on the tracker's bottom line are gone - the "+" in the tracker's head shows / hides the module)
+  local Dock = FLT.TrackerDock
+  if Dock then
+    Dock.Register("rolls", panel, f, L["Loot rolls"], function() return cfg().rollsOn and true or false end, LR.Toggle)
+    panel.grip = Dock.Grip("rolls", "rollsH", 90, 500, function() if not panel.folded then setFolded(false) end end)
+  end
+  -- the head: a click folds the list to its head and back
+  local head = CreateFrame("Button", nil, panel); head:SetPoint("TOPLEFT", 0, 0); head:SetPoint("TOPRIGHT", 0, 0); head:SetHeight(HEAD_H - 2)
+  head:SetScript("OnClick", function() setFolded(not panel.folded); armHide() end)
+  head:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L["Loot rolls"], 1, 0.82, 0.2)
     GameTooltip:AddLine(L["Click: who rolled what on the loot of this run"], 0.8, 0.8, 0.8, true); GameTooltip:Show()
   end)
-  t:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  panel.toggle = t
-  LR.ApplyButton()
-  place()
+  head:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  if Dock then Dock.Drag(head, "rolls") end
+  panel.head = head
+  -- "Test roll" in the head, only on the test tracker (beta26, user 08.12.2026: "den test roll direkt als knopf im Loot Rolls ..
+  -- aber nur wenn man im testmodus ist"): the same as /ofa tracker roll
+  -- 6.13.0-beta15 (user 09.12.2026: "beim loot roll dann auch ein X hinmachen"): an X that closes the list and switches the module off
+  -- (a new roll still opens it with "Always show the current loot roll")
+  local x = UI.CloseButton(panel, function() LR.Close() end); x:SetPoint("TOPRIGHT", -5, -4); x:SetSize(18, 16)
+  x:SetFrameLevel((head:GetFrameLevel() or 0) + 5); panel.close = x
+  local tb = UI.GoldButton(panel, L["Test roll"], 70, 16, nil, 10); tb:SetPoint("RIGHT", x, "LEFT", -4, 0)
+  tb:SetFrameLevel((head:GetFrameLevel() or 0) + 5)
+  tb:SetScript("OnClick", function() local RT = FLT.RunTracker; if RT and RT.TestRoll then RT.TestRoll() end end)
+  panel.testBtn = tb
+  local function testShown() local RT = FLT.RunTracker; tb:SetShown(RT and RT.testRun and true or false) end
+  panel:SetScript("OnShow", testShown); testShown()
+  LR.TestMode = testShown -- the tracker calls it when the test starts / ends
+  panel:SetShown(cfg().rollsOn and true or false)
+  if panel:IsShown() then setFolded(false); armHide() else place() end
 end
--- the cog's "Hide loot-roll button" (6.2.17-beta26, user 25.11.: "standardmaessig aus ... wenn always show the current loot roll aktiv
--- ist, sollte das dann trotzdem erscheinen"): only the handle goes, the list still opens by itself for a new roll
-function LR.ApplyButton() if panel and panel.toggle then panel.toggle:SetShown(not cfg().rollsBtnHide) end end
 function LR.SetAlpha(a) if panel and panel.bg then panel.bg:SetColor(0.045, 0.045, 0.055, a) end end
 LR._panel = function() return panel end -- tests

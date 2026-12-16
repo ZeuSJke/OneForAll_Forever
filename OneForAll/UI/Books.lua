@@ -191,7 +191,11 @@ local function createBooksPanel(frame)
   progress:ClearAllPoints(); progress:SetPoint("TOPLEFT", UI.NAV.entryX + 8, ny); progress:SetJustifyH("LEFT")
   do local font, _, flags = progress:GetFont(); if font then progress:SetFont(font, 12, flags) end end
   progress2:ClearAllPoints(); progress2:SetPoint("TOPLEFT", progress, "BOTTOMLEFT", 0, -4); progress2:SetJustifyH("LEFT")
-  ny = ny - 40
+  -- 6.14.0-beta18 (Discord web3universe.markus 09.12.: "Im Besitz oder abgegeben  9 / 40" ran past the side list): a text too wide
+  -- for the side list puts the count on a line of its own (measured once with the widest count)
+  progress2:SetText(string.format(L["Owned or turned in  %d / %d"], #FLT.BOOKS, #FLT.BOOKS))
+  local countLine = (progress2:GetStringWidth() or 0) > UI.NAV.w - UI.NAV.entryX - 8 - 10
+  ny = ny - (countLine and 54 or 40)
   local reward; reward, ny = UI.NavEntry(nav, ny, L["What can I do?"], "Interface\\Icons\\INV_Misc_Book_09")
   reward:SetScript("OnClick", function() showBookRewardsPopup(frame) end)
   reward:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L["What can I do with the books?"], 1, 0.82, 0); GameTooltip:Show() end)
@@ -351,7 +355,8 @@ local function createBooksPanel(frame)
   function panel:Refresh()
     local done, owned = FLT:GetCounts()
     progress:SetText(string.format(L["Turned in  %d / %d"], done, #FLT.BOOKS))
-    progress2:SetText(string.format(L["Owned or turned in  %d / %d"], owned, #FLT.BOOKS))
+    local t2 = string.format(L["Owned or turned in  %d / %d"], owned, #FLT.BOOKS)
+    progress2:SetText(countLine and (t2:gsub("%s+(%d+%s*/%s*%d+)%s*$", "\n%1")) or t2)
     local perSet = {}
     for _, row in ipairs(rows) do
       local st = FLT:GetBookState(row.book)

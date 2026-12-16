@@ -124,7 +124,12 @@ local function readScan()
     if AS.onDone then FLT.SafeCall("AHScan", AS.onDone) end -- (the OFA tab shows the new prices)
   end
   local deadline, queued
-  local function stopLoading() itemEv:UnregisterEvent("GET_ITEM_INFO_RECEIVED"); itemEv:SetScript("OnEvent", nil) end
+  -- (6.12.0-beta12: a scan only takes its OWN handler off - an old scan's late timer must not stop a newer scan's loading)
+  local handler
+  local function stopLoading()
+    if itemEv:GetScript("OnEvent") ~= handler then return end
+    itemEv:UnregisterEvent("GET_ITEM_INFO_RECEIVED"); itemEv:SetScript("OnEvent", nil)
+  end
   local function resolve()
     if my ~= token then stopLoading(); return end
     if state ~= "loading" then return end
@@ -142,11 +147,12 @@ local function readScan()
     state, progress, deadline = "loading", #pending, GetTime() + LOAD_MAX
     updateButton()
     itemEv:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-    itemEv:SetScript("OnEvent", function() -- comes in bursts: one look at most every 0.2 s
+    handler = function() -- comes in bursts: one look at most every 0.2 s
       if queued then return end
       queued = true
       C_Timer.After(0.2, function() queued = false; resolve() end)
-    end)
+    end
+    itemEv:SetScript("OnEvent", handler)
     C_Timer.After(0.5, resolve)
     C_Timer.After(LOAD_MAX + 0.05, resolve)
   end

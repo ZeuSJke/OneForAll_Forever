@@ -10,20 +10,6 @@ FLT.DUNGEON_REGISTRY["Excavation Site: Wetlands"] = {
     quests = {
         {
             level = 31,
-            id = 95737,
-            liveXPFallback = 1250,
-            name = "Seeking Caitlin",
-            requires = 24,
-            faction = "Alliance",
-            pickup = "Llana, Ashenvale (35.0, 48.5)",
-            objective = "Speak with Caitlin Grassman in Menethil Harbor.",
-            turnin = "Caitlin Grassman, Wetlands (11.9, 58.8)",
-            rewardItems = {},
-            rewardSummary = "1,250 XP",
-            note = "Optional; leads to Lost in the Thicket Things.",
-        },
-        {
-            level = 31,
             id = 95647,
             liveXPFallback = 4900,
             name = "Lost in the Thicket Things",
@@ -203,9 +189,9 @@ FLT.DUNGEON_REGISTRY["Excavation Site: Wetlands"] = {
             npcID = 260322,
             displayID = 144209,
             loot = {
+                {273024, "Glinteye Slippers", "Feet, Cloth", 3},
                 {273022, "Supple Bellyskin Leggings", "Legs, Leather", 3},
                 {273023, "Saltscale Girdle", "Waist, Mail", 3},
-                {273024, "Glinteye Slippers", "Feet, Cloth", 3},
             },
         },
         {
@@ -213,18 +199,10 @@ FLT.DUNGEON_REGISTRY["Excavation Site: Wetlands"] = {
             npcID = 260325,
             displayID = 144210,
             loot = {
-                {273106, "Blueprint: Greenhouse", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
                 {273025, "Raptorclaw Greaves", "Feet, Mail", 3},
                 {273026, "Garb of Florid Feathers", "Chest, Leather", 3},
                 {273027, "Raptor's Gaze", "Held In Off-Hand", 3},
-            },
-        },
-        {
-            name = "Highland Horror",
-            npcID = 260808,
-            displayID = 9010,
-            loot = {
-                {270180, "Horrible Rootcore", "Miscellaneous", 1},
+                {273106, "Blueprint: Greenhouse", "Blueprint", 2},
             },
         },
         {
@@ -232,12 +210,20 @@ FLT.DUNGEON_REGISTRY["Excavation Site: Wetlands"] = {
             npcID = 260326,
             displayID = 144224,
             loot = {
-                {273097, "Blueprint: Rock Garden", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
                 {273028, "Reliquary Mantle", "Shoulder, Mail", 3},
-                {273030, "Ring of Power Regulation", "Finger", 3},
-                {270865, "Titan Relic", "Miscellaneous", 1},
                 {273029, "Golemsight Long Gun", "Ranged, Gun", 3},
+                {273030, "Ring of Power Regulation", "Finger", 3},
+                {270866, "Titan Relic", "Quest Item", 1},
+                {273097, "Blueprint: Rock Garden", "Blueprint", 2},
             },
         },
+    },
+    trashLoot = {
+        {286982, "Unearthed Barrier", "Off Hand, Shield", 3},
+        {286983, "Ancient Cleaver", "Two-Hand, Axe", 3},
+        {286984, "Mark of the Marsh", "Neck", 3},
+        {286985, "Thicket Bindings", "Wrist, Leather", 3},
+        {286986, "Abandoned Leggings", "Legs, Cloth", 3},
+        {287068, "Excavated Dagger", "Thrown, Thrown", 3},
     },
 }

@@ -134,12 +134,44 @@ FLT.DUNGEON_REGISTRY["Krol'dok Stronghold"] = {
             id = 96771,
             liveXPFallback = 11500,
             name = "Vengeance of the Highborne",
+            turnin = "Ranath Nightstride, Alterac Mountains",
+            pickup = "Ranath Nightstride, Alterac Mountains",
             requires = 37,
             faction = "Alliance",
             objective = "Travel to Krol'dok Stronghold and slay Zalfan Moonshadow.",
             rewardItems = {
             },
-            rewardSummary = "11,500 XP · 65s · +150 Brotherhood of the Horse · +250 Kirin Tor",
+            rewardSummary = "11,500 XP · 65s · +250 Kirin Tor · +150 Brotherhood of the Horse",
+        },
+        {
+            level = 41,
+            id = 94974,
+            liveXPFallback = 3300,
+            name = "Key Ingredients",
+            requires = 38,
+            faction = "Horde",
+            pickup = "Kreza Darkthorn, Riverglades (59.9, 46.0)",
+            objective = "Bring 4 Thick Leather and 12 Iron Bar to Kreza Darkthorn.",
+            turnin = "Kreza Darkthorn, Riverglades",
+            rewardItems = {
+                {267089, "Krol'dok Compound Key", 1},
+            },
+            rewardSummary = "3,300 XP · 55s",
+        },
+        {
+            level = 41,
+            id = 94981,
+            liveXPFallback = 3300,
+            name = "Key Ingredients",
+            requires = 38,
+            faction = "Alliance",
+            pickup = "Alphonse Dumas, Riverglades (64.5, 82.0)",
+            objective = "Bring 4 Thick Leather and 12 Iron Bars to Alphonse Dumas.",
+            turnin = "Alphonse Dumas, Riverglades",
+            rewardItems = {
+                {267089, "Krol'dok Compound Key", 1},
+            },
+            rewardSummary = "3,300 XP · 55s",
         },
     },
     bosses = {
@@ -148,20 +180,21 @@ FLT.DUNGEON_REGISTRY["Krol'dok Stronghold"] = {
             npcID = 258966,
             displayID = 141217,
             loot = {
-                {273101, "Blueprint: Expert Campfire", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
                 {274996, "Resistance Breaker Spaulder", "Shoulder, Mail", 3},
-                {274995, "Slavecrusher Scepter", "One-Hand, Mace", 3},
                 {274997, "Chain of Binding", "Waist, Mail", 3},
+                {274995, "Slavecrusher Scepter", "One-Hand, Mace", 3},
+                {273101, "Blueprint: Expert Campfire", "Blueprint", 2},
             },
         },
         {
             name = "Twilight Commander Zarmok",
+            aliases = {"Zarmok"},
             npcID = 258972,
             displayID = 141219,
             loot = {
+                {275000, "Zarmok's Plated Signet", "Finger", 3},
                 {274998, "Shadowlight Athame", "Main Hand, Dagger", 3},
                 {274999, "Shadecaster's Leggings", "Legs, Cloth", 3},
-                {275000, "Zarmok's Plated Signet", "Finger", 3},
             },
         },
         {
@@ -186,6 +219,28 @@ FLT.DUNGEON_REGISTRY["Krol'dok Stronghold"] = {
             },
         },
         {
+            name = "Bossman Toof",
+            aliases = {"Boss Kof"},
+            npcID = 264773,
+            displayID = 14424,
+            loot = {
+                {286430, "Toofbreaker", "One-Hand, Mace", 3},
+                {286429, "Big-Belly Belt", "Waist, Cloth", 3},
+                {286428, "Band of Bossman", "Finger", 3},
+            },
+        },
+        {
+            -- rare elite (Wowhead Forever NPC 262716: drops 279857 / 279863, item level 43; in Krol'dok per the user's source)
+            name = "Kroog",
+            npcID = 262716,
+            displayID = 17273,
+            rare = true,
+            loot = {
+                {279863, "Black Horn Necklace", "Neck", 3},
+                {279857, "Kroog's Backscratcher", "One-Hand, Dagger", 3},
+            },
+        },
+        {
             name = "Overlord Mugg",
             npcID = 258968,
             fallbackIcon = "Interface\\Icons\\INV_Misc_Bone_OrcSkull_01", -- the client cannot draw its model (13.11.2026)
@@ -197,39 +252,18 @@ FLT.DUNGEON_REGISTRY["Krol'dok Stronghold"] = {
                 {275010, "Strongly Scented Hood", "Head, Cloth", 3},
             },
         },
-        {
-            name = "Bossman Toof",
-            npcID = 264773,
-            displayID = 14424,
-            loot = {
-                {286429, "Big-Belly Belt", "Waist, Cloth", 3},
-                {286428, "Band of Bossman", "Finger", 3},
-                {286430, "Toofbreaker", "One-Hand, Mace", 3},
-            },
-        },
-        {
-            -- rare elite (Wowhead Forever NPC 262716: drops 279857 / 279863, item level 43; in Krol'dok per the user's source)
-            name = "Kroog",
-            npcID = 262716,
-            displayID = 17273,
-            rare = true,
-            loot = {
-                {279857, "Kroog's Backscratcher", "One-Hand, Dagger", 3},
-                {279863, "Black Horn Necklace", "Neck", 3},
-            },
-        },
     },
     -- trash: blue bind-on-equip drops of the dungeon's enemies - Wowhead Forever, one item ID block per new dungeon
     -- (several confirmed by "Dropped by" a mob of this dungeon), 13.11.2026
     trashLoot = {
-        {287007, "Stretched Footpads", "Feet, Cloth", 3},
         {287008, "Ogre Magi's Mantle", "Shoulder, Cloth", 3},
-        {287009, "Twilight Enforcer's Legs", "Legs, Leather", 3},
-        {287010, "Outrider's Gloves", "Hands, Leather", 3}, -- Dropped by: Twilight Outrider
-        {287011, "Guise of Battle", "Head, Mail", 3},
+        {287014, "Krol'dok Warplate Pauldrons", "Shoulder, Plate", 3},
         {287012, "Krol'dok Warplate Gauntlets", "Hands, Plate", 3},
         {287013, "Krol'dok Warplate Legplates", "Legs, Plate", 3},
-        {287014, "Krol'dok Warplate Pauldrons", "Shoulder, Plate", 3},
+        {287010, "Outrider's Gloves", "Hands, Leather", 3},
+        {287007, "Stretched Footpads", "Feet, Cloth", 3},
+        {287009, "Twilight Enforcer's Legs", "Legs, Leather", 3},
+        {287011, "Guise of Battle", "Head, Mail", 3},
         {287015, "Supreme Smasher", "Two-Hand, Mace", 3},
         {287016, "Shadow-Seer Orb", "Held In Off-Hand", 3},
     },

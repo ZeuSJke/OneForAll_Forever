@@ -67,7 +67,7 @@ local PAGES = {
   } },
   { N"Popups & Alerts", {
     { N"Durability warning", N"Warns when your gear drops to 20% durability.", "durability", rec = true },
-    { N"Nearby Library Book alerts", N"Popup when you are close to a missing library book.", rec = true,
+    { N"Nearby Library Book alerts", N"A chat line when you are close to a missing library book.", rec = true,
       get = function() return FLT.IsNearbyAlertsEnabled and FLT:IsNearbyAlertsEnabled() and true or false end,
       set = function(v) if FLT.SetNearbyAlertsEnabled then FLT:SetNearbyAlertsEnabled(v) end end },
     { N"Pet ability alerts", N"Popup when a beast nearby teaches a higher rank your pets can learn.", rec = true, hunter = true,

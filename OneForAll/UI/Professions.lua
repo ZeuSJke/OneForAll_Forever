@@ -1092,6 +1092,16 @@ local function createProfessionPanel(parent)
     if allView.SelectRecipe then allView:SelectRecipe(profession, spell) end
   end
 
+  -- ... or to a profession's recipes with a search text (the addon's search: what a material is used for; 6.13.0-beta12)
+  FLT.SearchRecipesInProfessions = function(profession, text)
+    if not allView then return end
+    showProfession(profession, "all")
+    if allView.Search then allView:Search(profession, text) end
+  end
+
+  -- ... or to one page of a profession ("trainers" ...; the addon's search, 6.13.0-beta13)
+  FLT.OpenProfessionSub = function(profession, sub) showProfession(profession, sub) end
+
   showFavorPage=function(sub)
     hideViews(); subnav:Hide(); favorPage:Show(); setNavButtonState("favor"); updateFavor()
     local calcOn = sub=="calc" and UI.CreateFavorCalc and FLT.FavorCalc

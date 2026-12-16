@@ -29,15 +29,20 @@ FLT.DUNGEON_REGISTRY["Ruins of Lordaeron"] = {
         {
             level = 21,
             id = 97288,
+            rewardChoice = true,
             liveXPFallback = 3450,
             name = "Unending Torment",
-            requires = 16,
+            requires = 15,
             faction = "Horde",
             pickup = "Abominable Head, a drop inside Ruins of Lordaeron",
             objective = "Deliver the Abominable Head to someone within the Undercity.",
             turnin = "Master Apothecary Faranell, Undercity (48.8, 69.3)",
             startItem = {280438, "Abominable Head", 1, "Source: The Baron."},
-            rewardItems = {},
+            rewardItems = {
+                {279864, "Monstrous Cleaver", 3},
+                {279865, "Grave Shroud", 3},
+                {279867, "Slain Baron's Signet", 3},
+            },
             rewardSummary = "3,450 XP",
             note = "Part 1 of 5. At the end of the chain you pick Monstrous Cleaver, Grave Shroud or Slain Baron's Signet.",
         },
@@ -138,9 +143,11 @@ FLT.DUNGEON_REGISTRY["Ruins of Lordaeron"] = {
             objective = "Bring the Blood-Stained Letter to Orphan Matron Nightingale in Stormwind City.",
             turnin = "Orphan Matron Nightingale, Stormwind City (56.3, 54.0)",
             startItem = {251522, "Blood-Stained Letter", 1, "Graveyard area of Ruins of Lordaeron (inside the dungeon)."},
-            rewardItems = {},
-            rewardSummary = "6,200 XP · +150 Undercity",
+            rewardItems = {
+                {279870, "Tarnished Locket", 3},
+            },
             note = "Reading the Blood-Stained Letter gives you this quest. It continues with a second quest of the same name.",
+            rewardSummary = "6,200 XP",
         },
         {
             level = 22,
@@ -176,20 +183,6 @@ FLT.DUNGEON_REGISTRY["Ruins of Lordaeron"] = {
             },
             rewardSummary = "4,600 XP · +150 Undercity",
         },
-        {
-            level = 22,
-            id = 95161,
-            name = "Remember That I Love You",
-            requires = 15,
-            faction = "Alliance",
-            pickup = "Orphan Matron Nightingale, Stormwind City (56.3, 54.0)",
-            objective = "Deliver the Blood-Stained Letter to Avette Fellwood in Duskwood.",
-            note = "Follow-up of the first quest of the same name.",
-            turnin = "Avette Fellwood, Duskwood (73.0, 44.4)",
-            rewardItems = {
-                {279870, "Tarnished Locket", 2},
-            },
-        },
     },
     bosses = {
         {
@@ -212,6 +205,17 @@ FLT.DUNGEON_REGISTRY["Ruins of Lordaeron"] = {
                 {271201, "Atrophic Girdle", "Waist, Mail", 3},
                 {271202, "Witherbite Bracers", "Wrist, Leather", 3},
                 {271203, "Segmented Spider Leg", "Two-Hand, Staff", 3},
+            },
+        },
+        {
+            name = "Viktor the Vile",
+            npcID = 256035,
+            displayID = 139455,
+            aliases = {"Viktor the Vile"},
+            loot = {
+                {271211, "Vilewalkers", "Feet, Mail", 3},
+                {271212, "Bloodied Chestwraps", "Chest, Leather", 3},
+                {271218, "Vileblood Scimitar", "One-Hand, Sword", 3},
             },
         },
         {
@@ -242,21 +246,10 @@ FLT.DUNGEON_REGISTRY["Ruins of Lordaeron"] = {
             displayID = 144175,
             aliases = {"Rath'mael", "Rath’mael"},
             loot = {
-                {273085, "Blueprint: Fermenter", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
                 {271213, "Mirror of Rath'mael", "Off Hand, Shield", 3},
                 {271214, "Rotmender's Treads", "Feet, Cloth", 3},
                 {271215, "Coldspire Staff", "Two-Hand, Staff", 3},
-            },
-        },
-        {
-            name = "Viktor the Vile",
-            npcID = 256035,
-            displayID = 139455,
-            aliases = {"Viktor the Vile"},
-            loot = {
-                {271211, "Vilewalkers", "Feet, Mail", 3},
-                {271212, "Bloodied Chestwraps", "Chest, Leather", 3},
-                {271218, "Vileblood Scimitar", "One-Hand, Sword", 3},
+                {273085, "Blueprint: Fermenter", "Blueprint", 2},
             },
         },
         {
@@ -275,10 +268,10 @@ FLT.DUNGEON_REGISTRY["Ruins of Lordaeron"] = {
     },
     -- trash: blue drops of the dungeon's enemies (Wowhead Forever zone drops, 13.11.2026)
     trashLoot = {
+        {286981, "Death Bindings", "Wrist, Mail", 3},
         {286977, "Sword of the Fallen", "Two-Hand, Sword", 3},
         {286978, "Rotmender's Garb", "Chest, Cloth", 3},
         {286979, "Rotmender's Gloves", "Hands, Cloth", 3},
         {286980, "Rotmender's Sash", "Waist, Cloth", 3},
-        {286981, "Death Bindings", "Wrist, Mail", 3},
     },
 }

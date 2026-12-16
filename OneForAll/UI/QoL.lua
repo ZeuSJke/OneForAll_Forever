@@ -16,7 +16,7 @@ local openDropDown -- below
 -- Kept for all versions of a minor line (5.7.0 ... 5.7.x); emptied when the next minor line
 -- (5.8.0) starts (TODO.md "Neu-Markierungen").
 local NEW_TAGS = { -- option key = version; since 6.3.0 (user 27.11.2026) a mark lives for one version (and its hotfixes) only
-  bisTipClass = "6.11.0", bisTipSpec = "6.11.0", gearSets = "6.11.0", gearSetSpec = "6.11.0",
+  dungeonPos = "6.17.0", -- your position on the dungeon map, back from bearings (6.17.0-beta2)
 }
 -- placed left of the checkbox (or of the label when there is none), user 16.10.
 local function newTag(parent, anchor, key, dx)
@@ -516,6 +516,20 @@ local function createQoLPanel(parent)
     -- 6.9.0-beta3 (user 03.12.: "beim tracker bitte noch einen setup button ... in die settings vom dungeon tracker")
     button(r, N"Settings", 90, N"Opens the dungeon tracker's settings window (the same as the cog on the tracker).", function() if FLT.RunTracker and FLT.RunTracker.OpenSettings then FLT.RunTracker.OpenSettings() end end)
   end
+  do -- 6.13.0-beta7 (user 09.12.2026: "in den qol eine einstellung machen fuer liste oder nur portraits")
+    local r = row(g, N"Layout", N"The bosses as a list, or only their portraits side by side.", N"List: one row per boss with its name, the killed ones folded. Portraits only: every boss as a square picture, five in a row - gold edge = the next boss, blue = a rare, a green check = killed. Clicks and tooltips work the same in both.", 24)
+    local b = dropButton(r, 150)
+    local function isGrid() local RT = FLT.RunTracker; return RT and RT.Cfg and RT.Cfg().grid and true or false end
+    local function show() b:SetLabel(isGrid() and L["Portraits only"] or L["List"]) end
+    b:SetScript("OnClick", function(self)
+      openDropDown(self, { { key = "list", label = L["List"] }, { key = "grid", label = L["Portraits only"] } }, isGrid() and "grid" or "list", function(k)
+        local RT = FLT.RunTracker
+        if RT and RT.Cfg then RT.Cfg().grid = (k == "grid") or nil; if RT.Layout then RT.Layout() end end
+        show()
+      end)
+    end)
+    refreshers[#refreshers + 1] = show
+  end
   -- MINIMAP: its own entry in the list, under World Map (6.9.0-beta9, user 04.12.: "die optionen zu 'Minimap' links als separaten
   -- eintrag in der Liste fuehren unter World Map"; moved there in the list once all categories exist)
   local iface = c
@@ -906,6 +920,8 @@ local function createQoLPanel(parent)
   end
   -- beta22 (user 07.12.2026: "den button bitte dort bei Gear Value rein machen unter gear sets"; on by default)
   check(g, N"Equipping a set also picks its spec", N"Equip makes the set's spec the one the Gear Value compares for.", N"When you equip a gear set, its spec becomes the one the Gear Value compares for - in tooltips, the bags and the Gear Planner.", "gearSetSpec", 24)
+  -- 6.14.0-beta3 (user 09.12.2026: "ja mit option, standardmaessig an")
+  check(g, N"Shift + right-click adds to the gear set", N"Shift + right-click gear in your bags: add it to the set you wear and equip it.", N"Asks first. The item goes into the gear set you wear (or the one you equipped last) and is put on; rings and trinkets take an empty slot of the set or replace the one with the lower item level. Not in combat.", "gearSetQuick", 24)
   check(g, N"Arrow color by armor type", N"Yellow arrow for upgrades in a lighter armor type.", N"The green arrow stays for upgrades in the best armor type of your class. Upgrades in a lighter type get a yellow arrow: warriors and paladins wear plate from level 40 (mail before), hunters and shamans mail from 40 (leather before), rogues and druids leather. Cloaks, jewelry, shields and weapons are not affected. Needs \"Gear Value\".", "arrowTiers", 24)
   g = gItems
   check(g, N"Short green stats", N"Long \"Equip:\" lines as short stats, e.g. \"+1% Hit\".", N"\"Equip: Improves your chance to hit by 1%.\" becomes \"+1% Hit\", spell damage and healing get a line each, and \"Enchanted:\" lines put the number first. Lines it does not know stay as they are. Hover the item again after switching.", "shortStats")
@@ -1061,15 +1077,12 @@ local function createQoLPanel(parent)
   -- 6.4.0-beta10 (user 28.11.: "smaller Dungeon Map"): only the map in its own small window on M
   check(g, N"Smaller dungeon map", N"M in a dungeon opens only the map, in its own small window.", N"Instead of OneForAll's window, M opens just the dungeon map in a small window: drag it by its title, size it at the bottom right corner (both are kept). It stays open while you play until you close it or leave the dungeon. Clicking a boss opens its loot in OneForAll.", "miniDungeonMap")
   -- (its opacity slider of 6.4.0-beta11 was removed again in beta12, user 28.11.)
-  -- Your position on the dungeon map (6.4.0 - 6.10.0-beta16): Blizzard's game update of 05.12.2026 ended it, the feature and its code
-  -- were taken out in 6.10.0-beta17 (user 06.12.2026). The switch stays in its place for now, greyed out with a note why.
-  do
-    local r = check(g, N"Your position on the dungeon map", N"Not working at the moment: a game update by Blizzard blocks it.",
-      N"Since Blizzard's game update of 5 December 2026 addons can no longer find your position inside dungeons, so this was taken out of OneForAll. The dungeon map itself, its bosses and the path work as before.",
-      nil, nil, function() return false end, function() end)
-    r.cb:Disable(); r.cb:SetAlpha(0.4); r:SetScript("OnClick", nil)
-    r.label:SetTextColor(0.5, 0.5, 0.5); r.desc:SetTextColor(0.85, 0.55, 0.30)
-  end
+  -- Your position on the dungeon map (6.4.0 - 6.9.0 from distances; Blizzard's game update of 05.12.2026 ended that, taken out in
+  -- 6.10.0-beta17). Back in 6.17.0-beta2 from BEARINGS (DungeonLocator.lua; user 14.12.2026: "so und nun bauen wir wieder die dungeon
+  -- positionen"), on by default (user 14.12.2026: "An")
+  check(g, N"Your position on the dungeon map", N"An arrow shows where you are on OneForAll's dungeon map.",
+    N"Inside a dungeon an arrow on its map shows where you are and where you look, and the floor you are on stays bright. Stand still for a moment: the position is found from where the game's navigation marker of several flight masters appears on your screen - turning the camera or walking starts the search again. While the map is open, the game's navigation arrow cannot show your quest or waypoint - it comes back when you close the map. Also on the map itself: \"Show own position\".",
+    "dungeonPos")
   -- 6.6.0-beta5 (user 30.11.: Forever Dungeon Routes' paths, "standardmaessig an")
   check(g, N"Path on the dungeon map (beta)", N"The usual way through the dungeon on OneForAll's dungeon map.", N"A gold line shows the main way from the entrance past the bosses, thinner lines the side ways. Known for most dungeons, approximate for the new WoW Forever dungeons. Also on the map itself (cog): \"Show path (beta)\". Paths: Forever Dungeon Routes by Checkov23.", "dungeonPath")
 
@@ -1191,7 +1204,7 @@ local function createQoLPanel(parent)
       if win and win:IsShown() then win.fill() end
     end
     local function buildWin()
-      win = CreateFrame("Frame", "OneForAllBuffList", UIParent); win:SetSize(600, 120); win:SetPoint("CENTER", 0, 60)
+      win = CreateFrame("Frame", "OneForAllBuffList", UIParent); win:SetSize(740, 120); win:SetPoint("CENTER", 0, 60)
       win:SetFrameStrata("DIALOG"); win:SetToplevel(true); win:EnableMouse(true); win:SetMovable(true); win:SetClampedToScreen(true)
       win:RegisterForDrag("LeftButton"); win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
       UI.FramedPanel(win)
@@ -1207,11 +1220,11 @@ local function createQoLPanel(parent)
       win.all:SetScript("OnClick", function() Q.ClearBuffReminders(); show() end)
       win.rows = {}
       local function newRow(i)
-        local r = CreateFrame("Frame", nil, win); r:SetSize(564, 24); r:SetPoint("TOPLEFT", 18, -66 - (i - 1) * 26)
+        local r = CreateFrame("Frame", nil, win); r:SetSize(704, 24); r:SetPoint("TOPLEFT", 18, -66 - (i - 1) * 26)
         r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(18, 18); r.icon:SetPoint("LEFT", 0, 0); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         r.name = FLT.NewFS(r, nil, "OVERLAY", "GameFontHighlight"); r.name:SetPoint("LEFT", 26, 0); r.name:SetWidth(190); r.name:SetJustifyH("LEFT")
         if r.name.SetWordWrap then r.name:SetWordWrap(false) end
-        r.sec = FLT.NewFS(r, nil, "OVERLAY", "GameFontDisableSmall"); r.sec:SetPoint("LEFT", 222, 0); r.sec:SetWidth(44); r.sec:SetJustifyH("RIGHT")
+        r.sec = FLT.NewFS(r, nil, "OVERLAY", "GameFontDisableSmall"); r.sec:SetPoint("LEFT", 208, 0); r.sec:SetWidth(44); r.sec:SetJustifyH("RIGHT")
         r.del = UI.GoldButton(r, "X", 20, 20, nil, 10); r.del:SetPoint("RIGHT", 0, 0)
         r.del:SetScript("OnClick", function() if r.key then Q.RemoveBuffReminder(r.key); show() end end)
         r.chips = {}
@@ -1225,6 +1238,35 @@ local function createQoLPanel(parent)
           end)
           r.chips[bit] = c; prev = c
         end
+        -- "Spec" (6.13.0-beta2 / beta3, user 08.12.2026: "ein dropdown mit multi auswahl"): All specs, or one or more specs of your
+        -- class - the buff then only reminds while one of them is the spec chosen in the Gear Planner. The list stays open while
+        -- you tick (it is opened again after each pick).
+        r.spec = UI.GoldButton(r, L["All specs"], 130, 20, nil, 10); r.spec:SetPoint("RIGHT", prev, "LEFT", -12, 0)
+        local function openSpecs()
+          if not r.key then return end
+          local GV = FLT.GearValue
+          local specs = GV and GV.Specs and GV.Specs() or {}
+          local mask = Q.BuffSpecs(r.key)
+          local opts = { { key = 0, label = L["All specs"], checked = mask == nil } }
+          for k, sp in ipairs(specs) do opts[#opts + 1] = { key = k, label = L[sp.name], checked = mask ~= nil and math.floor(mask / 2 ^ (k - 1)) % 2 == 1 } end
+          openDropDown(r.spec, opts, nil, function(k)
+            local m = Q.BuffSpecs(r.key) or 0
+            if k == 0 then m = nil
+            else
+              local bit = 2 ^ (k - 1)
+              m = math.floor(m / bit) % 2 == 1 and m - bit or m + bit
+            end
+            Q.SetBuffSpecs(r.key, m, #specs); win.fill()
+            if k ~= 0 then openSpecs() end
+          end, 150)
+        end
+        r.spec:SetScript("OnClick", openSpecs)
+        r.spec:SetScript("OnEnter", function(self)
+          GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L["Spec"], 1, 0.82, 0.2)
+          GameTooltip:AddLine(L["All specs: the buff always reminds you. One or more specs: only while one of them is the spec chosen in the Gear Planner (or, with \"Active spec\" there, the one your talents make)."], 0.9, 0.9, 0.9, true)
+          GameTooltip:Show()
+        end)
+        r.spec:SetScript("OnLeave", function() GameTooltip:Hide() end)
         win.rows[i] = r
         return r
       end
@@ -1240,6 +1282,13 @@ local function createQoLPanel(parent)
             local on = math.floor(m / bit) % 2 == 1
             c:SetActive(on); c:SetAlpha(on and 1 or 0.45)
           end
+          local GV = FLT.GearValue
+          local specs = GV and GV.Specs and GV.Specs() or {}
+          local mask, names = Q.BuffSpecs(e.name), {}
+          for k, sp in ipairs(specs) do if mask and math.floor(mask / 2 ^ (k - 1)) % 2 == 1 then names[#names + 1] = L[sp.name] end end
+          -- (one name, or how many: two names do not fit the button)
+          r.spec:SetLabel(#names == 0 and L["All specs"] or (#names == 1 and names[1] or string.format(L["%d specs"], #names)))
+          r.spec:SetActive(#names > 0); r.spec:SetShown(#specs > 0)
           r:Show()
         end
         for i = n + 1, #win.rows do win.rows[i]:Hide(); win.rows[i].key = nil end
@@ -1252,6 +1301,9 @@ local function createQoLPanel(parent)
       if win and win:IsShown() then win:Hide(); return end
       if not win then buildWin() end
       win.fill(); win:Show()
+      -- above OneForAll's window (same layer, and the click on the button had just raised that one: the list opened behind it and
+      -- it took several clicks to see it - 6.12.0, user 08.12.2026)
+      if win.Raise then win:Raise() end
     end)
     b.show = show; list = b
     refreshers[#refreshers + 1] = show
@@ -1266,11 +1318,11 @@ local function createQoLPanel(parent)
   end
   -- 6.9.0-beta7 (Discord deaders, 5 votes)
   check(g, N"Time left while crafting", N"Shows how many crafts are left and how long they take, above the cast bar.", N"When you craft several items in a row (Create All, a number in the box): \"12 left - 0:36\" above your cast bar, worked out again with every craft. An open Skill-Up guide shows it at its current step too.", "craftTimeLeft")
-  check(g, N"Nearby Library Book alerts", N"Popup when you are close to a missing library book.", nil, nil, nil,
+  check(g, N"Nearby Library Book alerts", N"A chat line when you are close to a missing library book.", nil, nil, nil,
     function() return FLT.IsNearbyAlertsEnabled and FLT:IsNearbyAlertsEnabled() and true or false end,
     function(v) if FLT.SetNearbyAlertsEnabled then FLT:SetNearbyAlertsEnabled(v) end end)
   -- 6.2.7 (user 13.11.: "damit man es ausschalten kann waehrend man fliegt")
-  check(g, N"Not while flying", N"No book popup while you are on a flight path or flying mount.", nil, "bookAlertNoFlying", 24)
+  check(g, N"Not while flying", N"No book alert while you are on a flight path or flying mount.", nil, "bookAlertNoFlying", 24)
   check(g, N"Boat and zeppelin timer", N"A small window with the times while you stand at a ship dock or zeppelin tower.", N"Shows when the boat, zeppelin or airship of that dock arrives and leaves, counting down. It appears by itself near the dock and goes when you walk away; drag it where you like. The times are estimates from the server clock.", "dockTimer")
   check(g, N"Pet ability alerts (Hunter)", N"Popup when a beast nearby teaches a higher ability rank your pets can learn.", nil, nil, nil,
     function() return FLT.IsPetTeachAlertsEnabled and FLT:IsPetTeachAlertsEnabled() and true or false end,
@@ -1535,6 +1587,51 @@ local function createQoLPanel(parent)
     if search ~= "" then searchBox:SetText("") end
     for _, t in ipairs(tools) do if t.key == key then selectCat("tools"); openTool = t; layout(); return end end -- a tool: straight to it
     selectCat(key)
+  end
+
+  -- the addon's search (UI/Search.lua) hands its text to the settings' own search
+  UI.QoLSearch = function(t) searchBox:SetText(t or "") end
+  -- ... and lists every option (6.13.0-beta12, user 09.12.2026: "das sollte auch fuer qol moeglich sein"): its name (the English
+  -- key), its shown text and its group; UI.QoLShow(name) opens the option's group, scrolls to it and lights it for a moment
+  UI.QoLOptions = function()
+    local out = {}
+    for _, list in ipairs({ cats, tools }) do
+      for _, cat in ipairs(list) do
+        for _, gr in ipairs(cat.groups) do
+          for _, r in ipairs(gr.rows) do out[#out + 1] = { name = r.name, label = L[r.name], cat = L[cat.label], find = r.find } end
+        end
+      end
+    end
+    return out
+  end
+  UI.QoLShow = function(name)
+    for _, list in ipairs({ cats, tools }) do
+      for _, cat in ipairs(list) do
+        for _, gr in ipairs(cat.groups) do
+          for _, r in ipairs(gr.rows) do
+            if r.name == name then
+              UI.QoLSelect(cat.key)
+              if not r.flash then
+                r.flash = r:CreateTexture(nil, "BACKGROUND"); r.flash:SetAllPoints(); r.flash:SetColorTexture(FLT.SkinC(0.90, 0.66, 0.22, 0.28))
+              end
+              r.flash:Show()
+              if C_Timer and C_Timer.After then
+                C_Timer.After(0, function() -- positions are known one frame later
+                  local top, rt = child:GetTop(), r:GetTop()
+                  if top and rt and sf.SetVerticalScroll then
+                    local range = sf:GetVerticalScrollRange() or 0
+                    sf:SetVerticalScroll(math.max(0, math.min(range, top - rt - 60)))
+                  end
+                end)
+                C_Timer.After(2.5, function() r.flash:Hide() end)
+              end
+              return true
+            end
+          end
+        end
+      end
+    end
+    return false
   end
 
   panel:SetScript("OnShow", function() for _, f in ipairs(refreshers) do f() end; updateCounts() end)

@@ -35,7 +35,7 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
         },
         {
             id = 4903,
-            liveXPFallback = 8300,
+            liveXPFallback = 15350,
             name = "Warlord's Command",
             level = 60,
             requires = 55,
@@ -45,7 +45,7 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             turnin = "Warlord Goretooth, Badlands",
             rewardItems = {{13958, "Wyrmthalak's Shackles", 3}, {13959, "Omokk's Girth Restrainer", 3}, {13961, "Halycon's Muzzle", 3}, {13962, "Vosh'gajin's Strand", 3}, {13963, "Voone's Vice Grips", 3}},
             rewardChoice = true,
-            rewardSummary = "8,300 XP",
+            rewardSummary = "15,350 XP",
         },
         {
             id = 4701,
@@ -160,6 +160,7 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
         {
             level = 59,
             id = 4982,
+            rewardChoice = true,
             liveXPFallback = 11850,
             name = "Bijou's Belongings",
             requires = 55,
@@ -168,6 +169,8 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             objective = "Find Bijou's Belongings and return them to her. You recall her mentioning that she stashed them on the bottom floor of the city. ",
             turnin = "Bijou, inside Lower Blackrock Spire",
             rewardItems = {
+                {15858, "Freewind Gloves", 2},
+                {15859, "Seapost Girdle", 2},
             },
             rewardSummary = "11,850 XP · 1g 80s",
         },
@@ -191,35 +194,8 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             },
             rewardSummary = "16,200 XP",
         },
-        {
-            level = 60,
-            id = 5306,
-            name = "Snakestone of the Shadow Huntress",
-            profession = { "Blacksmithing", 250 }, -- 6.11.0-beta38 (QuestieDB requiredSkill; user 07.12.2026)
-            requires = 50,
-            faction = "Both",
-            pickup = "Kilram, Winterspring (61.3, 37.1)",
-            objective = "Travel to Blackrock Spire and slay Shadow Hunter Vosh'gajin. Recover Vosh'gajin's Snakestone and return to Kilram.",
-            turnin = "Kilram, Winterspring",
-            rewardItems = {
-                {12821, "Plans: Dawn's Edge", 3},
-            },
-        },
     },
     bosses = {
-        {
-            name = "Highlord Omokk",
-            npcID = 9196,
-            displayID = 11565,
-            loot = {
-                {16670, "Boots of Elements", "Feet, Mail", 3},
-                {13166, "Slamshot Shoulders", "Shoulder, Plate", 3},
-                {13168, "Plate of the Shaman King", "Chest, Plate", 3},
-                {13170, "Skyshroud Leggings", "Legs, Cloth", 3},
-                {13169, "Tressermane Leggings", "Legs, Leather", 3},
-                {13167, "Fist of Omokk", "Two-Hand, Mace", 3},
-            },
-        },
         {
             name = "Spirestone Butcher",
             npcID = 9219,
@@ -246,9 +222,23 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             displayID = 11578,
             rare = true,
             loot = {
-                {13282, "Ogreseer Tower Boots", "Feet, Cloth", 3},
                 {13283, "Magus Ring", "Finger", 3},
+                {13282, "Ogreseer Tower Boots", "Feet, Cloth", 3},
                 {13261, "Globe of D'sak", "Held In Off-Hand", 3},
+            },
+        },
+        {
+            name = "Highlord Omokk",
+            npcID = 9196,
+            displayID = 11565,
+            loot = {
+                {12336, "Gemstone of Spirestone", "Quest Item", 2},
+                {13166, "Slamshot Shoulders", "Shoulder, Plate", 3},
+                {13167, "Fist of Omokk", "Two-Hand, Mace", 3},
+                {13168, "Plate of the Shaman King", "Chest, Plate", 3},
+                {13169, "Tressermane Leggings", "Legs, Leather", 3},
+                {13170, "Skyshroud Leggings", "Legs, Cloth", 3},
+                {16670, "Boots of Elements", "Feet, Mail", 3},
             },
         },
         {
@@ -256,13 +246,13 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             npcID = 9236,
             displayID = 9732,
             loot = {
-                {12654, "Doomshot", "Projectile, Arrow", 3}, -- Dungeon Journal (user 25.11.2026)
+                {13255, "Trueaim Gauntlets", "Hands, Mail", 3},
+                {12626, "Funeral Cuffs", "Wrist, Cloth", 3},
                 {16712, "Shadowcraft Gloves", "Hands, Leather", 3},
                 {13257, "Demonic Runed Spaulders", "Shoulder, Leather", 3},
-                {12626, "Funeral Cuffs", "Wrist, Cloth", 3},
-                {13255, "Trueaim Gauntlets", "Hands, Mail", 3},
-                {12653, "Riphook", "Ranged, Bow", 3},
                 {12651, "Blackcrow", "Ranged, Crossbow", 3},
+                {12653, "Riphook", "Ranged, Bow", 3},
+                {12654, "Doomshot", "Projectile, Arrow", 3},
             },
         },
         {
@@ -270,13 +260,27 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             npcID = 9237,
             displayID = 9733,
             loot = {
-                {16676, "Beaststalker's Gloves", "Hands, Mail", 3},
+                {12335, "Gemstone of Smolderthorn", "Quest Item", 2},
                 {13177, "Talisman of Evasion", "Neck", 3},
                 {13179, "Brazecore Armguards", "Wrist, Mail", 3},
+                {16676, "Beaststalker's Gloves", "Hands, Mail", 3},
+                {12582, "Keris of Zul'Serak", "One-Hand, Dagger", 3},
                 {22231, "Kayser's Boots of Precision", "Feet, Cloth", 3},
                 {13173, "Flightblade Throwing Axe", "Thrown, Thrown", 3},
-                {12582, "Keris of Zul'Serak", "One-Hand, Dagger", 3},
-                {13175, "Voone's Twitchbow", "Ranged, Bow", 2},
+            },
+        },
+        {
+            name = "Mor Grayhoof",
+            rare = true,
+            npcID = 16080,
+            displayID = 15997, -- CMaNGOS classic-db creature_template
+            description = "Summoned with the Brazier of Beckoning (Tier 0.5 set quests).",
+            loot = { -- loot: CMaNGOS classic-db (user 23.11.2026)
+                {22306, "Ironweave Belt", "Waist, Cloth", 3},
+                {22319, "Tome of Divine Right", "Held In Off-Hand", 3},
+                {22322, "The Jaw Breaker", "One-Hand, Mace", 3},
+                {22325, "Belt of the Trickster", "Waist, Leather", 3},
+                {22398, "Idol of Rejuvenation", "Relic, Idol", 3},
             },
         },
         {
@@ -284,10 +288,11 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             npcID = 10596,
             displayID = 9929,
             loot = {
-                {16715, "Wildheart Boots", "Feet, Leather", 3},
                 {13244, "Gilded Gauntlets", "Hands, Mail", 3},
+                {16715, "Wildheart Boots", "Feet, Leather", 3},
                 {13213, "Smolderweb's Eye", "Trinket", 3},
                 {13183, "Venomspitter", "One-Hand, Mace", 3},
+                {249521, "Formula: Dormant Heart of the Mountain", "Recipe, Enchanting", 3},
             },
         },
         {
@@ -307,62 +312,11 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             displayID = 11583,
             description = "Summoned with the quest Urok Doomhowl.",
             loot = {
-                {13053, "Doombringer", "Two-Hand, Sword", 3}, -- Dungeon Journal (user 25.11.2026)
                 {13258, "Slaghide Gauntlets", "Hands, Leather", 3},
-                {22232, "Marksman's Girdle", "Waist, Mail", 3},
                 {13259, "Ribsteel Footguards", "Feet, Plate", 3},
+                {22232, "Marksman's Girdle", "Waist, Mail", 3},
                 {13178, "Rosewine Circle", "Finger", 3},
-            },
-        },
-        {
-            name = "Quartermaster Zigris",
-            npcID = 9736,
-            displayID = 9738,
-            loot = {
-                {16673, "Cord of Elements", "Waist, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
-                {16680, "Beaststalker's Belt", "Waist, Mail", 3}, -- Dungeon Journal (user 25.11.2026)
-                {16683, "Magister's Bindings", "Wrist, Cloth", 3}, -- Dungeon Journal (user 25.11.2026)
-                {16696, "Devout Belt", "Waist, Cloth", 3}, -- Dungeon Journal (user 25.11.2026)
-                {16703, "Dreadmist Bracers", "Wrist, Cloth", 3}, -- Dungeon Journal (user 25.11.2026)
-                {16713, "Shadowcraft Belt", "Waist, Leather", 3}, -- Dungeon Journal (user 25.11.2026)
-                {16735, "Bracers of Valor", "Wrist, Plate", 3}, -- Dungeon Journal (user 25.11.2026)
-                {16716, "Wildheart Belt", "Waist, Leather", 3}, -- Dungeon Journal (user 25.11.2026)
-                {273115, "Blueprint: Iron Oven", "Blueprint", 2}, -- Dungeon Journal (user 25.11.2026)
-                {13253, "Hands of Power", "Hands, Cloth", 3},
-                {13252, "Cloudrunner Girdle", "Waist, Leather", 3},
-            },
-        },
-        {
-            name = "Halycon",
-            npcID = 10220,
-            displayID = 9567,
-            loot = {
-                {13212, "Halycon's Spiked Collar", "Neck", 3},
-                {22313, "Ironweave Bracers", "Wrist, Cloth", 3},
-                {13211, "Slashclaw Bracers", "Wrist, Mail", 3},
-                {13210, "Pads of the Dread Wolf", "Feet, Leather", 3},
-            },
-        },
-        {
-            name = "Gizrul the Slavener",
-            npcID = 10268,
-            displayID = 9564,
-            loot = {
-                {16718, "Wildheart Spaulders", "Shoulder, Leather", 3},
-                {13208, "Bleak Howler Armguards", "Wrist, Leather", 3},
-                {13206, "Wolfshear Leggings", "Legs, Cloth", 3},
-                {13205, "Rhombeard Protector", "Off Hand, Shield", 3},
-            },
-        },
-        {
-            name = "Ghok Bashguud",
-            npcID = 9718,
-            displayID = 11809,
-            rare = true,
-            loot = {
-                {13203, "Armswake Cloak", "Back", 3},
-                {13198, "Hurd Smasher", "One-Hand, Fist Weapon", 3},
-                {13204, "Bashguuder", "One-Hand, Mace", 3},
+                {13053, "Doombringer", "Two-Hand, Sword", 3},
             },
         },
         {
@@ -371,9 +325,10 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             displayID = 9668,
             rare = true,
             loot = {
-                {12637, "Backusarian Gauntlets", "Hands, Plate", 3},
                 {12634, "Chiselbrand Girdle", "Waist, Mail", 3},
+                {12637, "Backusarian Gauntlets", "Hands, Plate", 3},
                 {12621, "Demonfork", "Main Hand, Axe", 3},
+                {12838, "Plans: Arcanite Reaper", "Recipe, Blacksmithing", 3},
             },
         },
         {
@@ -387,46 +342,78 @@ FLT.DUNGEON_REGISTRY["Lower Blackrock Spire"] = {
             },
         },
         {
+            name = "Quartermaster Zigris",
+            npcID = 9736,
+            displayID = 9738,
+            loot = {
+                {13252, "Cloudrunner Girdle", "Waist, Leather", 3},
+                {13253, "Hands of Power", "Hands, Cloth", 3},
+                {16673, "Cord of Elements", "Waist, Mail", 3},
+                {16680, "Beaststalker's Belt", "Waist, Mail", 3},
+                {16683, "Magister's Bindings", "Wrist, Cloth", 3},
+                {16696, "Devout Belt", "Waist, Cloth", 3},
+                {16703, "Dreadmist Bracers", "Wrist, Cloth", 3},
+                {16713, "Shadowcraft Belt", "Waist, Leather", 3},
+                {16735, "Bracers of Valor", "Wrist, Plate", 3},
+                {16716, "Wildheart Belt", "Waist, Leather", 3},
+                {12835, "Plans: Annihilator", "Recipe, Blacksmithing", 3},
+                {273115, "Blueprint: Iron Oven", "Blueprint", 2},
+            },
+        },
+        {
+            name = "Halycon",
+            npcID = 10220,
+            displayID = 9567,
+            loot = {
+                {13212, "Halycon's Spiked Collar", "Neck", 3},
+                {13211, "Slashclaw Bracers", "Wrist, Mail", 3},
+                {13210, "Pads of the Dread Wolf", "Feet, Leather", 3},
+                {22313, "Ironweave Bracers", "Wrist, Cloth", 3},
+            },
+        },
+        {
+            name = "Gizrul the Slavener",
+            npcID = 10268,
+            displayID = 9564,
+            loot = {
+                {13206, "Wolfshear Leggings", "Legs, Cloth", 3},
+                {13205, "Rhombeard Protector", "Off Hand, Shield", 3},
+                {13208, "Bleak Howler Armguards", "Wrist, Leather", 3},
+                {16718, "Wildheart Spaulders", "Shoulder, Leather", 3},
+            },
+        },
+        {
+            name = "Ghok Bashguud",
+            npcID = 9718,
+            displayID = 11809,
+            rare = true,
+            loot = {
+                {13203, "Armswake Cloak", "Back", 3},
+                {13204, "Bashguuder", "One-Hand, Mace", 3},
+                {13198, "Hurd Smasher", "One-Hand, Fist Weapon", 3},
+            },
+        },
+        {
             name = "Overlord Wyrmthalak",
             npcID = 9568,
             displayID = 8711,
             loot = {
-                {13143, "Mark of the Dragon Lord", "Finger", 4},
-                {16679, "Beaststalker's Mantle", "Shoulder, Mail", 3},
-                {13162, "Reiver Claws", "Hands, Plate", 3},
-                {13164, "Heart of the Scale", "Trinket", 3},
-                {22321, "Heart of Wyrmthalak", "Trinket", 3},
-                {13163, "Relentless Scythe", "Two-Hand, Sword", 3},
-                {13148, "Chillpike", "Two-Hand, Polearm", 3},
+                {12337, "Gemstone of Bloodaxe", "Quest Item", 2},
                 {13161, "Trindlehaven Staff", "Two-Hand, Staff", 3},
-            },
-        },
-        {
-            name = "Mor Grayhoof",
-            npcID = 16080,
-            optional = true,
-            displayID = 15997, -- CMaNGOS classic-db creature_template
-            description = "Summoned with the Brazier of Beckoning (Tier 0.5 set quests).",
-            loot = { -- loot: CMaNGOS classic-db (user 23.11.2026)
-                {22306, "Ironweave Belt", "Waist, Cloth", 3},
-                {22319, "Tome of Divine Right", "Held In Off-Hand", 3},
-                {22322, "The Jaw Breaker", "One-Hand, Mace", 3},
-                {22325, "Belt of the Trickster", "Waist, Leather", 3},
-                {22398, "Idol of Rejuvenation", "Relic, Idol", 3},
+                {13162, "Reiver Claws", "Hands, Plate", 3},
+                {13163, "Relentless Scythe", "Two-Hand, Sword", 3},
+                {13164, "Heart of the Scale", "Trinket", 3},
+                {16679, "Beaststalker's Mantle", "Shoulder, Mail", 3},
+                {22321, "Heart of Wyrmthalak", "Trinket", 3},
+                {13143, "Mark of the Dragon Lord", "Finger", 4},
             },
         },
     },
     trashLoot = {
-        {16696, "Devout Belt", "Waist, Cloth", 3},
-        {16685, "Magister's Belt", "Waist, Cloth", 3},
-        {16683, "Magister's Bindings", "Wrist, Cloth", 3},
-        {16703, "Dreadmist Bracers", "Wrist, Cloth", 3},
-        {16713, "Shadowcraft Belt", "Waist, Leather", 3},
-        {16716, "Wildheart Belt", "Waist, Leather", 3},
-        {16680, "Beaststalker's Belt", "Waist, Mail", 3},
-        {16673, "Cord of Elements", "Waist, Mail", 3},
-        {16736, "Belt of Valor", "Waist, Plate", 3},
-        {16735, "Bracers of Valor", "Wrist, Plate", 3},
-        {13260, "Wind Dancer Boots", "Feet, Mail", 3},
+        {14513, "Pattern: Robe of the Archmage", "Recipe, Tailoring", 4},
+        {251451, "Plans: Stalwart Helm", "Recipe, Blacksmithing", 4},
+        {15775, "Pattern: Volcanic Shoulders", "Recipe, Leatherworking", 2},
+        {16250, "Formula: Enchant Weapon - Superior Striking", "Recipe, Enchanting", 2},
+        {16244, "Formula: Enchant Gloves - Greater Strength", "Recipe, Enchanting", 2},
     },
 }

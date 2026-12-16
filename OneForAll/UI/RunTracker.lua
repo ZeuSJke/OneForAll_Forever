@@ -1,6 +1,5 @@
 local ADDON, FLT = ...
--- 6.2.14 (user 23.11.2026: "so einen tracker machen wie dungeon journal hat" - the idea only, Dungeon Journal has no licence;
--- own code): every visit of a dungeon or raid is a run - time, bosses, mobs, XP, gold, deaths, loot - kept per character
+-- 6.2.14 (user 23.11.2026: a dungeon run tracker; own code): every visit of a dungeon or raid is a run - time, bosses, mobs, XP, gold, deaths, loot - kept per character
 -- (OneForAllCharDB.runs, newest first, History in Dungeons & Raids). The small tracker window shows the run (QoL "runTracker"):
 -- 6.2.17 (user 25.11.2026, mockups "ofa_tracker_package"): a compact list - head with the bosses killed, one row per boss (next boss
 -- gold bar, killed ones greyed with their kill time and folded into "N defeated", the rest past RT.MaxVisible in "N more", rares
@@ -24,7 +23,7 @@ FLT.RunTracker = RT
 
 local MAX_RUNS, RESUME = 100, 3600
 local W, H = 236, 104
-local SUM_H = 20 -- the "N / M defeated" and "N more" lines -- the size of Dungeon Journal's tracker (user 23.11.: "wieder schmaler machen wie dungeon journal")
+local SUM_H = 20 -- the "N / M defeated" and "N more" lines -- narrow on purpose (user 23.11.)
 
 local function now() return time() end
 local repaired
@@ -57,7 +56,7 @@ local function dungeonByKey(key) for _, d in ipairs(FLT.DUNGEONS or {}) do if d.
 RT.Runs, RT.Current, RT.DungeonByKey = runs, current, dungeonByKey
 
 -- the run's length: to its end, or to now while you are in it
--- the clock runs from the first kill, like Dungeon Journal ("From the first trash kill to the last boss kill"; user 25.11.2026 20:25:
+-- the clock runs from the first kill (user 25.11.2026 20:25:
 -- "gut waere es wenn der timer erst startet nachdem der erste mob tot ist"): c.ts; runs from before 6.2.17-beta48 (no c.clk) from t0
 function RT.Duration(c)
   if not c then return 0 end
@@ -241,7 +240,7 @@ local function splitRun(c, d)
   return n
 end
 RT._splitRun = splitRun -- tests
--- Wings of one instance (6.2.15-beta3, Discord: a UBRS run shown as LBRS; user 23.11.: "genauso bauen wie bei dungeon journal,
+-- Wings of one instance (6.2.15-beta3, Discord: a UBRS run shown as LBRS; user 23.11.: "genauso bauen,
 -- also auch mit mobs"): Blackrock Spire, Dire Maul and Scarlet Monastery share one instance ID per dungeon, so the game cannot
 -- tell the wing. The creatures you see (1) or kill (2) can: those that live in one wing only (Data/DungeonWings.lua). The run
 -- moves to a wing once it has 2 points and more than the shown wing - only while no boss is dead and the wing was not chosen
@@ -352,7 +351,7 @@ function RT.WingDungeon(inst)
   if cd and cd.instanceID == inst and now() - (c.last or 0) < RESUME then return cd, c.manual and true or false end
 end
 -- a unit you target, mouse over or see on a nameplate: the copy's ID; a boss's name in the client's language; a boss lying dead
--- counts as killed (killed out of range, no event came); a rare boss seen alive lights up (user 23.11.: as Dungeon Journal does)
+-- counts as killed (killed out of range, no event came); a rare boss seen alive lights up (user 23.11.)
 local function seeUnit(unit)
   local ok, guid = pcall(UnitGUID, unit)
   local npc, uid, map = parseGUID(ok and guid or nil)
@@ -431,9 +430,14 @@ local function check()
     -- a wing known only now (a room's name came later): the run moves to it while nothing is dead. A guess (no room name)
     -- never moves it (6.2.15-beta3)
     local c = current()
-    if sure and RT.active and RT.active ~= d and c and c.key == RT.active.key and not next(c.kills) and not c.manual and RT.active.instanceID == d.instanceID then
-      c.key = d.key; RT.active = d; buildNames(d)
-      if RT.Show then RT.Show() end
+    if RT.active and RT.active ~= d and c and c.key == RT.active.key and RT.active.instanceID == d.instanceID then
+      if sure and not next(c.kills) and not c.manual then
+        c.key = d.key; RT.active = d; buildNames(d)
+        if RT.Show then RT.Show() end
+      end
+      -- 6.15.0-beta6 (Discord winkz494 12.12.2026 / hamburgaler. 05.12.: on the bridge to Drakkisath UBRS turned into LBRS and the run
+      -- was gone): in the same copy a room's name never ends a run with dead bosses - it went to enter(), which closed it and started
+      -- a new LBRS run. Another wing then only by a boss of it killed (kill / bossOfWing) or by hand (the title)
       return
     end
     if RT.active ~= d then enter(d) elseif ended and RT.Show then RT.Show() end
@@ -712,6 +716,26 @@ local function cfg()
     t.defaults2 = true
     if t.rollsNoGreen == nil then t.rollsNoGreen = true end
   end
+  -- 6.13.0-beta9 (user 09.12.2026 01:03: "standard sollte ab jetzt nur portrait sein, das soll auch geaendert werden, wenn jemand
+  -- aktualisiert. und bosse per row auf 6 stellen standard"): the portraits layout with six in a row for everybody, once - whoever
+  -- goes back to the list afterwards keeps it
+  if not t.defaults3 then
+    t.defaults3 = true
+    t.grid, t.gridPer = true, nil
+  end
+  -- 6.13.0-beta15 (user 09.12.2026: "wenn das fenster der questverfolgung nicht lose angezeigt werden wuerde ... sondern attached an
+  -- den tracker"): the quest list hangs on the tracker's right side again for everybody, once - whoever drags it off later keeps that
+  if not t.defaults4 then
+    t.defaults4 = true
+    if type(t.dock) == "table" then t.dock.quests = nil end
+    t.questsPos, t.questsSide = nil, nil
+  end
+  -- 6.13.0-beta16 (user 09.12.2026 14:05: "das fenster mit den quests sollte nich standardmaessig aktiv sein"): the quest list starts
+  -- switched off, for everybody once - the "+" in the tracker's head switches it on, and that choice stays
+  if not t.defaults5 then
+    t.defaults5 = true
+    t.questsFolded = true
+  end
   return t
 end
 -- the value of what you looted (6.2.17-beta4, user 24.11.: "einen eigenen schalter in den einstellungen des trackers ... optional
@@ -744,7 +768,7 @@ local function wanted()
   return RT.active and c and not RT.closed and (RT.testRun or (FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("runTracker")))
 end
 
--- every tooltip of the tracker hangs at its owner's top right corner (like Dungeon Journal's boss tooltip; user 23.11.:
+-- every tooltip of the tracker hangs at its owner's top right corner (user 23.11.:
 -- "tooltip wie bei den bossen oben rechts ... damit das einheitlich ist"), so it never covers the loot window below
 local function cornerTip(owner)
   GameTooltip:SetOwner(owner, "ANCHOR_NONE"); GameTooltip:ClearAllPoints()
@@ -756,7 +780,7 @@ local function dropText(id, link)
   local l = (GetItemInfo and select(2, GetItemInfo(id))) or link or ("item " .. id)
   return (icon and ("|T" .. icon .. ":14:14|t ") or "") .. l
 end
--- the boss tooltip hangs at the portrait's top right corner (like Dungeon Journal; user 23.11.)
+-- the boss tooltip hangs at the portrait's top right corner (user 23.11.)
 local function bossTip(self)
   local d, b, c = RT.active, self.boss, current()
   if not (d and b) then return end
@@ -769,7 +793,7 @@ local function bossTip(self)
   if k then
     GameTooltip:AddLine(string.format(L["Killed after %s"], RT.Clock(k)), 0.45, 1, 0.5)
     -- what it dropped in this run and who got it (6.2.17-beta23, user 25.11.: "die anzeige von loot nach toten bossen ist auch toll";
-    -- idea from Dungeon Journal): its loot table against this run's rolls (UI/LootRolls.lua) and what you looted yourself
+    -- user 25.11.): its loot table against this run's rolls (UI/LootRolls.lua) and what you looted yourself
     local LR = FLT.LootRolls
     for _, it in ipairs(b.loot or {}) do
       local id = type(it) == "table" and (it.id or it[1])
@@ -782,7 +806,7 @@ local function bossTip(self)
           end
         end
         if not got and c.items and c.items[id] then
-          GameTooltip:AddDoubleLine(dropText(id), UnitName and UnitName("player") or "", 1, 1, 1, 1, 1, 1)
+          GameTooltip:AddDoubleLine(dropText(id), FLT.MyName(), 1, 1, 1, 1, 1, 1)
         end
       end
     end
@@ -858,6 +882,7 @@ local function applyBG()
   if lootPop and lootPop.bg then lootPop.bg:SetColor(0.045, 0.045, 0.055, a) end
   if markPop and markPop.bg then markPop.bg:SetColor(0.045, 0.045, 0.055, a) end
   if FLT.LootRolls then FLT.LootRolls.SetAlpha(a) end
+  if FLT.TrackerQuests then FLT.TrackerQuests.SetAlpha(a) end
   applyPicture()
 end
 
@@ -865,12 +890,12 @@ end
 -- als extra box sondern wie eine art dropdown das sich oeffnet"): they float over the rows below (the mark buttons are protected
 -- and may not move in combat), as wide as a row. Close by themselves after 5 s with the mouse off them (user 25.11., beta32); the
 -- OnUpdate runs only while one is open, checked twice a second. Right-click closes it.
--- The mark dropdown is a secure frame (marking is protected: SetRaidTarget gave ADDON_ACTION_FORBIDDEN, beta24): its buttons run /tm,
+-- The mark dropdown is a secure frame (marking is protected: SetRaidTarget gave ADDON_ACTION_FORBIDDEN, beta24): its buttons run /targetmarker (not its short form /tm: TrinketMenu takes /tm for itself, Discord 08.12.2026),
 -- it is opened under the row by the target button's secure click and closed by a mark's click; in combat only those two can show /
 -- hide it.
 local function inCombat() return InCombatLockdown and InCombatLockdown() end
 local ROW_W = W - 8
-local SLOT, STEP = 24, 27
+local SLOT, STEP = 30, 33 -- (24 / 27 until 6.13.0-beta8, user 09.12.2026: "muss das loot fenster etwas groesser sein")
 local PERROW = math.max(1, math.floor((ROW_W - 12 + 3) / STEP))
 local function popHeight(n) local rows = math.max(1, math.ceil(n / PERROW)); return 10 + rows * SLOT + (rows - 1) * (STEP - SLOT) end
 local function slotPoint(ib, i)
@@ -918,20 +943,19 @@ local function popSlot(p, secure, size)
   return ib
 end
 
--- the loot of a boss (right-click on its row): its items, an upgrade with a green frame, "1 upgrade for you" after them
+-- the loot of a boss (right-click on it): its items, an upgrade with the green arrow. No recipes and no "1 upgrade for you" line
+-- since 6.13.0-beta8 (user 09.12.2026: "im loot keine rezepte anzeigen, und nicht anzeigen 1 upgrade for you")
 local function showLoot(btn)
   local b = btn.boss
   if lootPop and lootPop:IsShown() and lootPop.boss == b then lootPop:Hide(); return end
   if not lootPop then
     lootPop = makePop()
-    lootPop.note = FLT.NewFS(lootPop, nil, "OVERLAY", "GameFontHighlightSmall"); lootPop.note:SetJustifyH("LEFT")
-    lootPop.note:SetTextColor(FLT.TextC(0.75, 0.75, 0.72))
   end
-  local GV = FLT.GearValue
-  local n, ups = 0, 0
+  local n = 0
   for _, it in ipairs(b.loot or {}) do
     local id = type(it) == "table" and (it.id or it[1]) -- DungeonData records {id, name, quality, slot}
-    if id then
+    local slot = type(it) == "table" and (it.slot or it[3])
+    if id and not (type(slot) == "string" and slot:find("Recipe", 1, true)) then
       n = n + 1
       local ib = lootPop.items[n]
       if not ib then
@@ -966,9 +990,6 @@ local function showLoot(btn)
       ib.star:SetShown(FLT.IsOnWishlist and FLT.IsOnWishlist(id) or false)
       slotPoint(ib, n)
       ib.icon:SetTexture((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
-      local up = false
-      if GV and GV.Change then local ok, kind = pcall(GV.Change, id); up = ok and (kind == "up" or kind == "new") end
-      if up then ups = ups + 1 end
       -- the frame in the item's quality colour, also on upgrades (6.5.0-beta8, user 29.11.: "items haben im tracker gruenen rahmen
       -- obwohl die blau sein sollten" - an upgrade had a green frame; the green arrow below marks it)
       local q = (C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id)) or it.quality or it[4]
@@ -987,20 +1008,9 @@ local function showLoot(btn)
   lootPop.boss = b
   lootPop:SetFrameLevel((frame:GetFrameLevel() or 0) + 30)
   local h = popHeight(n)
-  -- "1 upgrade for you": after the last item when there is room, else in a line of its own
-  local note = lootPop.note
-  note:SetText(ups > 0 and string.format(ups == 1 and L["%d upgrade for you"] or L["%d upgrades for you"], ups) or "")
-  note:ClearAllPoints()
-  if ups > 0 then
-    local last = ((n - 1) % PERROW) + 1
-    local x = 6 + last * STEP + 4
-    if x + (note:GetStringWidth() or 80) <= ROW_W - 6 then
-      note:SetPoint("LEFT", lootPop, "TOPLEFT", x, -5 - math.floor((n - 1) / PERROW) * STEP - SLOT / 2)
-    else
-      note:SetPoint("TOPLEFT", 8, -h + 2); h = h + 14
-    end
-  end
-  lootPop:SetSize(ROW_W, h)
+  -- only as wide as its items (6.13.0-beta9, user 09.12.2026: "nur so ... breit wie der loot")
+  local cols = math.min(n, PERROW)
+  lootPop:SetSize(12 + cols * SLOT + (cols - 1) * (STEP - SLOT), h)
   lootPop:ClearAllPoints(); lootPop:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, 0)
   lootPop:Show()
   return n
@@ -1024,7 +1034,7 @@ local function ensureMarks()
     local ib = popSlot(markPop, true, MSLOT)
     ib:RegisterForClicks("AnyUp", "AnyDown")
     ib.mark = m
-    ib:SetAttribute("type1", "macro"); ib:SetAttribute("macrotext1", "/tm " .. m)
+    ib:SetAttribute("type1", "macro"); ib:SetAttribute("macrotext1", "/targetmarker " .. m)
     ib.icon:SetTexture(m > 0 and ("Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. m) or "Interface\\Buttons\\UI-GroupLoot-Pass-Up")
     ib.icon:ClearAllPoints(); ib.icon:SetPoint("TOPLEFT", 3, -3); ib.icon:SetPoint("BOTTOMRIGHT", -3, 3)
     ib.edge:SetColor(0.30, 0.27, 0.22, 0.9)
@@ -1062,20 +1072,6 @@ local function shortMoney(c, one)
   return cu .. COIN_C
 end
 RT._shortMoney = shortMoney -- tests
-
-local function questTip(self)
-  local d = RT.active; if not d then return end
-  local have, open, missing = RT.Quests(d)
-  cornerTip(self)
-  GameTooltip:AddLine(string.format(L["Quests in your log: %d of %d"], have, open), 1, 0.82, 0.2)
-  if #missing > 0 then
-    GameTooltip:AddLine(L["Not taken yet:"], 0.9, 0.9, 0.9)
-    for _, n in ipairs(missing) do GameTooltip:AddLine("  " .. n, 0.8, 0.8, 0.8) end
-  end
-  GameTooltip:AddLine(" ")
-  GameTooltip:AddLine(L["Click: show the quests in OneForAll"], 0.8, 0.8, 0.8)
-  GameTooltip:Show()
-end
 
 -- the tracker hangs at its top left corner: when it grows or shrinks (bosses per row, hidden parts) it does so downward, its top and
 -- the settings window above it stay where they are (user 23.11.: "das settingsfenster fix bleiben"); saves the place
@@ -1152,7 +1148,7 @@ local function syncTargets(d, c)
       t:SetSize((bb:GetWidth() or 0) * fs, (bb:GetHeight() or 0) * fs)
       t:SetFrameStrata(frame:GetFrameStrata() or "MEDIUM"); t:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
       local name = FLT.Name and FLT.Name(b.name) or b.name
-      local macro = "/cleartarget\n/targetexact " .. tostring(name) .. ((b.rare and not RT.Killed(c, b)) and "\n/tm 8" or "")
+      local macro = "/cleartarget\n/targetexact " .. tostring(name) .. ((b.rare and not RT.Killed(c, b)) and "\n/targetmarker 8" or "")
       if t.macro ~= macro then t.macro = macro; t:SetAttribute("macrotext1", macro) end
       local marks = not b.rare -- a rare only gets the skull (user 25.11.)
       if t.marks ~= marks then t.marks = marks; t:SetAttribute("ofamarks", marks or nil) end
@@ -1272,14 +1268,36 @@ local function build()
   local ob = iconButton("Interface\\Buttons\\UI-OptionsButton", 12, close, function() RT._openSettings() end,
     function(self) cornerTip(self); GameTooltip:AddLine(L["Settings"], 1, 0.82, 0.2); GameTooltip:Show() end)
   frame.cog = ob
-  frame.qBtn = iconButton("Interface\\GossipFrame\\AvailableQuestIcon", 12, ob,
-    function() if RT.active then openBoss(RT.active, nil, "quests") end end, questTip)
-  frame.mapBtn = iconButton(UI.ASSET_ROOT .. "icon_map", 12, frame.qBtn,
-    function() if RT.active then openBoss(RT.active, nil, "map") end end, function(self)
-      cornerTip(self); GameTooltip:AddLine(L["Map"], 1, 0.82, 0.2)
-      GameTooltip:AddLine(L["Click: show the dungeon map in OneForAll"], 0.8, 0.8, 0.8); GameTooltip:Show()
-    end)
-  frame.title:SetPoint("RIGHT", frame.mapBtn, "LEFT", -4, 0)
+  -- (the quest and map buttons are gone, 6.12.0-beta26, user 08.12.2026: "map und quest button ... entfernen" - the quests are a
+  -- module now, the map opens from a boss row's Shift-click and the main window)
+  -- "+" (6.12.0-beta25, user 08.12.2026: "ein Plussymbol + ... um module einzublenden"): which modules hang on the tracker - the
+  -- loot rolls and the quests (UI/TrackerDock.lua)
+  frame.addBtn = UI.GoldButton(frame, "", 16, 16, nil, 10); frame.addBtn:SetPoint("RIGHT", ob, "LEFT", -2, 0) -- square (beta26)
+  frame.addBtn.plus = FLT.NewFS(frame.addBtn, nil, "OVERLAY", "GameFontNormal"); frame.addBtn.plus:SetPoint("CENTER", 0, 0)
+  frame.addBtn.plus:SetText("+")
+  frame.addBtn:SetScript("OnClick", function(self) if FLT.TrackerDock then GameTooltip:Hide(); FLT.TrackerDock.Menu(self) end end)
+  frame.addBtn:SetScript("OnEnter", function(self)
+    cornerTip(self); GameTooltip:AddLine(L["Modules"], 1, 0.82, 0.2)
+    GameTooltip:AddLine(L["Click: show or hide the loot rolls and the quests of this dungeon."], 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(L["Drag a module away to uncouple it; drop it at a side of the tracker or of another module to dock it."], 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+  end)
+  frame.addBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- list <-> portraits (6.13.0-beta17, user 09.12.2026: "den gleichen button wie in dungeons zum umschalten von liste auf kachel auch in
+  -- den dungeon tracker packen, neben das + symbol"): the same as "Portraits only" in its settings
+  local vb = UI.ViewToggle(frame, 18, 16); vb:SetPoint("RIGHT", frame.addBtn, "LEFT", -2, 0); frame.viewBtn = vb
+  vb.paint(cfg().grid)
+  vb:SetScript("OnClick", function(self)
+    cfg().grid = not cfg().grid or nil
+    GameTooltip:Hide(); self.paint(cfg().grid)
+    if RT._syncGrid then RT._syncGrid() end
+    RT.Layout()
+  end)
+  vb:SetScript("OnEnter", function(self)
+    cornerTip(self); GameTooltip:AddLine(cfg().grid and L["List"] or L["Portraits only"], 1, 0.82, 0.2); GameTooltip:Show()
+  end)
+  vb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  frame.title:SetPoint("RIGHT", vb, "LEFT", -4, 0)
 
   -- the footer: Time, Mob XP, Gold in cells (6.2.17-beta37, user 25.11.: "time, xp, gold wie auf dem bild"); placed by RT.Paint
   frame.foot = CreateFrame("Frame", nil, frame)
@@ -1343,7 +1361,7 @@ local function build()
         cb:SetScript("OnClick", function(self)
           if key == "picture" then cfg().picture = self:GetChecked() and true or false; applyPicture(); RT.Layout(); return end
           cfg()[key] = self:GetChecked() and true or nil
-          if key == "rollsBtnHide" and FLT.LootRolls then FLT.LootRolls.ApplyButton() end
+          if key == "grid" then if pop.Dim then pop.Dim() end if frame.viewBtn then frame.viewBtn.paint(cfg().grid) end end
           if key == "rollsNoGreen" and FLT.LootRolls then FLT.LootRolls._refresh(); FLT.LootRolls.Rearm() end
           if key == "lootValue" and checks.lootAH then
             checks.lootAH:SetEnabled(self:GetChecked() and FLT.SkillUp and FLT.SkillUp.HasAHPrices and FLT.SkillUp.HasAHPrices() or false)
@@ -1359,17 +1377,33 @@ local function build()
         local sl = UI.Slider(pop, COLW, minV, maxV, step, function(val) set(val); v:SetText(get(true)) end)
         sl:SetPoint("TOPLEFT", col(c), ys[c] - 18)
         ys[c] = ys[c] - 44
-        return sl, v
+        return sl, v, t
       end
       ys[1], ys[2] = -48, -48
       -- left: the tracker itself
       section(1, L["Dungeon tracker"])
       check(1, "hideTime", L["Hide time"]); check(1, "hideXP", L["Hide XP"]); check(1, "hideGold", L["Hide gold"])
       check(1, "hideBosses", L["Hide bosses"]); check(1, "picture", L["Show dungeon picture"]); check(1, "locked", L["Lock tracker"])
+      check(1, "grid", L["Portraits only"]) -- 6.13.0-beta7: the second layout (also in Quality of Life > Dungeon tracker)
       ys[1] = ys[1] - 4
       -- how many bosses show before "N more" (6.2.17-beta37, user 25.11.: "wir machen erstmal 4, ich wuerde von 3-20 gehen")
-      pop.maxVis = slider(1, L["Visible bosses"], 3, 20, 1, function() return tostring(RT.MaxVisible()) end,
+      local mvV, mvT, plV, plT
+      pop.maxVis, mvV, mvT = slider(1, L["Visible bosses"], 3, 20, 1, function() return tostring(RT.MaxVisible()) end,
         function(val) cfg().maxVisible = val; RT.Paint() end)
+      -- only with "Portraits only" (6.13.0-beta8, user 09.12.2026: "bosses per row von ... 4-6")
+      pop.perLine, plV, plT = slider(1, L["Bosses per row"], 4, 6, 1, function() return tostring(RT.PerLine()) end,
+        function(val) cfg().gridPer = val; RT.Paint() end)
+      -- what does not belong to the layout in use is greyed out (user 09.12.2026: "die sachen ausgrauen die nicht fuer nur portraits
+      -- gelten sondern fuer die liste, z.B. visible bosses")
+      local function dim(sl, v, t, on)
+        sl:SetAlpha(on and 1 or 0.3); sl:EnableMouse(on); sl:EnableMouseWheel(on)
+        v:SetAlpha(on and 1 or 0.3); t:SetAlpha(on and 1 or 0.3)
+      end
+      RT._syncGrid = function() if checks.grid then checks.grid:SetChecked(cfg().grid and true or false) end if pop.Dim then pop.Dim() end end
+      function pop.Dim()
+        local grid = cfg().grid and true or false
+        dim(pop.maxVis, mvV, mvT, not grid); dim(pop.perLine, plV, plT, grid)
+      end
       pop.alpha = slider(1, L["Opacity"], 0, 100, 5, function() return math.floor((cfg().bgAlpha or 0.85) * 100 + 0.5) .. "%" end,
         function(val) cfg().bgAlpha = val / 100; applyBG() end)
       -- right: gold and the loot rolls list (6.2.17-beta10, user 24.11.: "autohide after X seconds, und always show aktuellen roll")
@@ -1378,7 +1412,6 @@ local function build()
       ys[2] = ys[2] - 6
       section(2, L["Loot rolls"])
       check(2, "rollsAuto", L["Always show the current loot roll"])
-      check(2, "rollsBtnHide", L["Hide loot-roll button"])
       check(2, "rollsNoGreen", L["Hide green items in loot rolls"]) -- 6.2.17-beta51 (user 25.11. 20:47), off until the user decides
       ys[2] = ys[2] - 4
       pop.rollsHide = slider(2, L["Auto-hide loot rolls after"], 0, 30, 5,
@@ -1410,6 +1443,7 @@ local function build()
       if key == "picture" then cb:SetChecked(cfg().picture ~= false) else cb:SetChecked(cfg()[key] and true or false) end
     end
     pop.maxVis:SetValue(RT.MaxVisible())
+    pop.perLine:SetValue(RT.PerLine()); pop.Dim()
     pop.alpha:SetValue(math.floor((cfg().bgAlpha or 0.85) * 100 + 0.5))
     pop.rollsHide:SetValue(tonumber(cfg().rollsHide) or 0)
     pop.newRun:SetEnabled(RT.active and not RT.testRun and true or false)
@@ -1530,6 +1564,61 @@ local function setShape(bb, round)
   bb.edge:RemoveMaskTexture(round and bb.maskSqE or bb.maskRdE); bb.edge:AddMaskTexture(round and bb.maskRdE or bb.maskSqE)
 end
 
+-- 6.13.0-beta7 (user 09.12.2026: "den dungeon tracker umbauen auf nur portraits. die eckigen portaits sollen beibehalten werden ...
+-- 5 bossen pro zeile ... das jetzige nicht verwerfen, sondern ... eine einstellung machen fuer liste oder nur portraits"): the second
+-- layout, cfg().grid - every boss as a square portrait, five in a row, no "N defeated" / "N more" lines, no names and kill times
+-- (the tooltip has them). The same buttons as the list's rows, only shaped as tiles: gold edge = the next boss, blue = a rare,
+-- silver = optional, grey with a green check = killed; the marks sit in the corners.
+local TGAP = 5
+-- how many in a row (4 - 6, beta8: "bosses per row von ... 4-6"); the tiles fill the tracker's width, so fewer in a row = larger
+function RT.PerLine() local v = tonumber(cfg().gridPer) or 6; return math.max(4, math.min(6, math.floor(v))) end
+local function tileSize(per) return math.floor((W - 16 - (per - 1) * TGAP) / per) end
+local function tileMode(bb, grid, size)
+  local key = grid and size or false
+  if bb.grid == key then return end
+  bb.grid = key
+  bb.edge:ClearAllPoints(); bb.icon:ClearAllPoints(); bb.up:ClearAllPoints()
+  if grid then
+    -- a thin edge (1.5 px, beta8: "den rahmen um die portraits etwas duenner") and larger marks than in the list
+    bb:SetSize(size, size); bb.edge:SetSize(size, size); bb.edge:SetPoint("CENTER"); bb.icon:SetSize(size - 3, size - 3)
+    bb.up:SetPoint("TOPRIGHT", -1, -1)
+    bb.up:SetSize(15, 15); bb.star:SetSize(17, 17); bb.quest:SetSize(18, 18); bb.real:SetSize(15, 15)
+    bb.time:Hide(); bb.bar:Hide(); bb.tint:Hide()
+    if not bb.check then
+      bb.check = bb:CreateTexture(nil, "OVERLAY"); bb.check:SetSize(16, 16); bb.check:SetPoint("TOPLEFT", 0, 0)
+      bb.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    end
+  else
+    bb:SetSize(ROW_W, ROW_H); bb.edge:SetSize(23, 23); bb.edge:SetPoint("LEFT", 8, 0); bb.icon:SetSize(21, 21)
+    bb.up:SetPoint("RIGHT", -9, 0)
+    bb.up:SetSize(11, 11); bb.star:SetSize(13, 13); bb.quest:SetSize(14, 14); bb.real:SetSize(13, 13)
+    if bb.check then bb.check:Hide() end
+  end
+  bb.icon:SetPoint("CENTER", bb.edge)
+  bb.name:SetShown(not grid); bb.line:SetShown(not grid)
+end
+-- the bosses in the tiles' order (main bosses in dungeon order, then optional ones, then rares) and the next one: the first
+-- living main boss after the last one killed, else the first living main boss
+local tileBuf = {}
+local function tileOrder(bosses, c)
+  wipe(tileBuf)
+  for pass = 1, 3 do
+    for _, b in ipairs(bosses) do
+      if (b.rare and 3 or (b.optional and 2 or 1)) == pass then tileBuf[#tileBuf + 1] = b end
+    end
+  end
+  local far, first, nextB = 0, nil, nil
+  for i, b in ipairs(tileBuf) do if not b.rare and not b.optional and RT.Killed(c, b) then far = i end end
+  for i, b in ipairs(tileBuf) do
+    if not b.rare and not b.optional and not RT.Killed(c, b) then
+      first = first or b
+      if i > far then nextB = b; break end
+    end
+  end
+  return tileBuf, nextB or first
+end
+RT._tileOrder = tileOrder -- tests
+
 -- the list (6.2.17-beta37, user 25.11. with Ofa's mock-ups "list layout"): the main bosses in dungeon order, then the optional ones,
 -- then the rares. Dead bosses fold into "N defeated" (a boss just killed stays in place for a moment), the next living boss is the
 -- first full row, up to maxVisible rows, the rest folds into "N more"; a rare seen alive in this run moves up into the shown rows
@@ -1608,12 +1697,28 @@ end
 RT._listRows = listRows -- tests
 
 local marksFor, marksGen, markCache, markTries = nil, nil, {}, {}
+-- a boss's marks (upgrade, wishlist, quest), kept per boss until the quest log or the gear changes; returns them and the quest log
+-- (read once per paint, only when a boss needs it)
+local function marksOf(d, b, log)
+  local mk = markCache[b]
+  -- items still loading: again next second, 10 times at most per boss and dungeon (the count outlives the refresh that every
+  -- quest log update brings, 6.2.17-beta52: items the server never sends were asked for every second)
+  if not mk or (mk.pending and (markTries[b] or 0) < 10) then
+    log = log or questLog()
+    if mk and mk.pending then markTries[b] = (markTries[b] or 0) + 1 end
+    mk = RT.BossMarks(d, b, log, (markTries[b] or 0) >= 10); markCache[b] = mk
+    if mk.pending and (markTries[b] or 0) >= 10 then mk.pending = nil end
+  end
+  return mk, log
+end
 local HEAD, HEAD_PIC, FOOT = 26, 52, 44
 local COIN_W = 11 -- a coin icon (10) and its gap (user 25.11. 17:43: "die symbole etwas kleiner")
 function RT.Paint(marksToo)
   if not (frame and frame:IsShown()) then return end
   local d, c = RT.active, current()
   if not (d and c) then hideTargets(); return end
+  -- the quest list at the side (UI/TrackerQuests.lua): only on the slow repaints (quest log / gear changed, run started), never per kill
+  if marksToo and FLT.TrackerQuests then FLT.TrackerQuests.Refresh() end
   local cf = cfg()
   frame.title:SetText(FLT.DungeonName and FLT.DungeonName(d.name) or d.name)
   local wings = not RT.testRun and RT.Wings(d)
@@ -1627,22 +1732,19 @@ function RT.Paint(marksToo)
   frame.title:ClearAllPoints(); frame.title:SetPoint("LEFT", frame, "TOPLEFT", 10, ty)
   frame.close:ClearAllPoints(); frame.close:SetPoint("RIGHT", frame, "TOPRIGHT", -5, ty)
   local tgap = wings and -18 or -4 -- room for the wing arrow
-  frame.title:SetPoint("RIGHT", frame.mapBtn, "LEFT", tgap, 0)
+  frame.title:SetPoint("RIGHT", frame.viewBtn, "LEFT", tgap, 0)
+  frame.viewBtn.paint(cf.grid)
   if wings then frame.wingBtn:SetWidth(math.min(frame.title:GetStringWidth() or 0, frame.title:GetWidth() or 0) + 18) end
   frame.line:ClearAllPoints(); frame.line:SetPoint("TOPLEFT", 5, -head); frame.line:SetPoint("TOPRIGHT", -5, -head)
-  -- the "!" button: the quest statuses only when the quest log changed (Paint(true)) or the dungeon did, not every second (beta53, lean)
-  if marksToo or frame.qFor ~= d then
-    frame.qFor = d
-    local _, open = RT.Quests(d)
-    frame.qBtn:SetEnabled(open > 0); frame.qBtn:SetAlpha(open > 0 and 1 or 0.45)
-  end
   -- the bosses this character can fight (factionOnly ones of the other faction are left out, 6.2.17); one reused table
   local bosses = wipe(paintBosses)
   for _, b in ipairs(d.bosses or {}) do if not FLT.BossForMe or FLT.BossForMe(b) then bosses[#bosses + 1] = b end end
 
   -- the rows; in combat the order stays as it is (the target buttons over the rows cannot move then), only their state changes
   local rows, nextB
-  if inCombat() and frame.rowsFor == c and frame.lastRows then rows, nextB = frame.lastRows, frame.lastNext
+  local grid = cf.grid and true or false
+  if grid then rows = wipe(rowsBuf) -- (no rows: the tiles below)
+  elseif inCombat() and frame.rowsFor == c and frame.lastRows then rows, nextB = frame.lastRows, frame.lastNext
   elseif cf.hideBosses then rows = wipe(rowsBuf)
   else rows, nextB = listRows(bosses, c, RT.MaxVisible(), dur); frame.lastRows, frame.lastNext, frame.rowsFor = rows, nextB, c end
   local log = (marksToo or marksFor ~= d or marksGen ~= (FLT.GearValue and FLT.GearValue.gen)) and questLog() or nil
@@ -1656,6 +1758,7 @@ function RT.Paint(marksToo)
       local b = r.boss
       local bb = bossButton(nb)
       bb.boss = b
+      tileMode(bb, false)
       bb:ClearAllPoints(); bb:SetPoint("TOPLEFT", 4, y); y = y - ROW_H
       local round = (b.rare or b.optional) and true or false
       if (bb.forBoss ~= b or bb.forRound ~= round) and UI.setBossPortrait then
@@ -1679,16 +1782,8 @@ function RT.Paint(marksToo)
       if dead then bb.tint:SetColorTexture(0.3, 0.9, 0.35, 0.10) else bb.tint:SetColorTexture(1, 0.78, 0.25, 0.10) end
       bb.time:SetText(dead and RT.Clock(k) or ""); bb.time:SetShown(dead)
       -- the marks belong to the boss, not to the row (user 25.11. 17:25: unfolded rows showed no green triangle)
-      local mk = markCache[b]
-      -- items still loading: again next second, 10 times at most per boss and dungeon (the count outlives the refresh that every
-      -- quest log update brings, 6.2.17-beta52: items the server never sends were asked for every second)
-      if not mk or (mk.pending and (markTries[b] or 0) < 10) then
-        log = log or questLog()
-        if mk and mk.pending then markTries[b] = (markTries[b] or 0) + 1 end
-        mk = RT.BossMarks(d, b, log, (markTries[b] or 0) >= 10); markCache[b] = mk
-        if mk.pending and (markTries[b] or 0) >= 10 then mk.pending = nil end
-      end
-      local m = markCache[b]
+      local m
+      m, log = marksOf(d, b, log)
       local right = -8
       bb.up:SetShown(m.up ~= nil and not dead); if m.up and not dead then right = -24 end
       bb.star:ClearAllPoints(); bb.star:SetPoint("RIGHT", right, 0); bb.star:SetShown(m.wish ~= nil and not dead)
@@ -1719,6 +1814,48 @@ function RT.Paint(marksToo)
       else sr.text:SetText(r.n > 0 and string.format(L["%d more"], r.n) or L["Fold"]); sr.time:SetText("") end
       sr:Show()
     end
+  end
+  -- the tiles (cfg().grid): all bosses, always in the same place - so nothing moves in combat either
+  if grid and not cf.hideBosses then
+    local tiles, nextT = tileOrder(bosses, c)
+    local PERLINE = RT.PerLine()
+    local TILE = tileSize(PERLINE)
+    local x0 = math.floor((W - (PERLINE * TILE + (PERLINE - 1) * TGAP)) / 2)
+    local top = y - 5
+    local RL = FLT.Reals
+    for i, b in ipairs(tiles) do
+      nb = nb + 1
+      local bb = bossButton(nb)
+      bb.boss = b
+      tileMode(bb, true, TILE)
+      bb:ClearAllPoints()
+      bb:SetPoint("TOPLEFT", x0 + ((i - 1) % PERLINE) * (TILE + TGAP), top - math.floor((i - 1) / PERLINE) * (TILE + TGAP))
+      if (bb.forBoss ~= b or bb.forRound ~= false) and UI.setBossPortrait then
+        bb.forBoss, bb.forRound = b, false
+        if UI.setBossPortrait(bb.icon, d, b) and not b.customIcon then bb.icon:SetTexCoord(0.15, 0.85, 0.15, 0.85) end
+      end
+      setShape(bb, false) -- square for all (user: "die eckigen portaits sollen beibehalten werden")
+      local dead = RT.Killed(c, b) and true or false
+      local isNext = (b == nextT) and not dead
+      if isNext then bb.edge:SetColorTexture(1, 0.80, 0.15, 1)
+      elseif b.rare then bb.edge:SetColorTexture(0.40, 0.66, 1, 1)
+      elseif b.optional then bb.edge:SetColorTexture(0.70, 0.72, 0.78, 1)
+      else bb.edge:SetColorTexture(0.62, 0.47, 0.20, 1) end
+      bb.icon:SetDesaturated(dead); bb.icon:SetAlpha(dead and 0.45 or 1); bb.edge:SetAlpha(dead and 0.45 or 1)
+      bb.check:SetShown(dead)
+      local m
+      m, log = marksOf(d, b, log)
+      bb.up:SetShown(m.up ~= nil and not dead)
+      bb.star:ClearAllPoints(); bb.star:SetPoint("BOTTOMRIGHT", 0, 0); bb.star:SetShown(m.wish ~= nil and not dead)
+      bb.quest:ClearAllPoints(); bb.quest:SetPoint("BOTTOMLEFT", -1, -1); bb.quest:SetShown(m.quest ~= nil and not dead)
+      local gives, sure
+      if RL then gives, sure = RL.Gives(d, b) end
+      local due = gives and not RL.Got(b) and (sure or not dead)
+      bb.real:ClearAllPoints(); bb.real:SetPoint(dead and "BOTTOMRIGHT" or "TOPLEFT", 0, 0); bb.real:SetShown(due and true or false)
+      if due then bb.real:SetAlpha(sure and 1 or 0.5) end
+      bb:Show()
+    end
+    if #tiles > 0 then y = top - math.ceil(#tiles / PERLINE) * (TILE + TGAP) + 1 end
   end
   for i = nb + 1, #frame.bosses do frame.bosses[i]:Hide() end
   if log then marksFor, marksGen = d, FLT.GearValue and FLT.GearValue.gen end
@@ -1776,15 +1913,15 @@ if FLT.Reals then FLT.Reals.On(function() RT.Layout() end) end -- (a Real looted
 -- the settings window without the tracker on screen (6.9.0-beta3: the Settings button in Quality of Life > Tools > Dungeon tracker)
 function RT.OpenSettings()
   if not frame then
-    build(); RT._frame = frame; if FLT.LootRolls then FLT.LootRolls.Attach(frame); applyBG() end
-    if not RT.active and not RT.testRun then frame:Hide() end
+    build(); RT._frame = frame; if FLT.LootRolls then FLT.LootRolls.Attach(frame) end; if FLT.TrackerQuests then FLT.TrackerQuests.Attach(frame) end; applyBG()
+    if not wanted() then frame:Hide() end -- (also inside a dungeon with the tracker switched off or closed: it stayed on screen, unpainted)
   end
   RT._openSettings()
 end
 
 function RT.Show()
   if not wanted() then if frame then frame:Hide() end return end
-  if not frame then build(); RT._frame = frame; if FLT.LootRolls then FLT.LootRolls.Attach(frame); applyBG() end end
+  if not frame then build(); RT._frame = frame; if FLT.LootRolls then FLT.LootRolls.Attach(frame) end; if FLT.TrackerQuests then FLT.TrackerQuests.Attach(frame) end; applyBG() end
   marksFor = nil
   frame:Show()
   RT._pinTop()
@@ -1824,6 +1961,7 @@ function RT.EndTest()
   if markPop then markPop:Hide() end
   if RT.active then buildNames(RT.active) end
   marksFor = nil
+  if FLT.LootRolls and FLT.LootRolls.TestMode then FLT.LootRolls.TestMode() end
 end
 function RT.Test()
   testIdx = (RT.testRun and testIdx or 0) + 1
@@ -1851,6 +1989,24 @@ function RT.Test()
   buildNames(RT.active)
   marksFor = nil
   RT.Show()
+  if FLT.LootRolls and FLT.LootRolls.TestMode then FLT.LootRolls.TestMode() end
+end
+-- /ofa tracker roll: a made-up loot roll in the current run, to try the loot rolls module (outside a dungeon: on the test tracker)
+function RT.TestRoll()
+  if not (RT.active and current()) then RT.Test() end
+  local d, c = RT.active, current()
+  if not (d and c and FLT.LootRolls and FLT.LootRolls.Test) then return end
+  local id, name
+  for _, b in ipairs(d.bosses or {}) do
+    for _, it in ipairs(b.loot or {}) do
+      if type(it) == "table" and (it.id or it[1]) then id, name = it.id or it[1], it.name or it[2]; break end
+    end
+    if id then break end
+  end
+  if not id then return end
+  local _, link
+  if GetItemInfo then _, link = GetItemInfo(id) end
+  FLT.LootRolls.Test(c, id, link or ("|cff0070dd|Hitem:" .. id .. "::::::::|h[" .. tostring(name or id) .. "]|h|r"))
 end
 -- /ofa tracker: hide or show the tracker in the current run (user 23.11.: "/ofa tracker waere gut um den tracker ein- und
 -- auszublenden"); it also brings it back after its X

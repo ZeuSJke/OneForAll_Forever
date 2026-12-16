@@ -59,7 +59,7 @@ local function cdText(ready)
 end
 local function itemID(s) return tonumber(tostring(s):match("item:(%d+)")) end
 local function itemTip(owner, link)
-  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  if UI.TipAtMouse then UI.TipAtMouse(owner) else GameTooltip:SetOwner(owner, "ANCHOR_RIGHT") end
   if not pcall(GameTooltip.SetHyperlink, GameTooltip, link) then GameTooltip:AddLine(link) end
   GameTooltip:Show()
 end
@@ -122,7 +122,7 @@ local function allChars()
     -- amount is only written when the gold of the info bar updates)
     local live = mine and GetMoney and GetMoney() or 0
     if live > 0 then gold = live end
-    out[#out + 1] = { key = key, d = d, name = name, realm = realm, class = cls, full = (d or src).full,
+    out[#out + 1] = { key = key, d = d, name = name, realm = realm, class = cls, full = FLT.ShowName(key, d or src), -- first and surname, also from the info bar entry (6.15.0-beta2)
       gold = gold, cds = cds, cdEntry = type(cd) == "table" and cd or nil, mine = mine, server = server }
   end
   for _, t in ipairs({ "chars", "infoGold", "profCD" }) do
@@ -272,7 +272,7 @@ function UI.CreateCharView(body)
     for _, r in pairs(gearRows) do r:Hide() end
     for _, r in pairs(cells) do r:Hide() end
     classIcon(dIcon, c.class)
-    local nm = (type(c.full) == "string" and c.full:gsub("%-.*$", "")) or c.name
+    local nm = c.full or c.name
     dTitle:SetText(classHex(c.class) .. tostring(nm) .. "|r")
     local bits = {}
     if d and d.lv then bits[#bits + 1] = string.format(L["Level %d"], d.lv) end
@@ -451,7 +451,7 @@ function UI.CreateCharView(body)
         nr = nr + 1; local r = row(nr); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, y); r:Show(); y = y - 65
         r.key, r.char = c.key, c
         classIcon(r.icon, c.class)
-        local nm = (type(c.full) == "string" and c.full:gsub("%-.*$", "")) or c.name
+        local nm = c.full or c.name
         r.name:SetText(classHex(c.class) .. tostring(nm) .. "|r")
         local d = c.d
         local s1 = {}

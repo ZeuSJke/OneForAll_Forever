@@ -147,7 +147,7 @@ function UI.CreateProfitPage(parent)
     b:SetScript("OnEnter", function(self)
       local e = self.e
       if not e then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
       if e.r.i and GameTooltip.SetItemByID then GameTooltip:SetItemByID(e.r.i) else GameTooltip:AddLine(recipeName(e.r), GOLD[1], GOLD[2], GOLD[3]) end
       if FLT.RecipeSpec then -- (not "FLT.RecipeSpec and FLT.RecipeSpec(...)": the "and" keeps only the first value - 6.9.0 raised an error here)
         local sp, sn, have = FLT.RecipeSpec(prof, e.r)

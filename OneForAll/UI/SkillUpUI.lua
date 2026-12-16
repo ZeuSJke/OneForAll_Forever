@@ -117,6 +117,15 @@ local function learnText(step, prof)
       math.max(step.from or 0, r.req or 0, curSkill(prof))), 5)
     local loc = t and { mapID = t[5], x = t[6], y = t[7], name = NM(t[2]) }
     if t then txt = txt .. "\n|cff9d9d9d" .. NM(t[2]) .. ", " .. ZN(t[8]) .. "|r" end
+    if step.quests then -- (a special teacher: his open quests in order, with the items you can bring along)
+      local names = {}
+      for _, q in ipairs(step.quests) do
+        local m = {}
+        for _, x in ipairs(q[3] or {}) do m[#m + 1] = x[2] .. "x " .. (FLT.ItemName and FLT.ItemName(x[1], x[3]) or x[3]) end
+        names[#names + 1] = NM(q[2]) .. (#m > 0 and (" (" .. table.concat(m, ", ") .. ")") or "")
+      end
+      txt = txt .. "\n|cffffd060" .. L["Only taught after this NPC's quests are done."] .. "|r\n|cff9d9d9d" .. table.concat(names, "  >  ") .. "|r"
+    end
     return txt, loc
   end
   if step.learn == "vendor" then
@@ -245,7 +254,7 @@ local function newRow()
   b.map:SetScript("OnClick", function(self) if self.loc and FLT.ShowOnMap then FLT:ShowOnMap(self.loc) end end)
   b:SetScript("OnEnter", function(self)
     if not (self.item or self.key) then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
     if self.key and self.key:sub(1, 2) == "s:" then -- section heading (beta25)
       GameTooltip:AddLine(self.text:GetText() or "", GOLD[1], GOLD[2], GOLD[3])
       GameTooltip:AddLine(self.isDone and L["Done - no longer checked. Right-click: check it again."] or L["Right-click: mark this section as done."], 0.62, 0.62, 0.62, true)
@@ -553,7 +562,9 @@ SU.RefreshGuide = refreshGuide
 
 local pending
 local function later()
-  if pending or not (C_Timer and C_Timer.After) then refreshGuide(); return end
+  -- (6.12.0-beta12: "if pending or ..." drew the guide anew on EVERY skill event while the timer ran - ten events, ten redraws)
+  if pending then return end
+  if not (C_Timer and C_Timer.After) then refreshGuide(); return end
   pending = true
   C_Timer.After(1, function() pending = nil; refreshGuide() end)
 end
@@ -1010,7 +1021,7 @@ function UI.CreateSkillUpPage(parent)
         b.cost:SetText(""); b.note:SetText(where and ("|cffffd060" .. where .. "|r") or string.format(L["%d in bags"], bags))
         b:SetScript("OnEnter", function(self)
           if not self.item then return end
-          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+          if UI.TipAtMouse then UI.TipAtMouse(self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
           if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.item) else GameTooltip:AddLine(itemName(self.item)) end
           local CL = FLT.CraftList
           local places; if CL and CL.Stock then places = select(2, CL.Stock(self.item)) end
