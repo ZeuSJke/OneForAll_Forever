@@ -48,7 +48,7 @@ function FLT.ProfKeyReady() if not profByName then FLT.ProfKey("") end; return p
 -- last errors are kept in OneForAllDB.errors; /ofa errors prints them so
 -- players can copy them into a bug report.
 local errorSaid = false
-local function logError(tag, err)
+local function keepError(tag, err)
   local db = type(OneForAllDB) == "table" and OneForAllDB
   if db then
     db.errors = db.errors or {}
@@ -57,6 +57,9 @@ local function logError(tag, err)
     if db.errors[1] ~= line then table.insert(db.errors, 1, line) end
     while #db.errors > 20 do table.remove(db.errors) end
   end
+end
+local function logError(tag, err)
+  keepError(tag, err)
   if not errorSaid then
     errorSaid = true
     msg(L["An error was caught and the feature skipped. Type /ofa errors to see it (for a bug report)."])
@@ -523,6 +526,8 @@ SlashCmdList.ONEFORALL = function(cmd)
     if FLT.GearValue then FLT.GearValue.Debug(cmd:match("(item:[%-%d:]+)")) end
   elseif cmd == "trainer" then
     if FLT.PrintTrainerDebug then FLT.PrintTrainerDebug() end
+  elseif cmd == "gs" then
+    if FLT.GearScore and FLT.GearScore.Debug then FLT.GearScore.Debug() end
   elseif cmd == "buttons" then
     if FLT.PrintMinimapCollector then FLT.PrintMinimapCollector() end
   elseif cmd == "errors" then
@@ -688,4 +693,24 @@ do
     SLASH_OFARELOAD1 = "/rl"
     SlashCmdList.OFARELOAD = function() ReloadUI() end
   end)
+end
+
+-- an action of ours the game blocked (6.19.0-beta4): the game names only the addon and the function. BugSack shows it, /ofa errors
+-- did not ("No errors caught" in the Discord reports of irisamelia / graphias: "OneForAll has been blocked from an action only
+-- available to the Blizzard UI") - kept silently in the same list, so it comes with the bug report; the same function once a minute.
+-- (At the end of the file: Core's event frame stays the first one made, tools/tests/t_firststart.lua.)
+do
+  local bf, last, lastAt = CreateFrame and CreateFrame("Frame"), nil, 0
+  if bf and bf.RegisterEvent then
+    pcall(bf.RegisterEvent, bf, "ADDON_ACTION_BLOCKED"); pcall(bf.RegisterEvent, bf, "ADDON_ACTION_FORBIDDEN")
+    bf:SetScript("OnEvent", function(_, event, addon, func)
+      if addon ~= ADDON then return end
+      local t = GetTime and GetTime() or 0
+      if func == last and t - lastAt < 60 then return end
+      last, lastAt = func, t
+      keepError(event == "ADDON_ACTION_FORBIDDEN" and "forbidden" or "blocked",
+        tostring(func) .. ((InCombatLockdown and InCombatLockdown()) and " (in combat)" or " (out of combat)"))
+    end)
+    FLT._blockedFrame = bf -- tests
+  end
 end

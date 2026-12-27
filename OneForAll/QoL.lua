@@ -25,6 +25,11 @@ local DEFAULTS = {
   tipMousePos = "BOTTOMRIGHT", -- Tooltip at the mouse: off, bottom right preselected (user 13.11.; the list showed "Top left" before)
   mapLandmarks = true, lmDungeons = true, lmFlight = true, lmTransport = true, lmTransitions = true, -- transitions: on like all landmarks (user 01.11.) -- Map Landmarks: on with all parts (user 16.10.)
   gearValue = true, -- Gear Planner Value in item tooltips: on (user 16.10.)
+  tipItemLevel = false, -- "Item Level n" in the tooltip of gear (6.19.0-beta9): off (user 20.12.2026: "dieser standardmaessig aus")
+  tipSpec = true, -- talent spec of other players in their tooltip (6.20.0-beta4; on: user 22.12.2026)
+  tipGearScore = true, -- Gear Score of other players in their tooltip (6.20.0-beta2): on (user 20.12.2026 18:35: "an")
+  gsNearby = false, -- reads the Gear Score of players around you in the background (6.21.0-beta1): off (user 22.12.2026: "standardmaessig aus")
+  gearScore = true, -- Gear Score and average item level in the character window, Gear Planner, Gear Sets and Characters (6.19.0-beta5): on (user 19.12.2026: "Standard ist an")
   gearSetQuick = true, -- Shift + right-click on gear in the bags adds it to the worn set and equips it (6.14.0-beta3): on (user 09.12.2026: "ja mit option, standardmaessig an")
   gearSetSpec = true, -- equipping a gear set picks its spec for the Gear Value (6.11.0-beta21): on (user 07.12.2026: "standardmaessig an")
   bisTip = true, -- the BiS lists in item tooltips (6.7.0-beta24): on (user 01.12.2026: "standardmaessig eingeschaltet")
@@ -70,6 +75,8 @@ local DEFAULTS = {
   mapFogAlpha = 100, -- how visible the unexplored parts are, 0-100 %; 100 (user 01.11.)
   mapBooks = true, -- Library Books on the world map: on (user 23.10.)
   mapButton = true, -- OneForAll button on the world map: on (user 01.11.)
+  -- 6.21.0 (Discord suggestions; user 24.12.2026, release questions: only the wishlist clean-up on)
+  lmRecipes = false, recipeAlert = false, wishClean = true, tipPetTeach = false, fishWarn = false, growlWarn = false,
   petAlertLower = false, -- pet ability alert also for missing lower ranks: off (user 17.11.)
   questMarkPos = "right", -- quest marks on nameplates: the switch is off, the mark right of the bar (user 01.11.)
   tipMouseNoCombat = false, tipMouseNoFade = false, -- Tooltip at the mouse: "Not in combat" / "Don't fade" both off (user 03.12.)
@@ -1168,7 +1175,7 @@ do
           local get = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
           if get then a, b = get(f[1]), get(f[2]) end
         end)
-        if type(a) == "string" and type(b) == "string" and a ~= b and not FLT.IsSecret(a, b) then
+        if type(a) == "string" and type(b) == "string" and not FLT.IsSecret(a, b) and a ~= b then
           famNamed = famNamed + 1
           local e = { a, b, f }
           famOf[a], famOf[b] = e, e
@@ -1213,6 +1220,7 @@ do
     return grouped and e[2] or e[1]
   end
   local findBuff
+  local castDur = {} -- [buff name] = how long that very buff lasts (the group version lasts longer than the single one)
   local function findOne(name, sibling)
     local tr = tracking(name)
     if tr ~= nil then if tr then return 0, 0 end return end
@@ -1242,6 +1250,7 @@ do
           noteIcon(name, a.icon)
           if not sibling and a.spellId and not FLT.IsSecret(a.spellId) and not buffIDs()[name] then buffIDs()[name] = a.spellId end
           if FLT.IsSecret(a.expirationTime, a.duration) then return false end
+          if (a.duration or 0) > 0 then castDur[name] = a.duration end
           return a.expirationTime or 0, a.duration or 0
         end
       end
@@ -1252,6 +1261,7 @@ do
       if ok and n and not FLT.IsSecret(n) then noteIcon(name, icon) end
       if not ok or FLT.IsSecret(n) then return false end
       if n and FLT.IsSecret(exp, dur) then return false end
+      if n and (dur or 0) > 0 then castDur[name] = dur end
       if n then return exp or 0, dur or 0 end
       return
     end
@@ -1265,6 +1275,12 @@ do
   -- the buff itself, else the other one of its family
   findBuff = function(name)
     local exp, dur, charges = findOne(name)
+    if exp == false then -- not all readable: the other one of the family may be among the buffs that are
+      local e = family(name)
+      local exp2, dur2, charges2
+      if e then exp2, dur2, charges2 = findOne(e[1] == name and e[2] or e[1], true) end
+      if exp2 then return exp2, dur2, charges2 end
+    end
     if exp == nil then
       local e = family(name)
       if e then exp, dur, charges = findOne(e[1] == name and e[2] or e[1], true) end
@@ -1279,6 +1295,7 @@ do
   -- buffs you cast again in combat (user 01.11.: the card stayed after rebuffing in combat): the card goes away at once;
   -- after combat the real check takes over again
   local renewed, wasDue = {}, {}
+  local oldExp = {} -- [buff name] = its end before the cast: the cast's event comes before the new aura, the old one is still read then
 
   -- Cards (user 31.10. mock-up): gold frame, big icon, the buff's name in gold, a grey line, a thin time bar at the
   -- bottom. Up to 4 under each other (the most urgent on top). Left-click the icon: cast it (secure button, made /
@@ -1435,21 +1452,30 @@ do
   -- GIVES - its "Use:" text names the buff (any food that makes you "well fed"). The card's click uses that item. Of several the
   -- one with the highest required level you can use, then the one you carry most of. Found per buff and kept until the bags change.
   local buffItems = {} -- buff name -> { id, name } or false
+  local buffRetry, buffRetryOn = 0, false
+  -- 6.20.0-beta9 (user 21.12.2026: "er schlaegt mir nichts mehr vor ... muss ich dafuer einmal die taschen oeffnen? danach hat es
+  -- geklappt"): right after login the game has the item but not yet its "Use:" spell - the tooltip then has the name and no use
+  -- line, we read "gives nothing" and kept that until the bags changed. So: the caller asks only for items the game knows, an item
+  -- without a use spell is skipped at once, and while the use spell is not loaded the answer is nil = "ask again" (buffItem retries).
   local function useText(bag, slot, id)
-    local out
-    if C_TooltipInfo and C_TooltipInfo.GetBagItem then -- the item's own tooltip lines
-      local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
-      if ok and type(data) == "table" and type(data.lines) == "table" then
-        for _, l in ipairs(data.lines) do
-          if type(l.leftText) == "string" and not FLT.IsSecret(l.leftText) then out = (out or "") .. " " .. l.leftText end
-        end
-      end
-    end
-    if out then return out end
     local itemSpell = C_Item and C_Item.GetItemSpell or GetItemSpell
     if not itemSpell then return "" end
     local _, spellID = itemSpell(id) -- (name, spell ID)
     if not spellID then return "" end -- nothing to use
+    if C_Spell and C_Spell.IsSpellDataCached and not C_Spell.IsSpellDataCached(spellID) then
+      if C_Spell.RequestLoadSpellData then pcall(C_Spell.RequestLoadSpellData, spellID) end
+      return nil
+    end
+    local out, n = nil, 0
+    if C_TooltipInfo and C_TooltipInfo.GetBagItem then -- the item's own tooltip lines
+      local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
+      if ok and type(data) == "table" and type(data.lines) == "table" then
+        for _, l in ipairs(data.lines) do
+          if type(l.leftText) == "string" and not FLT.IsSecret(l.leftText) then out = (out or "") .. " " .. l.leftText; n = n + 1 end
+        end
+      end
+    end
+    if out and n > 1 then return out end -- (one line = only the name: not loaded, take the spell's text)
     local desc = (C_Spell and C_Spell.GetSpellDescription or GetSpellDescription)
     local ok, text = pcall(function() return desc and desc(spellID) end)
     if ok and type(text) == "string" and text ~= "" then return text end
@@ -1490,12 +1516,11 @@ do
         local id = itemID(bag, slot)
         if id and not seen[id] then
           seen[id] = true
-          local text = useText(bag, slot, id)
-          if text == nil then complete = false
+          local name, _, _, _, minLevel = info(id)
+          local text = name and useText(bag, slot, id) or nil
+          if text == nil then complete = false -- the item or its use spell is not loaded yet
           elseif text:lower():find(low, 1, true) then
-            local name, _, _, _, minLevel = info(id)
-            if not name then complete = false
-            elseif (minLevel or 0) <= level then
+            if (minLevel or 0) <= level then
               local n = QoL.Count(id)
               if not best or (minLevel or 0) > best.lvl or ((minLevel or 0) == best.lvl and n > best.n) then
                 best = { id = id, name = name, lvl = minLevel or 0, n = n }
@@ -1506,6 +1531,15 @@ do
       end
     end
     if complete or best then buffItems[buff] = best or false end -- (an item not loaded yet and nothing found: look again next time)
+    if complete then buffRetry = 0
+    elseif not best and not buffRetryOn and buffRetry < 8 and C_Timer and C_Timer.After then
+      -- nothing found, something still loading: look again by ourselves (at most 8 times, 2 s apart; the bags reset the count)
+      buffRetry, buffRetryOn = buffRetry + 1, true
+      C_Timer.After(2, function()
+        buffRetryOn = false
+        if syncBuffButton and holder and holder:IsShown() then syncBuffButton() end
+      end)
+    end
     return best
   end
   QoL._buffItem = buffItem -- tests
@@ -1519,6 +1553,7 @@ do
   end
   -- the bags changed: look again (and set the cast buttons anew when cards are up)
   function QoL.BuffBags()
+    buffRetry = 0
     if next(buffItems) == nil then return end
     wipe(buffItems)
     if syncBuffButton and holder and holder:IsShown() then syncBuffButton() end
@@ -1667,8 +1702,12 @@ do
         if z and exp and (z == true or (exp > 0 and exp > z + 1)) then snoozed[name] = nil; z = nil end -- up again / renewed
         if QoL.OtherClassBuff and QoL.OtherClassBuff(name) then -- 6.2.14: another class's own buff (e.g. Battle Shout from a warrior in the group)
         elseif z then -- snoozed (user 05.11.): no card until the buff is up again or renewed
+        elseif exp and exp > 0 and renewed[name] and t - renewed[name] <= 5 and oldExp[name] and exp <= oldExp[name] + 1 then
+          -- just cast, still the old aura: its time says nothing any more (looked at again after the 5 s)
+          local g = renewed[name] + 5.05 - t
+          if not nextAt or g < nextAt then nextAt = g end
         elseif exp then
-          renewed[name] = nil; snoozed[name] = nil
+          renewed[name] = nil; snoozed[name] = nil; oldExp[name] = nil
           buffSeen[name] = true
           buffExp[name] = exp > 0 and exp or nil
           if dur and dur > 0 then buffDur[name] = dur end
@@ -1842,32 +1881,88 @@ do
   -- the current spellbook rank of every watched buff (once per name, out of combat)
   noteRanks = function()
     if inCombat() or not (C_Spell and C_Spell.GetSpellInfo) then return end
+    local function note(n)
+      if not n or noted[n] then return end
+      local ok, info = pcall(C_Spell.GetSpellInfo, n)
+      local id = ok and type(info) == "table" and info.spellID
+      if id and not FLT.IsSecret(id) then castName[id] = n; noted[n] = true end -- (not learned yet: again next time)
+    end
     for n in pairs(buffList()) do
-      if not noted[n] then
-        noted[n] = true
-        local ok, info = pcall(C_Spell.GetSpellInfo, n)
-        local id = ok and type(info) == "table" and info.spellID
-        if id and not FLT.IsSecret(id) then castName[id] = n end
-      end
+      note(n)
+      local e = family(n) -- (the group version renews it too, see BuffCast)
+      if e then note(e[1]); note(e[2]) end
     end
   end
   local function spellName(id)
     local n = (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id))
     if type(n) == "string" and not FLT.IsSecret(n) then return n end
   end
+  -- whom a buff was cast on (UNIT_SPELLCAST_SENT: also mouseover and click casts), noted for the UNIT_SPELLCAST_SUCCEEDED after it
+  local sentID, sentTo
+  function QoL.BuffSent(target, spellID)
+    if not QoL.Get("buffReminder") then return end
+    if FLT.IsSecret(target, spellID) then sentID, sentTo = nil, nil else sentID, sentTo = spellID, target end
+  end
+  -- true = surely not on you: a single buff on somebody else, a group version on another raid group, a Greater Blessing on another
+  -- class. Anything unclear (name hidden, unknown or twice in the group) = false, then the cast counts
+  local function notForMe(spellID, groupVersion)
+    local to = sentID == spellID and sentTo or nil
+    sentID, sentTo = nil, nil
+    if type(to) ~= "string" or to == "" or not UnitName then return false end
+    local raid = IsInRaid and IsInRaid()
+    local unit, hits, index = nil, 0, nil
+    local function look(u, i)
+      local name, sur = UnitName(u) -- (first names repeat in WoW Forever; the second value is the surname)
+      if FLT.IsSecret(name, sur) or type(name) ~= "string" then return end
+      local long = type(sur) == "string" and sur ~= ""
+      if to == name or to:sub(1, #name + 1) == name .. "-" or (long and to == name .. " " .. sur)
+        or (not long and to:sub(1, #name + 1) == name .. " ") then unit, index, hits = u, i, hits + 1 end
+    end
+    if raid then for i = 1, 40 do look("raid" .. i, i) end
+    else look("player"); for i = 1, 4 do look("party" .. i) end end
+    if hits ~= 1 then return false end
+    local me = UnitIsUnit and UnitIsUnit(unit, "player")
+    if FLT.IsSecret(me) then return false end
+    if me or unit == "player" then return false end
+    if not groupVersion then return true end
+    local mine, his = select(2, UnitClass("player")), select(2, UnitClass(unit))
+    if mine == "PALADIN" then return not FLT.IsSecret(his) and his ~= nil and his ~= mine end
+    if not raid or not GetRaidRosterInfo then return false end
+    local group, own = select(3, GetRaidRosterInfo(index)), nil
+    for i = 1, 40 do
+      local is = UnitIsUnit and UnitIsUnit("raid" .. i, "player")
+      if not FLT.IsSecret(is) and is then own = select(3, GetRaidRosterInfo(i)) break end
+    end
+    if FLT.IsSecret(group, own) then return false end
+    return group ~= nil and own ~= nil and group ~= own
+  end
   function QoL.BuffCast(spellID)
     if not QoL.Get("buffReminder") or not spellID or FLT.IsSecret(spellID) then return end
-    local n = castName[spellID]
-    if not inCombat() then
-      n = n or spellName(spellID)
-      if n and buffList()[n] then castName[spellID] = n end
-    end
-    n = n or spellName(spellID)
-    if not n or not buffList()[n] then return end
+    local list = buffList()
+    local n = castName[spellID] or spellName(spellID)
+    if not n or not next(list) then return end
+    -- the watched buffs this cast renews: itself and the other one of its family (6.20.0-beta14, Discord puz0tron 21.12.2026: Power
+    -- Word: Fortitude watched, Prayer of Fortitude cast in a raid - the card stayed where the game keeps the buffs unreadable)
+    local e = family(n)
+    local other = e and (e[1] == n and e[2] or e[1])
+    if not list[n] and not (other and list[other]) then return end
+    if not inCombat() then castName[spellID] = n end
+    if e and not e[3].up and notForMe(spellID, e[2] == n) then return end -- (only buffs others can get too)
     -- also out of combat (05.11.: cast and pulled at once - the aura was not read yet when combat began); with a
     -- known duration the new end time counts, so the card still comes when it runs low in the fight
-    renewed[n] = now(); snoozed[n] = nil
-    buffExp[n] = buffDur[n] and (now() + buffDur[n]) or nil
+    for i = 1, 2 do
+      local b = i == 1 and n or other
+      if b and list[b] then
+        local dur = castDur[n] or (not e and buffDur[b]) -- (a group version never seen: its time is not known, no guess)
+        renewed[b] = now(); snoozed[b] = nil; oldExp[b] = buffExp[b]
+        buffExp[b] = dur and (now() + dur) or nil
+      end
+    end
+    -- its rivals are gone now (6.19.0-beta2, Discord r1dic 19.12.2026: in a battleground Mage Armor cast -> "Frost Armor missing"):
+    -- where the game keeps the buffs unreadable (battlegrounds, combat) the old armor's remembered time made it due
+    for _, r in ipairs(rivals(n) or {}) do
+      if r ~= n and r ~= other then buffExp[r] = nil; buffSeen[r] = nil; wasDue[r] = nil end
+    end
     checkBuffs()
   end
   function QoL.BuffCombatStart()
@@ -2328,21 +2423,22 @@ local function sizeUpdate()
   local pct = math.floor(sc * 100 + 0.5)
   if pct == z.pct then return end
   z.pct, z.t, z.tip = pct, GetTime(), true
-  -- keep the top left corner where it is
+  -- keep the top left corner where it is (not for a window the game's Edit Mode places: the loot window, sizeOnly below)
   local f, old = z.f, z.f:GetScale()
   local left, top = f:GetLeft(), f:GetTop()
   f:SetScale(sc)
-  if left and top and not (inCombat() and f:IsProtected()) then
+  if left and top and not z.noMove and not (inCombat() and f:IsProtected()) then
     f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / sc, top * old / sc)
   end
   GameTooltip:SetOwner(f, "ANCHOR_CURSOR"); GameTooltip:SetText(pct .. " %", 1, 0.82, 0); GameTooltip:Show()
 end
-local function sizeStart(f, name)
+local function sizeStart(f, name, noMove)
   if inCombat() and f:IsProtected() then return end
   local x, y = GetCursorPosition()
-  sizer = { f = f, name = name, x = x, y = y, s = f:GetScale() or 1 }
+  sizer = { f = f, name = name, x = x, y = y, s = f:GetScale() or 1, noMove = noMove }
   sizerFrame:SetScript("OnUpdate", sizeUpdate)
 end
+QoL._sizerUpdate = sizeUpdate -- (tests)
 sizeStop = function()
   local z = sizer
   if not z then return end
@@ -2351,7 +2447,7 @@ sizeStop = function()
   if z.pct then -- it was dragged: remember the size (and the place, when windows are moved too)
     local sc = z.f:GetScale()
     scales()[z.name] = (math.abs(sc - 1) > 0.001) and sc or nil
-    if QoL.Get("moveWindows") then
+    if QoL.Get("moveWindows") and not z.noMove then
       local left, top = z.f:GetLeft(), z.f:GetTop()
       if left and top then positions()[z.name] = { math.floor(left + 0.5), math.floor(top + 0.5) } end
     end
@@ -2462,11 +2558,24 @@ local function makeMovable(name)
   -- set up a moment after its addon loaded (ADDON_LOADED below): the window may already be open
   if f:IsShown() then applyScale(f, name); applyPos(f, name) end
 end
+-- the loot window: its SIZE only (6.18.0-beta10, Discord iis4insomnia 13.12.2026 "Loot Window unable to be re-scaled", user 18.12.: "ja"):
+-- the game's Edit Mode places it but cannot scale it. Ctrl + right mouse button drag like the other windows; its place is never ours
+function QoL.SizeOnly(name) -- (a table field: the file is at 200 locals)
+  local f = _G[name]
+  if type(f) ~= "table" or f.ofaSizeOnly or not f.HookScript or (f.IsForbidden and f:IsForbidden()) then return end
+  f.ofaSizeOnly = true
+  f:HookScript("OnMouseDown", function(_, button)
+    if button == "RightButton" and QoL.Get("resizeWindows") and IsControlKeyDown and IsControlKeyDown() then sizeStart(f, name, true) end
+  end)
+  f:HookScript("OnMouseUp", function(_, button) if button == "RightButton" then sizeStop() end end)
+  f:HookScript("OnShow", function(self) applyScale(self, name) end)
+  if f:IsShown() then applyScale(f, name) end
+end
 local function setupMovable()
   if not QoL.Get("moveWindows") and not QoL.Get("resizeWindows") then return end
   for _, name in ipairs(MOVABLE) do makeMovable(name) end
-  positions().LootFrame = nil -- no longer ours (6.12.0-beta11): the place and size saved for the loot window are dropped
-  local sc = db() and db().windowScale; if sc then sc.LootFrame = nil end
+  QoL.SizeOnly("LootFrame")
+  positions().LootFrame = nil -- no longer ours (6.12.0-beta11): the place saved for the loot window is dropped (its size is ours again)
   -- the game lines up its windows (UIParent panels) again whenever one opens: our places again after that
   if type(UpdateUIPanelPositions) == "function" and not QoL._panelHook then
     QoL._panelHook = true
@@ -2807,9 +2916,31 @@ local function recipeByItem(id)
   return recipeIndex[id]
 end
 
+-- Characters that share a first name share OneForAllCharDB (Core.lua, FLT.FullName): the professions in it can be another one's. They
+-- carry their owner's GUID (professionsOf); when it is somebody else, this character's own recipes come back from the account-wide
+-- copy (6.20.0-beta13: before, the last one played gave his recipes to the next, and the copy of the other was overwritten).
+-- Called before anything reads or saves the professions at login (SnapshotRecipes, readSkillLines).
+function FLT.OwnProfessions()
+  local c, key = OneForAllCharDB, FLT.CharKey and FLT.CharKey()
+  if type(c) ~= "table" or not tostring(key):find("^Player%-") or c.professionsOf == key then return end
+  if c.professionsOf then
+    local mine = type(OneForAllDB) == "table" and type(OneForAllDB.altRecipes) == "table" and OneForAllDB.altRecipes[key]
+    local t = {}
+    for prof, set in pairs(type(mine) == "table" and mine or {}) do
+      if type(set) == "table" and FLT.PROFESSION_RECIPES and FLT.PROFESSION_RECIPES[prof] then
+        local known = {}
+        for s in pairs(set) do known[s] = true end
+        t[prof] = { known = known, scanned = next(known) ~= nil or nil }
+      end
+    end
+    c.professions = t
+  end
+  c.professionsOf = key -- (no owner noted yet: data from before, kept as it is)
+end
 -- Copy this character's known recipes to the account (for "Twinks: ..."; key FLT.CharKey, 6.2.5).
 function QoL.SnapshotRecipes()
   if type(OneForAllDB) ~= "table" or type(OneForAllCharDB) ~= "table" or not FLT.CharKey then return end
+  FLT.OwnProfessions()
   local profs = OneForAllCharDB.professions
   if type(profs) ~= "table" then return end
   OneForAllDB.altRecipes = OneForAllDB.altRecipes or {}
@@ -3087,6 +3218,11 @@ local function addItemLines(tt, link)
     pcall(QoL.DisenchantLine, tt, id)
   end
   if QoL.Get("deMats") then pcall(QoL.DisenchantMatLines, tt, id) end
+  -- item level of gear (6.19.0-beta9, user 20.12.2026: "ilvl im tooltip ... mit einem separaten schalter in qol ... standardmaessig aus")
+  if QoL.Get("tipItemLevel") and FLT.GearScore then
+    local lv = FLT.GearScore.ItemLevel(link)
+    if lv and lv > 0 then tt:AddLine(string.format(L["Item Level %d"], lv), 1, 0.82, 0) end
+  end
   if QoL.Get("bossDrops") then
     local drops = bossDrops(id)
     if drops then tt:AddLine(L["Drops from:"] .. " " .. nameList(drops, 2), 0.95, 0.80, 0.45, true) end
@@ -3216,8 +3352,13 @@ local function shortStat(text)
     return
   end
   body = text:match(SHORT.ench .. "(.+)$")
-  if body and body:find(" %+%d") then -- "Stamina +1 and Armor +8" -> "+1 Stamina and +8 Armor"
-    return "Enchanted: " .. (body .. " and "):gsub("(.-) %+(%d+%%?) and ", "+%2 %1 and "):sub(1, -6)
+  if body and body:find(" %+%d") and not body:find("/%u+ %+%d") then -- (not "INT/FR +10/14")
+    -- "Stamina +1 and Armor +8" -> "+1 Stamina and +8 Armor"
+    -- each stat by itself, the separators stay (6.22.0-beta3, user 25.12.2026: "Healing Spells +16, Damage Spells +6" became
+    -- "+6 Healing Spells +16, Damage Spells" - only " and " was known). \1 = an " and " between two stats, not one inside a name
+    body = (body .. "\1"):gsub("( %+%d+%%?) and ", "%1\1"):gsub(" and %+", "\1+")
+    body = body:gsub("(%a[^%+/,&\1]-) %+(%d+%%?)(%s?[/,&\1])", "+%2 %1%3")
+    return "Enchanted: " .. body:sub(1, -2):gsub("\1", " and ")
   end
 end
 -- only the game's own item tooltips (6.2.14, Discord hedek1 23.11.: Dugi Guides' hidden stat-reading tooltip has lines without
@@ -3296,17 +3437,19 @@ function QoL.SetupTipMouse()
 end
 end
 
+-- Gear Score of other players in their tooltip (GearScore.lua, 6.20.0-beta2)
+function QoL.GearScoreTip(tt) if FLT.GearScore and FLT.GearScore.UnitTip then FLT.GearScore.UnitTip(tt) end end
 local function setupTooltips()
   pcall(QoL.SetupTipMouse)
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
-      if tt == GameTooltip then pcall(addTargetLine, tt); pcall(addQuestLines, tt) end
+      if tt == GameTooltip then pcall(addTargetLine, tt); pcall(addQuestLines, tt); pcall(QoL.GearScoreTip, tt); if FLT.PetTeachTip then pcall(FLT.PetTeachTip, tt) end end
     end)
   elseif GameTooltip and GameTooltip.HookScript then
-    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tt) pcall(addTargetLine, tt); pcall(addQuestLines, tt) end)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tt) pcall(addTargetLine, tt); pcall(addQuestLines, tt); pcall(QoL.GearScoreTip, tt); if FLT.PetTeachTip then pcall(FLT.PetTeachTip, tt) end end)
   end
   local function handler(tt)
-    if not (QoL.Get("bossDrops") or QoL.Get("recipeTip") or QoL.Get("gearValue") or QoL.Get("deValue") or QoL.Get("bisTip") or QoL.Get("deMats")) then return end
+    if not (QoL.Get("bossDrops") or QoL.Get("recipeTip") or QoL.Get("gearValue") or QoL.Get("deValue") or QoL.Get("bisTip") or QoL.Get("deMats") or QoL.Get("tipItemLevel")) then return end
     if not tt or not tt.GetItem then return end
     local _, link = tt:GetItem()
     addItemLines(tt, link)
@@ -3730,6 +3873,9 @@ local TOOLS = {
 }
 local function isTool(id, link)
   if TOOLS[id] then return true end
+  -- every tool a recipe needs and every campsite station item (6.19.0-beta2, Discord v.rashkovsky 18.12.2026: the Keen Skinning Knife,
+  -- a weapon that is also a skinning tool, was suggested): Data/ProfessionTools.lua TOOL_ITEMS / STATION_ITEM
+  if FLT.SkillUp and FLT.SkillUp.IsToolItem and id and FLT.SkillUp.IsToolItem(id) then return true end
   -- any other fishing pole (weapon class 2, subclass 20) in every language (6.2.0: before by the English name)
   local classID, subID
   pcall(function()
@@ -3739,6 +3885,7 @@ local function isTool(id, link)
   return classID == 2 and subID == 20
 end
 
+QoL._isTool = isTool -- (tests)
 local function neverList()
   local d = db(); if not d then return {} end
   d.bagsNever = d.bagsNever or {}
@@ -3775,6 +3922,23 @@ end
 function QoL.AddIgnore(id) id = tonumber(id); if id then QoL.IgnoreList()[id] = true end end
 function QoL.RemoveIgnore(id) QoL.IgnoreList()[id] = nil end
 function QoL.ClearIgnore() local d = db(); if d then d.bagsIgnore = {} end end
+-- 6.20.0-beta12 (Discord tolkienphile 23.11.2026: a warlock's full bags should offer the spare Soul Shards, not the water): items
+-- the player wants to go first, also ones without a sell price; filled in the settings like the list above. It wins over
+-- "Never suggested" (that entry stays and counts again once the item is off this list); the X in the helper takes it off here.
+function QoL.FirstList()
+  local d = db(); if not d then return {} end
+  d.bagsFirst = d.bagsFirst or {}
+  return d.bagsFirst
+end
+function QoL.GetFirstItems()
+  local out = {}
+  for id in pairs(QoL.FirstList()) do if tonumber(id) then out[#out + 1] = tonumber(id) end end
+  table.sort(out)
+  return out
+end
+function QoL.AddFirst(id) id = tonumber(id); if id then QoL.FirstList()[id] = true; QoL.BagsListChanged() end end
+function QoL.RemoveFirst(id) QoL.FirstList()[id] = nil; QoL.BagsListChanged() end
+function QoL.ClearFirst() local d = db(); if d then d.bagsFirst = {} end QoL.BagsListChanged() end
 local function itemDetails(link)
   local quality, classID, setID
   pcall(function()
@@ -3810,12 +3974,37 @@ function QoL.Worth(link, id)
   end
   return p, false
 end
+-- items the quests in the log ask for that are no quest items themselves (6.22.0-beta1, Discord starlynk: Goretusk Liver, a cooking
+-- ingredient, was offered while its quest was running): { [item name] = true } from the objectives ("Goretusk Liver: 3/8", "3/8 Goretusk Liver")
+function QoL.QuestWants()
+  local out, CQ = {}, C_QuestLog
+  if not (CQ and CQ.GetNumQuestLogEntries and CQ.GetInfo and CQ.GetQuestObjectives) then return out end
+  for i = 1, CQ.GetNumQuestLogEntries() or 0 do
+    local ok, info = pcall(CQ.GetInfo, i)
+    if ok and type(info) == "table" and not info.isHeader and info.questID then
+      for _, o in ipairs(CQ.GetQuestObjectives(info.questID) or {}) do
+        local text = o.type == "item" and FLT.Str(o.text)
+        text = type(text) == "string" and text:gsub("\194\160", " "):gsub("\226\128\175", " ") -- (French: a no-break space before the ":")
+        local name = text and (text:match("^(.-)%s*[:\239\188\154]+%s*%d+%s*/%s*%d+") or text:match("^%d+%s*/%s*%d+%s+(.-)%s*$"))
+        if name and name ~= "" then out[name] = true end
+      end
+    end
+  end
+  return out
+end
+-- wanted by a running quest: by its name, or a drop of the quest (Data/QuestDrops.lua)
+function QoL.QuestNeeds(id, link, wants)
+  local name = GetItemInfo and GetItemInfo(link or id)
+  if name and wants[name] then return true end
+  for _, q in ipairs(QoL.QuestItemIndex()[id] or {}) do if QoL.QuestInLog(q) then return true end end
+  return false
+end
 -- cheapest item in the normal bags (nil when nothing qualifies)
--- all items that may be suggested, cheapest first
+-- all items that may be suggested: the "Destroy first" list, then the rest, each cheapest first
 function QoL.FindCandidates()
   local list = {}
-  local never = neverList()
-  local onlyLow = QoL.Get("bagsLowOnly")
+  local never, firstList = neverList(), QoL.FirstList()
+  local onlyLow, wants = QoL.Get("bagsLowOnly"), QoL.QuestWants()
   local famFn = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
   for bag = 0, NUM_BAGS do
     local family
@@ -3824,24 +4013,38 @@ function QoL.FindCandidates()
       for slot = 1, numSlots(bag) do
         local link, count, quality, noValue, locked, icon = itemInfo(bag, slot)
         local id = link and tonumber(link:match("item:(%d+)"))
-        if id and not noValue and not locked and not never[id] and not isBookItem(id) and not isTool(id, link) and not questInfo(bag, slot) then
+        local first = id and firstList[id] and true or false
+        if id and (first or not noValue) and not locked and (first or not never[id]) and not isBookItem(id) and not isTool(id, link) and not questInfo(bag, slot) then
           local q, classID, setID = itemDetails(link)
           quality = quality or q or 1
           local price, byAH = QoL.Worth(link, id)
-          local skip = price <= 0 or classID == 12 or classID == 9 or (tonumber(setID) or 0) > 0 or quality >= 4
-            or (onlyLow and quality > 1)
-          if not skip then
+          local skip = classID == 12 or (tonumber(setID) or 0) > 0 or quality >= 4 or (FLT.GearValue and FLT.GearValue.InSet and FLT.GearValue.InSet(link)) -- (also a gear set of the player)
+          -- on the list: also without a price, a recipe, better than white - but never before the game knows the item (q)
+          if first then skip = skip or not q
+          else skip = skip or price <= 0 or classID == 9 or (onlyLow and quality > 1) end
+          if not skip and not QoL.QuestNeeds(id, link, wants) then
             list[#list + 1] = { bag = bag, slot = slot, link = link, id = id, count = count or 1,
-              value = price * (count or 1), quality = quality, icon = icon, ah = byAH }
+              value = price * (count or 1), quality = quality, icon = icon, ah = byAH, first = first }
           end
         end
       end
     end
   end
-  table.sort(list, function(x, y) if x.value ~= y.value then return x.value < y.value end return x.id < y.id end)
+  table.sort(list, function(x, y)
+    if x.first ~= y.first then return x.first end
+    if x.value ~= y.value then return x.value < y.value end
+    if x.id ~= y.id then return x.id < y.id end
+    if x.count ~= y.count then return x.count < y.count end -- without a price every stack is worth 0: the smallest goes first
+    if x.bag ~= y.bag then return x.bag < y.bag end
+    return x.slot < y.slot
+  end)
   return list
 end
-function QoL.FindCheapest() return QoL.FindCandidates()[1] end
+function QoL.FindCheapest() -- (/ofa cheapest: by value, so not the "Destroy first" items as long as there is another one)
+  local l = QoL.FindCandidates()
+  for _, c in ipairs(l) do if not c.first then return c end end
+  return l[1]
+end
 
 -- Leftover quest items (6.5.0, Discord dopeone 12 votes: "scan the bag for leftover quest items - mark as ready to delete"):
 -- items that a mob drops for a quest (Data/QuestDrops.lua, QuestieDB) whose every such quest is done and none is in your quest
@@ -3928,10 +4131,12 @@ local function remainingLoot()
       local icon, name, qty, _, quality, _, isQuest, questID = GetLootSlotInfo(i)
       if FLT.IsSecret and FLT.IsSecret(icon, name, qty, quality, isQuest, questID) then icon, name, qty, quality, isQuest, questID = nil, nil, 1, 1, nil, nil end
       local value = link and QoL.Worth(link) * (qty or 1) or 0
+      local lid = link and tonumber(link:match("item:(%d+)"))
+      local first = lid and QoL.FirstList()[lid] and true or false -- loot that may go itself: not "always worth taking"
       out[#out + 1] = { slot = i, link = link, name = name, qty = qty or 1, icon = icon, quality = quality or 1,
         value = value, quest = (isQuest or questID) and true or false,
         -- quest items and items without a sell price are always worth taking
-        prio = ((isQuest or questID) or value <= 0) and true or false }
+        first = first, prio = ((isQuest or questID) or (value <= 0 and not first)) and true or false }
     end
   end
   return out
@@ -4029,10 +4234,10 @@ local function helperFrame()
 
   f.prev:SetScript("OnClick", function() if #f.cands > 0 then f.ci = (f.ci - 2) % #f.cands + 1; f:Paint() end end)
   f.next:SetScript("OnClick", function() if #f.cands > 0 then f.ci = f.ci % #f.cands + 1; f:Paint() end end)
-  f.inc:SetScript("OnClick", function() if #f.left > 1 then f.ti = f.ti % #f.left + 1; f:Paint() end end)
+  f.inc:SetScript("OnClick", function() if #f.left > 1 then f.ti = f.ti % #f.left + 1; f:Pick(); f:Paint() end end)
   f.never:SetScript("OnClick", function()
     local b = f.cands[f.ci]; if not b then return end
-    neverList()[b.id] = true
+    neverList()[b.id] = true; QoL.FirstList()[b.id] = nil
     msg(string.format(L["%s will not be suggested any more."], b.link))
     QoL.CheckBagsFull(true)
   end)
@@ -4055,6 +4260,22 @@ local function helperFrame()
     f:Hide()
   end)
 
+  -- the candidates worth destroying for the chosen loot (self.all -> self.cands): only these can be browsed (6.20.0-beta12: before,
+  -- browsing to a pricier item ended in "Not worth picking up" without a way back). A "Destroy first" item goes for any loot that
+  -- is not on that list itself; else the loot must be worth more, not just as much (6.2.13-beta16, user 21.11.: "1c gegen 1c ..
+  -- sowas sollte doch eigentlich nicht vorgeschlagen werden"). `keep`: stay on that item when it is still among them.
+  function f:Pick(keep)
+    local t, list = self.left[self.ti], {}
+    keep = keep or self.cands[self.ci]
+    self.ci = 1
+    for _, c in ipairs(self.all or {}) do
+      if not t or t.prio or (c.first and not t.first) or t.value > c.value then
+        list[#list + 1] = c
+        if keep and c.bag == keep.bag and c.slot == keep.slot and c.link == keep.link then self.ci = #list end
+      end
+    end
+    self.cands = list
+  end
   function f:Paint()
     self.armed = false
     local b, target = self.cands[self.ci], self.left[self.ti]
@@ -4068,10 +4289,8 @@ local function helperFrame()
       self.inc.caption:SetText(L["You get:"])
     end
     -- left card + button
-    -- not worth it either when the loot is worth exactly as much (6.2.13-beta16, user 21.11.: "1c gegen 1c .. sowas sollte doch
-    -- eigentlich nicht vorgeschlagen werden")
-    local notWorth = b and target and not target.prio and target.value <= b.value
-    local showBrowse = b and not notWorth
+    local notWorth = not b and target and #(self.all or {}) > 0
+    local showBrowse = b
     for _, w in ipairs({ self.prev, self.next, self.counter, self.never }) do w:SetShown(showBrowse and true or false) end
     if notWorth then
       self.sub:SetText(L["This loot is not worth more than anything in your bags."])
@@ -4131,11 +4350,11 @@ function QoL.CheckBagsFull(force, fromError)
   end
   f.left, f.ti = left, ti
   -- keep the item browsed to while it is still in the same place (CurseForge comment 06.11.: every re-show went back to 1/N)
-  local keep = f.cands and f.cands[f.ci]
-  f.cands, f.ci = QoL.FindCandidates(), 1
-  if keep then
-    for i, c in ipairs(f.cands) do if c.bag == keep.bag and c.slot == keep.slot and c.link == keep.link then f.ci = i; break end end
-  end
+  -- Only while the window is open: one opened anew starts with the first suggestion (6.20.0-beta12: after a Soul Shard was put on
+  -- "Destroy first" the water of the last time was still offered)
+  if not f:IsShown() then f.cands, f.ci = {}, 1 end
+  f.all = QoL.FindCandidates()
+  f:Pick()
   f:Paint()
   -- placed when it opens or its anchor changes (saved place / at the loot window / centre), not again on every check
   -- (6.2.13-beta23, Discord emzime: it was moved on every round of the loot loop, ~35 times a second)
@@ -4149,6 +4368,10 @@ function QoL.CheckBagsFull(force, fromError)
     f.placedAt = at
   end
   f:Show()
+end
+-- the "Destroy first" list changed: an open helper starts again with the first suggestion
+function QoL.BagsListChanged()
+  if helper and helper:IsShown() then helper.cands, helper.ci = {}, 1; QoL.CheckBagsFull(true) end
 end
 -- one waiting check at a time (6.2.13-beta23, Discord emzime): every "Inventory is full" and every reopened loot window started
 -- a timer of its own, each scanning all bags. QoL._bfPending / QoL._bfError: fields (this file is at the 200-locals limit)
@@ -4310,7 +4533,10 @@ pcall(ev.RegisterEvent, ev, "PLAYER_CONTROL_LOST"); pcall(ev.RegisterEvent, ev, 
 pcall(ev.RegisterEvent, ev, "WEAPON_ENCHANT_CHANGED")
 if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_INVENTORY_CHANGED", "player") end
 -- buff reminder: a watched buff cast again in combat (6.0.3)
-if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player") end
+if ev.RegisterUnitEvent then
+  pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player")
+  pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SENT", "player")
+end
 
 local function onEventSafe(_, event, ...)
   -- chat texts can be "secret" in combat on newer clients: nothing to read then
@@ -4362,6 +4588,9 @@ local function onEventSafe(_, event, ...)
   elseif event == "UNIT_AURA" then playerAura(...); if (...) == "player" then buffAura() end
   elseif event == "MINIMAP_UPDATE_TRACKING" then buffAura()
   elseif event == "WEAPON_ENCHANT_CHANGED" or event == "UNIT_INVENTORY_CHANGED" then buffAura(true)
+  elseif event == "UNIT_SPELLCAST_SENT" then
+    local _, target, _, id = ...
+    QoL.BuffSent(target, id)
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
     local id = select(3, ...)
     QoL.BuffCast(id)

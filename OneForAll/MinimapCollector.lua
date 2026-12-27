@@ -111,6 +111,30 @@ local function hookFrame(f)
   end
 end
 
+-- fade-out animations (6.18.0-beta10, Discord gonzohearth 13.12. / mr.fps 17.12.2026: "my whole top row disappears after a few
+-- seconds"): LibDBIcon's "show on mouseover" fades its buttons with an Alpha animation when the mouse leaves the minimap - that goes
+-- past SetAlpha. Such an animation is stopped while the button sits in the bar (other animations, a glow or a pulse, stay)
+local hookedAG = {}
+local function stopFades(f)
+  if not f.GetAnimationGroups then return end
+  for _, ag in ipairs({ f:GetAnimationGroups() }) do
+    local fades = false
+    for _, a in ipairs(ag.GetAnimations and { ag:GetAnimations() } or {}) do
+      if a.GetObjectType and a:GetObjectType() == "Alpha" and a.GetToAlpha and (a:GetToAlpha() or 1) < ((a.GetFromAlpha and a:GetFromAlpha()) or 1) then
+        fades = true
+      end
+    end
+    if fades then
+      if ag.IsPlaying and ag:IsPlaying() then ag:Stop() end
+      if not hookedAG[ag] and hooksecurefunc then
+        hookedAG[ag] = true
+        hooksecurefunc(ag, "Play", function(self) if collected[f] then self:Stop(); realSetAlpha(f, 1) end end)
+      end
+    end
+  end
+end
+FLT._mmcStopFades = stopFades -- (tests)
+
 local function collect(f)
   local s = { parent = f:GetParent(), scale = f:GetScale(), strata = f:GetFrameStrata(), level = f:GetFrameLevel(),
     alpha = f.GetAlpha and f:GetAlpha() or 1, points = {} }
@@ -127,6 +151,7 @@ local function collect(f)
   local size = math.max(f:GetWidth() or 31, f:GetHeight() or 31)
   f:SetScale(size > 0 and math.min(1, 31 / size) or 1)
   hookFrame(f)
+  stopFades(f)
 end
 
 local function release(f)

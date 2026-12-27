@@ -77,6 +77,7 @@ FLT.DUNGEON_REGISTRY["Onyxia's Lair"] = {
                 {18813, "Ring of Binding", "Finger", 4},
                 {228162, "Deceit", "Main Hand, Dagger", 4},
                 {228165, "Dragonslayer's Javelin", "Thrown, Thrown", 4},
+                {17067, "Ancient Cornerstone Grimoire", "Held In Off-Hand", 4},
             },
         },
     },

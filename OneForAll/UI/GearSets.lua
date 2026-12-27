@@ -164,6 +164,13 @@ function UI.CreateGearSetView(body)
   end
   local model = CreateFrame("DressUpModel", nil, doll)
   model:SetPoint("TOPLEFT", 58, -52); model:SetPoint("BOTTOMRIGHT", -58, 60)
+  -- Gear Score and average item level of the set shown (without a set: of what you wear), bottom right (6.19.0-beta5, QoL "gearScore")
+  local gsLabel = FLT.GearScore and FLT.GearScore.Label(doll, function()
+    if not draft then return FLT.GearScore.Player() end
+    local _, class = UnitClass("player")
+    return FLT.GearScore.Of(function(slot) return draft.items[slot] end, class)
+  end)
+  if gsLabel then gsLabel:SetPoint("BOTTOMRIGHT", -12, 27) end -- (right of the weapon slots, on their height)
   local zoom, modelFor = 0, nil
   -- the model wears the chosen set; reloaded only when the set or its items change (a reload on every redraw flickers)
   local function loadModel(force)
@@ -268,8 +275,7 @@ function UI.CreateGearSetView(body)
     local cur = draft.items[b.slot]
     local list = {}
     if cur then list[1] = {} end -- (no link: empties the slot)
-    local curSig = cur and GV.ItemSig(cur)
-    for _, c in ipairs(candidates(b.slot)) do if GV.ItemSig(c.link) ~= curSig then list[#list + 1] = c end end
+    for _, c in ipairs(candidates(b.slot)) do if not (cur and GV.SameItem(c.link, cur)) then list[#list + 1] = c end end
     if #list == 0 then fly:Hide(); return end
     for _, fb in ipairs(fly.buttons) do fb:Hide() end
     for i, c in ipairs(list) do
@@ -277,7 +283,7 @@ function UI.CreateGearSetView(body)
       fb.link, fb.where = c.link, c.where
       fb.icon:SetTexture(c.link and itemIcon(c.link) or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
       FLT.Desat(fb.icon, not c.link)
-      local best = c.link and b.better and GV.ItemSig(c.link) == GV.ItemSig(b.better)
+      local best = c.link and b.better and GV.SameItem(c.link, b.better)
       if best and not fb.up then
         fb.up = fb:CreateTexture(nil, "OVERLAY", nil, 7); fb.up:SetSize(15, 15); fb.up:SetPoint("TOPLEFT", 1, -1)
         FLT.SetTex(fb.up, UI.ASSET_ROOT .. "icon_arrow_up")
@@ -600,6 +606,7 @@ function UI.CreateGearSetView(body)
     quick:SetShown(#sets > 0 and FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("gearSetQuick") and true or false)
     -- the character
     refreshHead()
+    if gsLabel then gsLabel.Refresh() end
     note:SetText(string.format(L["You can change your gear on the info bar or with this macro: %s"], "/ofa set " .. (selected and tostring(selected.name) or "\"setname\"")))
     local hints = draft and GV.SetHints and GV.SetHints(draft)
     for _, b in ipairs(slotButtons) do

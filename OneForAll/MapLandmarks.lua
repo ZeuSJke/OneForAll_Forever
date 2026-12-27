@@ -29,6 +29,7 @@ local KINDS = {
   zeppelin = { file = ASSET .. "landmark_zeppelin", w = 31, h = 31, key = "lmTransport" },
   tram = { file = ASSET .. "landmark_tram", w = 28, h = 28, key = "lmTransport" },
   book = { file = ASSET .. "landmark_book", w = 22, h = 22, key = "mapBooks" }, -- own art, tools/art/landmark_book.py
+  recipe = { file = ASSET .. "landmark_recipe", w = 22, h = 22, key = "lmRecipes" }, -- vendors with recipes you lack (MapRecipes.lua), own art
   -- Skyborne (6.0.1): the user's icons (tools/art/skyborne_pins.py); the switch is on by default for Skyborne, off
   -- for the other races (QoL.Get), who see them too when they switch it on (user 30.10.)
   leyline = { file = ASSET .. "landmark_leyline", w = 31, h = 31, key = "lmSkyborne" }, -- 24 -> 31 (user 30.10.)
@@ -129,7 +130,8 @@ local function buildIndex()
   end
   for _, b in ipairs(FLT.BOOKS or {}) do
     local mapID = b.x and b.y and ((FLT.MAP_IDS and FLT.MAP_IDS[b.zone]) or (FLT.FindMapID and FLT:FindMapID(b.zone)))
-    if mapID then add(mapID, { kind = "book", x = b.x, y = b.y, book = b }) end
+    -- (not a book that nobody finds in Forever: Discord justcallmekai "gone for two books that didn't exist")
+    if mapID and b.status ~= "not-in-forever" then add(mapID, { kind = "book", x = b.x, y = b.y, book = b }) end
   end
 end
 
@@ -176,6 +178,7 @@ end
 
 -- Pins ------------------------------------------------------------------------
 local pool, used = {}, 0
+local NONE = {}
 local tops = {} -- reused: x, y of the entrances on the shown map
 local guildDots = {} -- [pin] = guild banner texture (guild members inside, MapGuild.lua)
 
@@ -271,6 +274,7 @@ local function onEnter(pin)
         GameTooltip:AddLine("  " .. (Ambiguate and Ambiguate(n, "guild") or n), c and c.r or 1, c and c.g or 1, c and c.b or 1)
       end
     end
+  elseif e.recipes then FLT.MapRecipes.Tip(GameTooltip, e)
   elseif e.book then
     local b = e.book
     GameTooltip:AddLine(FLT.ItemName and FLT.ItemName(b.itemId, b.name) or b.name, 1, 0.82, 0.2, true)
@@ -387,7 +391,8 @@ function LM.Refresh()
   if not mapID then return end
   if not byMap then buildIndex() end
   local list = byMap[mapID] or (Q("lmFlightCont") and continentFlights(mapID))
-  if not list then return end
+  local sellers = Q("lmRecipes") and FLT.MapRecipes and FLT.MapRecipes.For(mapID)
+  if not list and not sellers then return end
   local child, w, h, scale, level = LM.Canvas()
   if not child then return end
   -- the game's map pin on this map (6.13.0-beta5, user 09.12.2026: "ist das dungeon bild ueber dem marker, den sieht man so gut wie
@@ -402,10 +407,10 @@ function LM.Refresh()
   -- entrances first; an icon that would sit on an entrance (a Library Book right at Wailing Caverns, user 01.11.)
   -- moves next to it, so both can be seen
   wipe(tops)
-  for pass = 1, 2 do
-    for _, e in ipairs(list) do
+  for pass = 1, 3 do -- (3: the vendors with recipes)
+    for _, e in ipairs((pass == 3 and sellers) or (pass < 3 and list) or NONE) do
       local k = KINDS[e.kind]
-      if (pass == 1) == (k.top and true or false) and Q(k.key) ~= false and (not e.book or FLT:GetBookState(e.book) == "missing") then
+      if (pass == 3 or (pass == 1) == (k.top and true or false)) and Q(k.key) ~= false and (not e.book or FLT:GetBookState(e.book) == "missing") then
         local x, y = (e.x / 100) * w / scale, -(e.y / 100) * h / scale
         if k.top then tops[#tops + 1] = x; tops[#tops + 1] = y
         else
@@ -423,7 +428,7 @@ function LM.Refresh()
         pin:SetScale(scale)
         pin:SetFrameLevel(k.top and level + 5 or level) -- entrances above books and the rest
         local under = wx and math.abs(e.x - wx) < 2 and math.abs(e.y - wy) < 2 -- (pins are reused: always set)
-        pin:SetAlpha(under and 0.25 or 1); pin:EnableMouse(not under)
+        pin:SetAlpha(under and 0.25 or e.recipes and not e.ok and 0.55 or 1); pin:EnableMouse(not under)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", child, "TOPLEFT", x, y)
         pin:Show()
@@ -503,7 +508,7 @@ local function dockNear()
   end
   return best
 end
-LM._dockNear = dockNear
+LM._dockNear, LM.MapYards = dockNear, mapYards
 local function dockWindow()
   if dockFrame then return dockFrame end
   local UI = FLT.UI
@@ -547,9 +552,10 @@ local function dockTick()
   local f = dockWindow()
   f.entry = e
   f.title:SetText(L[KIND_LABEL[e.kind]])
-  local n = 0
+  local n, worst = 0, nil
   for _, d in ipairs(e.dest) do
-    local state, secs = FLT.TransportTime(e.mapID, d)
+    local state, secs, q = FLT.TransportTime(e.mapID, d)
+    if q and (not worst or q > worst) then worst = q end
     n = n + 1
     local to = dockLine(f, n); to:SetText(string.format(L["To %s"], FLT.PlaceText and FLT.PlaceText(d) or d)); to:SetTextColor(FLT.TextC(1, 1, 1)); to:Show()
     if state then
@@ -559,6 +565,12 @@ local function dockTick()
       if state == "dock" then tl:SetTextColor(0.45, 1, 0.45) else tl:SetTextColor(0.75, 0.75, 0.75) end
       tl:Show()
     end
+  end
+  -- a loop known only roughly (the Zephras Isle airships: 25 s; 6.18.0-beta10, Discord mrdgrim 18.12.2026 "zepplin timer is off"): say
+  -- so here too, like the map tooltip
+  if worst and worst >= 10 then
+    n = n + 1
+    local ql = dockLine(f, n); ql:SetText(string.format(L["Estimated times, up to about %d s off."], worst)); ql:SetTextColor(0.6, 0.6, 0.6); ql:Show()
   end
   for i = n + 1, #f.lines do f.lines[i]:Hide() end
   f:SetHeight(36 + n * 17)
@@ -610,7 +622,7 @@ ev:SetScript("OnEvent", function(self)
   local Qo = FLT.QoL
   if Qo and Qo.On then
     Qo.On("mapLandmarks", LM.Apply)
-    Qo.On("lmDungeons", LM.Refresh); Qo.On("lmFlight", LM.Refresh); Qo.On("lmFlightCont", LM.Refresh); Qo.On("lmTransport", LM.Refresh); Qo.On("mapBooks", LM.Refresh); Qo.On("lmSkyborne", LM.Refresh); Qo.On("lmTransitions", LM.Refresh)
+    Qo.On("lmDungeons", LM.Refresh); Qo.On("lmFlight", LM.Refresh); Qo.On("lmFlightCont", LM.Refresh); Qo.On("lmTransport", LM.Refresh); Qo.On("mapBooks", LM.Refresh); Qo.On("lmSkyborne", LM.Refresh); Qo.On("lmTransitions", LM.Refresh); Qo.On("lmRecipes", LM.Refresh)
   end
   if FLT.SafeCall then FLT.SafeCall("MapLandmarks", LM.Apply) else pcall(LM.Apply) end
 end)

@@ -67,6 +67,7 @@ local rays = {}
 local RAYS_MAX = 40
 local cam          -- last solved camera { x, y, z, yaw, pitch }
 local saved, markerAlpha
+local paused = false -- resting in combat (6.18.0-beta6, see the driver)
 local stats = { reads = 0, on = 0, clamped = 0, invalid = 0, solves = 0, rejected = 0, why = "-" }
 
 local driver = CreateFrame("Frame")
@@ -570,6 +571,8 @@ local clampRun = 0
 -- one too, so the note only shows when they do not)
 -- seconds since the place was last confirmed: a new solve, or (6.17.0-beta24) nothing moved since the last one - nil without a place
 function DL.FixAge() if running and fix then return GetTime() - fix.t end end
+function DL.Paused() return running and paused end -- resting in combat (beta6)
+function DL._stats() return stats end -- tests
 function DL.Steep() return running and clampRun > #(anchors or {}) and (not fix or GetTime() - fix.t > 5) end
 
 local function step(now)
@@ -604,9 +607,22 @@ end
 
 -- an error does not stop it for good: it waits a second and goes on
 local blockedUntil = 0
+-- in combat it rests (6.18.0-beta6, Discord cae2 16.12.2026 [d:1582777743882584104]: "Severe stuttering with Show own position" -
+-- 36 frames over 100 ms in 4 minutes of Zul'Farrak, none without it): no switching of the game's navigation target and no solving
+-- while you fight; your own tracking is given back meanwhile, the last place stays on the map, and it goes on after the fight
 driver:SetScript("OnUpdate", function()
   local now = GetTime()
   if now < blockedUntil then return end
+  if UnitAffectingCombat and UnitAffectingCombat("player") then
+    if not paused then paused = true; restore(saved); saved = nil; hideMarker(false) end
+    return
+  end
+  if paused then
+    paused = false; saved = remember(); hideMarker(true)
+    wipe(avg); wipe(rays); still = now; moveEpoch = moveEpoch + 1
+    switchTo(current, now)
+    return
+  end
   local ok, err = pcall(step, now)
   if not ok then DL.lastError = tostring(err); blockedUntil = now + 1 end
 end)
@@ -763,7 +779,8 @@ function DL.Stop()
   if not running then return end
   running, onFix = false, nil
   driver:Hide()
-  restore(saved); saved = nil
+  if not paused then restore(saved) end -- (paused in combat: the player's tracking was given back already)
+  saved, paused = nil, false
   hideMarker(false)
 end
 
