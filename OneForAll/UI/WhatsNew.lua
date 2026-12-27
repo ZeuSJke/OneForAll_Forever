@@ -45,6 +45,16 @@ local NEWS_AUTO = true -- set true (and a new NEWS_ID) for the next release with
 -- automatically (user 14.12.2026: popup "Nein"; NEWS_ID stays "6.12.0").
 -- 6.17.0 (user 15.12.2026: only the dungeon position - "dass sie zurueck ist.. mal sehen wie lange.. und dass sie etwas ruckelig
 -- ist, aber besser als gar nichts"; "Ja, aufpoppen"): shown automatically once.
+-- 6.18.0 (user 18.12.2026: raid loot / Umbrinoth / BiS, Skill-Up, PvP prices + loot window; popup "Nein, nicht aufpoppen"): NOT shown
+-- automatically (NEWS_ID stays "6.17.0").
+-- 6.19.0 (user 20.12.2026: Gear Score, Hunter Pets "Current Zone", recipe details "To craft / Profit"; popup "Nein, kein Popup"): NOT
+-- shown automatically (NEWS_ID stays "6.17.0").
+-- 6.20.0 (user 22.12.2026: recipes of your alts, Gear Score and spec in the tooltip, flight times + auction house tab; popup "Nein, kein
+-- Popup"): NOT shown automatically (NEWS_ID stays "6.17.0"). The block of 6.10.0 dropped out (10 blocks).
+-- 6.21.0 (user 24.12.2026: All bosses, vendors with recipes, the new options; popup "Nein"): NOT shown automatically (NEWS_ID stays
+-- "6.17.0"). The block of 6.11.0 dropped out.
+-- 6.22.0 (user 27.12.2026: Tier 0.5 quests, quest preparation, class reagents, Working Overtime; popup "Nein, kein Popup"): NOT shown
+-- automatically (NEWS_ID stays "6.17.0"). The block of 6.12.0 dropped out.
 local NEWS_ID = "6.17.0"
 
 -- images (optional): pictures in a row under the lines, each { tex, shown width, shown height, texcoord right,
@@ -56,6 +66,98 @@ local NEWS_ID = "6.17.0"
 -- its block { ver, entries } on top and drops the eleventh; the older blocks stay as they are (their buttons must still lead somewhere -
 -- take a button out of an old block when its page is gone). The popup opens the newest block; the drop-down in its head shows the others.
 local NEWS = {
+ { ver = "6.22.0", entries = {
+  { icon = "Interface\\Icons\\INV_Misc_Gem_01", title = N"The Tier 0.5 quests and what they cost", tab = "armory", button = N"Open the Armory",
+    lines = {
+      N"|cff7fd4ffDungeon Sets > T0.5 quests|r - the whole chain of your class in four stages: the pieces to hand in, the new ones and every quest with its place.",
+      N"|cff7fd4ffCosts|r - gold and materials you still need, with auction prices from Auctionator or TSM, the total and a shopping list.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Note_02", title = N"Quest preparation checked for every dungeon", tab = "dungeons", button = N"Open Dungeons",
+    lines = {
+      N"|cff7fd4ffComplete chains|r - missing steps added for every race and class; quests that only open after a run are named at the foot of the list.",
+      N"|cff7fd4ffOptional bosses|r - the Mallet of Zul'Farrak, the Tome of Dalaran and the Power Crystals of Shaper's Terrace are listed step by step.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Candle_03", title = N"Info bar: the reagents your spells need",
+    lines = {
+      N"|cff7fd4ffClass reagent|r - shows the reagent of the spells you know, the tooltip lists all of them. Right-click the bar to pick several.",
+    } },
+  { icon = "Interface\\Icons\\Trade_Engineering", title = N"Skill-Up Helper: Working Overtime", tab = "professions", button = N"Open Professions",
+    lines = {
+      N"|cff7fd4ffLegacy perk|r - your rank in Working Overtime counts now, so the plan asks for fewer crafts and materials.",
+    } },
+ } },
+ { ver = "6.21.0", entries = {
+  { icon = "Interface\\Icons\\INV_Misc_Bag_10", title = N"All bosses: the whole loot of a dungeon", tab = "dungeons", button = N"Open Dungeons",
+    lines = {
+      N"|cff7fd4ffAll bosses|r - the new row above the first boss lists the loot of the whole dungeon, with its boss, the change in % and the drop chance.",
+      N"|cff7fd4ffBest first|r - your wishlist comes first, then the biggest upgrades. \"Only upgrades\" hides the rest.",
+    } },
+  { icon = "Interface\\Icons\\INV_Scroll_03", title = N"Vendors with recipes you lack", tab = "qol", qol = "map", button = N"Open Quality of Life",
+    lines = {
+      N"|cff7fd4ffWorld map|r - a scroll icon shows where a vendor sells a recipe your professions do not know yet.",
+      N"|cff7fd4ffNearby|r - a chat line when you come close to one with something you can learn now. Both are off: World Map and Popups & Alerts in Quality of Life.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Gear_01", title = N"New helpers in Quality of Life", tab = "qol", button = N"Open Quality of Life",
+    lines = {
+      N"|cff7fd4ffQuest icons|r - Shift + right-click a yellow ! on the world map to hide it.",
+      N"|cff7fd4ffWishlist|r - an item leaves your wishlist as soon as you have it. This is on; switch it off with \"Clean up the wishlist\".",
+      N"|cff7fd4ffMore|r - a warning when you fight with your fishing pole; for hunters, what a beast can teach in its tooltip and a Growl reminder. These are off.",
+    } },
+ } },
+ { ver = "6.20.0", entries = {
+  { icon = "Interface\\Icons\\INV_Misc_Book_09", title = N"Recipes of your other characters", tab = "professions", button = N"Open Professions",
+    lines = {
+      N"|cff7fd4ffAll recipes|r - a mark shows what your other characters on this server and faction can craft; the details name them with level and skill.",
+      N"|cff7fd4ffMy alts|r - the filter next to the search shows only their recipes. A character shows up once he has opened his profession window with OneForAll.",
+    } },
+  { icon = "Interface\\Icons\\INV_Chest_Plate16", title = N"Gear Score and spec of players",
+    lines = {
+      N"|cff7fd4ffTooltip|r - point at another player: a moment later his Gear Score, average item level and talent spec appear.",
+      N"|cff7fd4ffSwitches|r - both lines have their own in Quality of Life > Tooltips; they are on.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", title = N"Flight times and the auction house tab",
+    lines = {
+      N"|cff7fd4ffFlight times|r - a route now shows the real time of your last flight; times that were too short are corrected.",
+      N"|cff7fd4ffOFA tab|r - it is back in the auction house for everyone. Version 6.19 hid it when the game saw a controller.",
+    } },
+ } },
+ { ver = "6.19.0", entries = {
+  { icon = "Interface\\Icons\\INV_Chest_Plate16", title = N"Gear Score", tab = "armory", button = N"Open the Armory",
+    lines = {
+      N"|cff7fd4ffGS and ilvl|r - your Gear Score and average item level at the bottom right of the character window, the Gear Planner and the Gear Sets.",
+      N"|cff7fd4ffCharacters|r - every character of yours shows its GS in Armory > Characters.",
+      N"|cff7fd4ffSwitch|r - \"Gear Score\" in Quality of Life > Tools > Gear Value; it is on.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Map_01", title = N"Hunter Pets: Current Zone", tab = "pets", button = N"Open Hunter Pets", buttonClass = "HUNTER",
+    lines = {
+      N"|cff7fd4ffCurrent Zone|r - a new page: the beasts of the zone you are in that teach an ability rank you have not learned yet, with a map button.",
+      N"|cff7fd4ffTwo switches|r - only beasts you can tame at your level, and also abilities whose alert is off.",
+    } },
+  { icon = "Interface\\Icons\\INV_Misc_Coin_02", title = N"Recipes: cost and profit", tab = "professions", button = N"Open Professions",
+    lines = {
+      N"|cff7fd4ffTo craft|r - the details of a recipe show what its materials cost.",
+      N"|cff7fd4ffProfit|r - and what one craft brings: the sale at the auction house minus that cost. Both need the prices of Auctionator or TSM.",
+    } },
+ } },
+ { ver = "6.18.0", entries = {
+  { icon = "Interface\\Icons\\Spell_Shadow_SummonInfernal", title = N"New raid loot and a hidden boss", tab = "dungeons", button = N"Open Dungeons",
+    lines = {
+      N"|cff7fd4ffLoot|r - the new boss loot of Hyjal Summit and The Barrow Deeps is in the boss lists.",
+      N"|cff7fd4ffUmbrinoth|r - the hidden ninth boss of The Barrow Deeps, with his loot.",
+      N"|cff7fd4ffBiS lists|r - updated for every spec; the T1 lists hold the new raid items.",
+    } },
+  { icon = "Interface\\Icons\\Trade_Alchemy", title = N"Skill-Up Helper",
+    lines = {
+      N"|cff7fd4ffStations|r - a recipe that needs a campsite station (Fermenter, Spinning Wheel ...) is planned only when you can put one down; the helper buys the station at the auction house when it can.",
+      N"|cff7fd4ffAuctionator|r - \"Send to Auctionator\" also sends the patterns the guide buys at the auction house.",
+      N"|cff7fd4ffSteady amounts|r - the numbers no longer grow while you skill, and the shopping lines tick when you hold what they say.",
+    } },
+  { icon = "Interface\\Icons\\INV_BannerPVP_02", title = N"PvP prices and the loot window",
+    lines = {
+      N"|cff7fd4ffPvP prices|r - open a PvP vendor once: the Armory then shows the honor and marks of each PvP piece in its tooltip.",
+      N"|cff7fd4ffLoot window|r - with \"Resize Blizzard windows\" it can be resized again (Ctrl + right mouse button drag).",
+    } },
+ } },
  { ver = "6.17.0", entries = {
   { icon = "Interface\\Icons\\INV_Misc_Map_01", title = N"Your position on the dungeon map is back", tab = "dungeons", button = N"Open Dungeons",
     lines = {
@@ -122,47 +224,6 @@ local NEWS = {
   { icon = "Interface\\Icons\\INV_Misc_Map_01", title = N"The game's map pin",
     lines = {
       N"|cff7fd4ffMap buttons|r - every map button in OneForAll sets the game's own map pin and tracks it, so you see the way on the minimap and screen.",
-    } },
- } },
- { ver = "6.12.0", entries = {
-  { icon = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", title = N"Dungeons: get ready and keep track", tab = "dungeons", button = N"Open Dungeons",
-    lines = {
-      N"|cff7fd4ffQuest preparation|r - the Prepare symbol in the dungeon list opens the steps to fetch every quest before you enter, nearest first.",
-      N"|cff7fd4ffQuest tracker|r - inside a dungeon the tracker lists its quests: objectives, ready to turn in, still to pick up.",
-      N"|cff7fd4ffModules|r - drag quests and loot rolls off the tracker or dock them to any side; the + in its head shows or hides them.",
-      N"|cff7fd4ffDungeon data|r - boss lists, loot and quests of all dungeons reworked.",
-    } },
-  { icon = "Interface\\Icons\\INV_Misc_Note_01", title = N"Too many of these windows?",
-    lines = {
-      N"Settings > Window: switch off \"Show after updates\" and this window no longer opens by itself after an update. The Noteworthy changes button and /ofa news still show it.",
-    } },
- } },
- { ver = "6.11.0", entries = {
-  { icon = "Interface\\Icons\\INV_Chest_Chain_04", title = N"Gear Sets", tab = "armory", gearsets = true, button = N"Open Gear Sets",
-    lines = {
-      N"Armory > Gear Sets: build your own gear sets - a name, an icon and one spec per set - and put one on with a click. A slot you leave empty stays empty.",
-      N"Item tooltips and the arrows in your bags compare with the set of each spec: green for the spec you play, blue for another spec's set. A yellow shield marks bag items that belong to a set.",
-      N"Switch sets on the info bar (element \"Gear Sets\") or with a macro: /ofa set <name>.",
-    } },
- } },
- { ver = "6.10.0", entries = {
-  { icon = "Interface\\Icons\\INV_Misc_Gear_01", title = N"Plugins from other addons",
-    lines = {
-      N"New tab \"3rd party plugins\" (the jigsaw symbol at the end of the tab bar): other addons can add their own pages to OneForAll. Addon authors find the description in API.md in OneForAll's folder.",
-      N"Settings moved: it is now the gear button at the top right of the window, next to Discord.",
-    } },
-  { icon = "Interface\\Icons\\INV_Misc_Note_01", title = N"Other addons on the info bar",
-    lines = {
-      N"Right-click the info bar and open \"Other addons\": elements of addons that support Data Broker (the ones Titan Panel shows) can be put on OneForAll's info bar. Tooltip and clicks are the addon's own.",
-    } },
-  { icon = "Interface\\Icons\\Spell_Holy_MagicalSentry", title = N"Buff reminder: buff families and places",
-    lines = {
-      N"Buffs that replace each other count as one - Arcane Intellect and Arcane Brilliance, Fortitude and its Prayer, Mark and Gift of the Wild, the Blessings and more. With one of them on you the other is not reported as run out.",
-      N"\"Watched buffs\" opens a list: choose for every buff where it reminds you - World, Dungeon, Raid, PvP.",
-    } },
-  { icon = "Interface\\Icons\\INV_Misc_Map_01", title = N"Your position on the dungeon map is gone",
-    lines = {
-      N"Since Blizzard's game update of 5 December 2026 addons can no longer find your position inside dungeons, so the arrow on the dungeon map was taken out. The dungeon map itself, its bosses and the path work as before.",
     } },
  } },
 }

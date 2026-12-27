@@ -78,7 +78,7 @@ function UI.CreateDungeonMap(parent, compact)
   -- (QoL "miniDungeonMap", inside this map's dungeon; switching it moves you between OneForAll's window and the small window)
   local dungeon -- the dungeon of the map shown (SetMap)
   local okPos, okMini, okPath = false, false, false
-  local alphaLbl, alphaVal, alphaSL, alphaNew
+  local alphaLbl, alphaVal, alphaSL
   local cog = UI.GoldButton(f, "", 24, 20, "Interface\\Buttons\\UI-OptionsButton", 11); cog.iconGap = 0
   if cog.icon then cog.icon:SetSize(14, 14); cog.icon:ClearAllPoints(); cog.icon:SetPoint("CENTER") end
   cog:SetPoint("RIGHT", wm, "LEFT", -6, 0); cog:Hide()
@@ -105,7 +105,6 @@ function UI.CreateDungeonMap(parent, compact)
     end
     if alphaSL then
       alphaLbl:ClearAllPoints(); alphaLbl:SetPoint("TOPLEFT", 14, y - 4)
-      alphaNew:ClearAllPoints(); alphaNew:SetPoint("LEFT", alphaLbl, "RIGHT", 3, 0)
       alphaSL:ClearAllPoints(); alphaSL:SetPoint("TOPLEFT", 12, y - 20)
       alphaVal:ClearAllPoints(); alphaVal:SetPoint("LEFT", alphaSL, "RIGHT", 8, 0)
       alphaSL:SetValue(bgAlpha()); alphaVal:SetText(("%d%%"):format(bgAlpha()))
@@ -162,7 +161,6 @@ function UI.CreateDungeonMap(parent, compact)
         end
         bg:SetAlpha(v / 100); alphaVal:SetText(("%d%%"):format(v))
       end)
-      alphaNew = UI.NewMark(pop, string.format(L["New in OneForAll %s."], "6.17.0"))
     end
     miniCB = row(L["Smaller dungeon map"], function(self)
       local Q, on, d = FLT.QoL, self:GetChecked() and true or false, dungeon
@@ -472,6 +470,8 @@ function UI.CreateDungeonMap(parent, compact)
       -- 6.17.0-beta24 (user 15.12.2026: standing still the note came back after 5 s): while nothing moves the locator does not solve
       -- again but keeps its place confirmed (DL.FixAge) - that counts as fresh too
       local age = DL.FixAge and DL.FixAge()
+      -- (beta6: in combat the locator rests - the last place stays, dimmed, without a note)
+      if DL.Paused and DL.Paused() then if me:IsShown() then me:SetAlpha(0.45) end posNote:SetText(""); return end
       local old = not me.at or (GetTime() - me.at > 3 and not (age and age <= 3))
       if me:IsShown() then me:SetAlpha(old and 0.45 or 1) end
       posNote:SetText((DL.Steep and DL.Steep() and L["Tilt the camera a little flatter to find your position."])
@@ -872,6 +872,19 @@ function FLT.ShowMiniDungeonMap(d)
 end
 function FLT.HideMiniDungeonMap() if mini then mini:Hide() end end
 function FLT.MiniDungeonMapShown() return mini and mini:IsShown() or false end
+function FLT.MiniDungeonShown() return mini and mini.dungeon or nil end
+-- the small map follows you: closed outside a dungeon with a map, the new dungeon's map when you enter another one, and the right wing as
+-- soon as it is known (a room's name, the creatures you saw - RunTracker). A mere guess never takes the shown wing away (6.22.0-beta1,
+-- Discord theboss1369: "in DM West the map keeps jumping back to DM North" - Dire Maul has no room names, its first wing was the guess)
+function FLT.FollowDungeonMap()
+  if not FLT.MiniDungeonMapShown() then return end
+  local d, sure, room
+  if FLT.FindCurrentDungeon then d, sure, room = FLT.FindCurrentDungeon() end
+  if not (d and FLT.DUNGEON_MAPS and FLT.DUNGEON_MAPS[d.name]) then FLT.HideMiniDungeonMap(); return end
+  local cur = mini.dungeon
+  if cur == d or (cur and not sure and not room and cur.instanceID and cur.instanceID == d.instanceID) then return end
+  FLT.ShowMiniDungeonMap(d)
+end
 
 -- test (/ofa dmap): any dungeon with a map when you are not in one
 function FLT.ToggleDungeonMap(test, prepared)
@@ -905,13 +918,10 @@ end
 keyButton:RegisterEvent("PLAYER_ENTERING_WORLD")
 keyButton:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 keyButton:RegisterEvent("UPDATE_BINDINGS")
+keyButton:RegisterEvent("ZONE_CHANGED"); keyButton:RegisterEvent("ZONE_CHANGED_INDOORS") -- (rooms: only the shown small map looks)
 keyButton:SetScript("OnEvent", function(_, event)
-  FLT.SafeCall("DungeonMapKey", FLT.ApplyDungeonMapKey)
-  -- the small map follows you: closed outside a dungeon with a map, the new dungeon's map when you enter another one
-  if event ~= "UPDATE_BINDINGS" and FLT.MiniDungeonMapShown() then
-    local d = currentMapDungeon()
-    if not d then FLT.HideMiniDungeonMap() elseif mini.dungeon ~= d then FLT.ShowMiniDungeonMap(d) end
-  end
+  if event ~= "ZONE_CHANGED" and event ~= "ZONE_CHANGED_INDOORS" then FLT.SafeCall("DungeonMapKey", FLT.ApplyDungeonMapKey) end
+  if event ~= "UPDATE_BINDINGS" then FLT.SafeCall("DungeonMap", FLT.FollowDungeonMap) end
 end)
 
 -- the path option switched in Quality of Life while a dungeon map is open (6.6.0-beta5)

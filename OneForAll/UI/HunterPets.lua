@@ -655,6 +655,68 @@ local function checkTeacher(unit)
   })
 end
 
+-- what a beast can teach, in its tooltip (6.21.0-beta2, QoL "tipPetTeach", off; Discord sultonmrp, 5 votes): hunters only, "Teaches Bite 3"
+-- green while you have not learned the rank, grey when you have
+function FLT.PetTeachTip(tt)
+  if not (FLT.QoL and FLT.QoL.Get("tipPetTeach")) or not tt.GetUnit then return end
+  local _, cls = UnitClass("player")
+  if cls ~= "HUNTER" or not UnitExists("mouseover") then return end -- (no Show() on a tooltip that fades out)
+  local _, u = tt:GetUnit()
+  u = FLT.Str(u)
+  local npcID = u and npcIDFromGUID(UnitGUID(u))
+  if not npcID then return end
+  if not teacherIndex then buildTeacherIndex() end
+  local list = teacherIndex[npcID]
+  if not list then return end
+  for _, e in ipairs(list) do
+    local rk = e.rank.rank or 1
+    local have = FLT:HasPetRank(e.ability.name, rk)
+    tt:AddLine(string.format(L["Teaches %s %d"], L[e.ability.name], rk) .. (have and (" (" .. L["known"] .. ")") or ""), have and 0.6 or 0.3, have and 0.6 or 1, have and 0.6 or 0.3)
+  end
+  tt:Show()
+end
+
+-- Current Zone (6.19.0-beta3, contribution by PinkPawnRR 19.12.2026): the beasts of the zone you are in that teach a rank you have not
+-- learned - a rank above your highest, with Quality of Life "Also lower ranks" (petAlertLower) also a missing lower one, like the
+-- alert. tameable: only beasts up to your level; ignored: also abilities whose alert is off. Sorted by level, one entry per beast.
+local function levelMin(lv) return tonumber(tostring(lv or ""):match("(%d+)")) or 0 end
+local function zoneTeachers(mapID, zone, level, tameable, ignored)
+  local out, by, zm = {}, {}, {}
+  local zoneEN = zone and EN(zone)
+  local lower = FLT.QoL and FLT.QoL.Get and FLT.QoL.Get("petAlertLower")
+  for _, a in ipairs(FLT.PET_ABILITIES or {}) do
+    local mute = FLT:IsPetAlertIgnored(a.name)
+    if a.source ~= "trainer" and (ignored or not mute) then
+      local known = FLT:GetKnownPetRank(a.name)
+      for _, rk in ipairs(a.ranks or {}) do
+        local n = rk.rank or 1
+        if n > known or (lower and not FLT:HasPetRank(a.name, n)) then
+          for _, b in ipairs(rk.learnFrom or {}) do
+            local here = mapID and b.mapID == mapID
+            if not here and b.zone and zone and zone ~= "" then
+              here = zm[b.zone]
+              if here == nil then here = (b.zone == zoneEN or ZN(b.zone) == zone); zm[b.zone] = here end
+            end
+            if here and not (tameable and levelMin(b.level) > level) then
+              local key = b.npcID or b.name
+              local e = by[key]
+              if not e then e = { beast = b, teaches = {} }; by[key] = e; out[#out + 1] = e end
+              e.teaches[#e.teaches + 1] = { name = a.name, rank = n, mute = mute }
+            end
+          end
+        end
+      end
+    end
+  end
+  table.sort(out, function(x, y)
+    local lx, ly = levelMin(x.beast.level), levelMin(y.beast.level)
+    if lx ~= ly then return lx < ly end
+    return (x.beast.name or "") < (y.beast.name or "")
+  end)
+  return out
+end
+FLT._petZoneTeachers = zoneTeachers -- tests
+
 do
   local ev = CreateFrame("Frame")
   ev:RegisterEvent("PLAYER_LOGIN")
@@ -703,11 +765,13 @@ local function createPetsPanel(parent)
   local modeButtons = {}
   local modes = { {key="families", label=N"Families", icon="Interface\\Icons\\Ability_Hunter_BeastTaming"},
     {key="abilities", label=N"Abilities", icon="Interface\\Icons\\Ability_Hunter_BeastTraining"},
-    {key="rares", label=N"Rare Tames", icon="Interface\\Icons\\INV_Misc_Head_Tiger_01"} }
+    {key="rares", label=N"Rare Tames", icon="Interface\\Icons\\INV_Misc_Head_Tiger_01"},
+    {key="zone", label=N"Current Zone", icon="Interface\\Icons\\INV_Misc_Map_01"} }
   local nav, navY = UI.SideNav(panel, -74, "emblem_pets", L["Hunter Pets"]) -- ht8: the same side list in every tab
   for _, m in ipairs(modes) do
     local b; b, navY = UI.NavEntry(nav, navY, L[m.label], m.icon)
     modeButtons[m.key] = b
+    if m.new and UI.NewMark then local nm = UI.NewMark(b, string.format(L["New in OneForAll %s."], m.new)); nm:SetPoint("RIGHT", b, "RIGHT", -6, 0) end
   end
 
   local body = CreateFrame("Frame", nil, panel)
@@ -719,6 +783,7 @@ local function createPetsPanel(parent)
     families = { "Interface\\Icons\\Ability_Hunter_BeastTaming", N"Families", N"Diet, role and abilities of every pet family, and where to tame one." },
     abilities = { "Interface\\Icons\\Ability_Hunter_BeastTraining", N"Abilities", N"Every rank of the pet abilities and the beasts that teach them." },
     rares = { "Interface\\Icons\\INV_Misc_Head_Tiger_01", N"Rare Tames", N"Notable rare beasts worth taming and where to find them." },
+    zone = { "Interface\\Icons\\INV_Misc_Map_01", N"Current Zone", N"Beasts in the zone you are in that teach an ability rank you have not learned yet." },
   }
   local function place(view) view:SetPoint("TOPLEFT", 0, -60); view:SetPoint("BOTTOMRIGHT") end -- below the head
 
@@ -1290,8 +1355,82 @@ local function createPetsPanel(parent)
     return view
   end
 
+  -- Current Zone (6.19.0-beta3): zoneTeachers above; two switches (both off unless the player ticks them, OneForAllDB.petZoneTameable /
+  -- petZoneIgnored). Drawn only while visible: when shown, on a new zone, a level up and when a rank was learned (petUI.refreshKnown).
+  local function buildZone()
+    local view = CreateFrame("Frame", nil, body); place(view)
+    local sf = FLT.SkinBlizz(CreateFrame("ScrollFrame", nil, view, "UIPanelScrollFrameTemplate")); sf:SetPoint("TOPLEFT", 12, -34); sf:SetPoint("BOTTOMRIGHT", -30, 10)
+    local child = CreateFrame("Frame", nil, sf); child:SetSize(770, 1); sf:SetScrollChild(child)
+    UI.AutoHideScrollBar(sf)
+    local empty = text(child, "GameFontDisable", 750); empty:SetPoint("TOPLEFT", 12, -12)
+    local rows, parts = {}, {}
+    local function db() return type(OneForAllDB) == "table" and OneForAllDB or {} end
+    view.refreshZone = function(newLevel)
+      local level = tonumber(newLevel) or (UnitLevel and UnitLevel("player")) or 60
+      local mapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+      local zone = FLT.Str((GetRealZoneText and GetRealZoneText()) or (GetZoneText and GetZoneText())) or ""
+      local list = zoneTeachers(mapID, zone, level, db().petZoneTameable == true, db().petZoneIgnored == true)
+      local y = -2
+      for i, e in ipairs(list) do
+        local b, row = e.beast, rows[i]
+        if not row then
+          row = CreateFrame("Button", nil, child); row:SetSize(770, 44); UI.CardRow(row)
+          row.ic = row:CreateTexture(nil, "ARTWORK"); row.ic:SetSize(28, 28); row.ic:SetPoint("LEFT", 8, 0)
+          row.n = text(row, "GameFontNormal", 600); row.n:SetPoint("TOPLEFT", 44, -6); row.n:SetWordWrap(false)
+          row.w = text(row, "GameFontHighlightSmall", 610); row.w:SetPoint("TOPLEFT", 44, -25); row.w:SetWordWrap(false)
+          row.mb = UI.GoldButton(row, L["Map"], 74, 22, UI.ASSET_ROOT .. "icon_map", 12); row.mb:SetPoint("RIGHT", -10, 0)
+          row.mb:SetScript("OnClick", function() if row.data then showBeast(row.data) end end)
+          rows[i] = row
+        end
+        row.data = b
+        row:ClearAllPoints(); row:SetPoint("TOPLEFT", 0, y); y = y - 47
+        FLT.SetTex(row.ic, icon(FAMILY_ICON, b.family))
+        row.n:SetText(string.format("%s  %s%s, %s|r", NM(b.name) or "?", levelMin(b.level) > level and "|cffff5555" or "|cffbbbbbb",
+          b.family and L[b.family] or "?", string.format(L["level %s"], b.level or "?")))
+        wipe(parts)
+        for k, t in ipairs(e.teaches) do
+          local s = L[t.name] .. " " .. t.rank
+          parts[k] = t.mute and ("|cff9d9d9d" .. s .. "|r") or s
+        end
+        row.w:SetText("|cff59ff73" .. L["Teaches:"] .. "|r " .. table.concat(parts, ", "))
+        row.mb:SetShown(b.mapID and b.x and b.y and true or false)
+        row:Show()
+      end
+      for i = #list + 1, #rows do rows[i]:Hide() end
+      empty:SetShown(#list == 0)
+      if #list == 0 then empty:SetText(string.format(L["No beast in %s teaches a rank you have not learned."], zone ~= "" and zone or L["this zone"])) end
+      child:SetHeight(math.max(1, -y + 4))
+    end
+    -- the two switches, top right
+    local function check(label, tip, key, anchor)
+      local cb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, view, "UICheckButtonTemplate")); cb:SetSize(22, 22)
+      if anchor then cb:SetPoint("RIGHT", anchor, "LEFT", -16, 0) else cb:SetPoint("TOPRIGHT", -30, -6) end
+      local lbl = text(view, "GameFontHighlightSmall"); lbl:SetPoint("RIGHT", cb, "LEFT", -2, 0); lbl:SetText(L[label])
+      cb:SetChecked(db()[key] == true)
+      cb:SetScript("OnClick", function(self)
+        if type(OneForAllDB) == "table" then OneForAllDB[key] = self:GetChecked() and true or nil end
+        view.refreshZone()
+      end)
+      cb:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine(L[label], 1, 0.82, 0); GameTooltip:AddLine(L[tip], 1, 1, 1, true); GameTooltip:Show()
+      end)
+      cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      return lbl
+    end
+    local l1 = check(N"Show ignored abilities", N"Also abilities whose alert is switched off under Abilities (such as Cower).", "petZoneIgnored")
+    check(N"Tameable at my level", N"Hides beasts above your level.", "petZoneTameable", l1)
+    view:RegisterEvent("ZONE_CHANGED_NEW_AREA"); view:RegisterEvent("PLAYER_LEVEL_UP")
+    view:SetScript("OnEvent", function(self, e, lv)
+      if not self:IsVisible() then return end -- (closed: OnShow draws it when it is opened again)
+      view.refreshZone(e == "PLAYER_LEVEL_UP" and lv or nil)
+    end)
+    view:SetScript("OnShow", function() view.refreshZone() end)
+    view.refreshZone()
+    return view
+  end
+
   local searchIndex, searchView -- the search (below)
-  local builders = { families=buildFamilies, abilities=buildAbilities, rares=buildRares }
+  local builders = { families=buildFamilies, abilities=buildAbilities, rares=buildRares, zone=buildZone }
   showMode = function(key, selectIndex)
     if searchView and searchView:IsShown() then head.box:SetText(""); head.box:ClearFocus() end -- a mode button ends the search
     -- Abilities must exist before a family links to one.
@@ -1385,6 +1524,7 @@ local function createPetsPanel(parent)
   petUI = { refreshKnown = function()
     if views.abilities and views.abilities.refreshKnown then views.abilities.refreshKnown() end
     if views.families and views.families.markPet then views.families.markPet() end
+    if views.zone and views.zone:IsVisible() then views.zone.refreshZone() end
   end }
   panel:SetScript("OnShow", function()
     if not current then

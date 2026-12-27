@@ -15,7 +15,14 @@ local R = {}
 FLT.Reals = R
 
 local ITEM, VENDOR = 226404, 227853
-R.ITEM, R.VENDOR = ITEM, VENDOR
+-- 6.18.0-beta1 (Discord puppertini 16.12.2026 [d:1582627461513093150]: "always shows 0 ... Reals are currency ID 3469, not item ID
+-- 226404"): in WoW Forever the Real is a CURRENCY (client CurrencyTypes 3469 "Tarnished Undermine Real"); the item is still counted too
+local CURRENCY = 3469
+R.ITEM, R.VENDOR, R.CURRENCY = ITEM, VENDOR, CURRENCY
+-- a loot / cost link that is a Real (the currency or the old item)
+local function isReal(link)
+  return type(link) == "string" and (link:find("currency:" .. CURRENCY, 1, true) ~= nil or link:find("item:" .. ITEM .. ":", 1, true) ~= nil)
+end
 
 local function plain(v) if issecretvalue and issecretvalue(v) then return nil end return v end
 local function acc()
@@ -50,7 +57,11 @@ local function changed() for i = 1, #listeners do FLT.SafeCall("Reals", listener
 function R.Count()
   local f = (C_Item and C_Item.GetItemCount) or GetItemCount
   local n = f and plain(f(ITEM, true))
-  return type(n) == "number" and n or 0
+  n = type(n) == "number" and n or 0
+  local info = C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo and C_CurrencyInfo.GetCurrencyInfo(CURRENCY)
+  local q = type(info) == "table" and plain(info.quantity)
+  if type(q) == "number" then n = n + q end
+  return n
 end
 function R.Today() local d = day(); return d and d.total or 0 end
 -- what a reward costs -> price, read (true: read at the merchant; false: the list price of Data/RealRewards.lua, a players' guide -
@@ -160,7 +171,7 @@ local function lootReady()
     local link = GetLootSlotLink and plain(GetLootSlotLink(slot))
     local guid = GetLootSourceInfo and plain((GetLootSourceInfo(slot)))
     local npc = type(guid) == "string" and tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
-    if type(link) == "string" and link:find("item:" .. ITEM .. ":", 1, true) then
+    if isReal(link) then
       sawReal = true
       if npc then pending, pendingAt = npc, GetTime and GetTime() or 0 end
     elseif npc then
@@ -185,7 +196,7 @@ local function merchant()
     local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
     for k = 1, id and (GetMerchantItemCostInfo(i) or 0) or 0 do
       local _, value, costLink = GetMerchantItemCostItem(i, k)
-      if type(costLink) == "string" and costLink:find("item:" .. ITEM .. ":", 1, true) and type(value) == "number" and value > 0 then
+      if isReal(costLink) and type(value) == "number" and value > 0 then
         if a.costs[id] ~= value then a.costs[id] = value; new = true end
       end
     end
@@ -198,6 +209,7 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN"); ev:RegisterEvent("BAG_UPDATE_DELAYED"); ev:RegisterEvent("LOOT_READY"); ev:RegisterEvent("MERCHANT_SHOW")
+ev:RegisterEvent("CURRENCY_DISPLAY_UPDATE") -- (the Real is a currency in WoW Forever; rare, no debounce needed)
 ev:SetScript("OnEvent", function(_, e)
   if e == "LOOT_READY" then FLT.SafeCall("Reals", lootReady)
   elseif e == "MERCHANT_SHOW" then FLT.SafeCall("Reals", merchant)

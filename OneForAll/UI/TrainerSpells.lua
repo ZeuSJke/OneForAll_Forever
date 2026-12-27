@@ -61,7 +61,9 @@ local function rankOf(text)
 end
 
 -- spells the spellbook drops once a later one is learned: id -> the later spell's id
-local SUPERSEDED = { [5487] = 9634 } -- Bear Form -> Dire Bear Form
+-- Bear Form -> Dire Bear Form; Reincarnation: the trainer teaches 21169, the spellbook has the passive 20608 (6.18.0-beta6, Discord
+-- tikas92 16.12.2026 [d:1582844043921199336]: "I already learned Reincarnation a long time ago, but the app keeps saying ... available")
+local SUPERSEDED = { [5487] = 9634, [21169] = 20608 }
 -- spellbook: highest known rank per spell name
 local function knownSpells()
   local known = {}

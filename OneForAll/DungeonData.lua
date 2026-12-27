@@ -100,6 +100,9 @@ local function convertQuest(q)
     side=q.faction or "Both",
     races=q.races, -- race mask (QuestieDB requiredRaces), only for quests not open to every race of the side (6.2.6)
     class=class,
+    -- 6.22.0-beta4: these three were set in Data/Dungeons since 6.6.0 / 6.11.0, but never got here - Nostro's Compendium showed for every
+    -- class, a quest that needs a profession or is not in WoW Forever yet as available
+    classes=q.classes, profession=q.profession, notInForever=q.notInForever,
     starts=q.pickup,
     objective=q.objective,
     turnin=q.turnin,
@@ -114,6 +117,7 @@ local function convertQuest(q)
     noteItem=q.noteItem and itemRec(q.noteItem) or nil,
     liveXPFallback=q.liveXPFallback,
     inside=q.inside, -- the chain step done in the dungeon when this quest is only the turn-in (6.2.14)
+    repeatable=q.repeatable, -- the game never flags it as done: done once we saw it turned in (6.19.0-beta2, UI/DungeonHelpers.lua)
   }
 end
 

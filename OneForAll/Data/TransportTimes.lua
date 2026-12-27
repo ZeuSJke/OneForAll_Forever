@@ -24,9 +24,9 @@ FLT.TRANSPORT_TIMES = {
   at = {
     ["1411:Grom'gol, Stranglethorn Vale"] = { map = 1434, { "OG_GG", 2 } },
     ["1411:Undercity"] = { map = 1420, { "OG_UC", 1 } },
-    ["1412:Valanaar, Zephras Isle"] = { map = 2665, { "ZI_MU", 1 } },
+    ["1412:Valanaar, Zephras Isle"] = { map = 2521, { "ZI_MU", 1 } },
     ["1413:Booty Bay, Stranglethorn Vale"] = { map = 1434, { "RA_BB", 1 } },
-    ["1416:Valanaar, Zephras Isle"] = { map = 2665, { "ZI_DA", 1 } },
+    ["1416:Valanaar, Zephras Isle"] = { map = 2521, { "ZI_DA", 1 } },
     ["1420:Grom'gol, Stranglethorn Vale"] = { map = 1434, { "UC_GG", 2 } },
     ["1420:Orgrimmar"] = { map = 1411, { "OG_UC", 2 } },
     ["1424:Auberdine, Darkshore"] = { map = 1439, { "MH_AU", 2 } },
@@ -50,7 +50,7 @@ FLT.TRANSPORT_TIMES = {
     ["1453:Ironforge"] = { map = 1455, { "TRAM_N", 1 }, { "TRAM_S", 2 } },
     ["1455:Stormwind City"] = { map = 1453, { "TRAM_N", 2 }, { "TRAM_S", 1 } },
     ["2548:Steamwheedle Port, Tanaris"] = { map = 1446, { "RG_TA", 2 } },
-    ["2665:Dalaran, Alterac Mountains"] = { map = 1416, { "ZI_DA", 2 } },
-    ["2665:Skywatcher Plateau, Mulgore"] = { map = 1412, { "ZI_MU", 2 } },
+    ["2521:Dalaran, Alterac Mountains"] = { map = 1416, { "ZI_DA", 2 } },
+    ["2521:Skywatcher Plateau, Mulgore"] = { map = 1412, { "ZI_MU", 2 } },
   },
 }

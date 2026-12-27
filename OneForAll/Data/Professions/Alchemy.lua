@@ -192,4 +192,5 @@ FLT.PROFESSION_RECIPES["Alchemy"] = {
   {s=1293560, i=274274, n="Flask of Natural Aggression", q=2, lv=55, cat="Flasks", req=300, y=320, g=325, gr=330, r={{248822,1,"Death Lotus"}, {248821,18,"Demonsage"}, {13465,6,"Mountain Silversage"}, {18256,1,"Imbued Vial"}}, ri=274278, rn="Recipe: Flask of Natural Aggression"},
   {s=1293561, i=274275, n="Flask of Natural Precision", q=2, lv=55, cat="Flasks", req=300, y=320, g=325, gr=330, r={{248822,1,"Death Lotus"}, {248823,12,"Marefoil"}, {13463,9,"Dreamfoil"}, {18256,1,"Imbued Vial"}}, ri=274279, rn="Recipe: Flask of Natural Precision"},
   {s=1293562, i=274276, n="Flask of Natural Swiftness", q=2, lv=55, cat="Flasks", req=300, y=320, g=325, gr=330, r={{248822,1,"Death Lotus"}, {248823,18,"Marefoil"}, {13467,6,"Icecap"}, {18256,1,"Imbued Vial"}}, ri=274280, rn="Recipe: Flask of Natural Swiftness"},
+  {s=1277779, i=266144, n="Blessed Moonwell Water", q=5, lv=1, cat="Reagents", req=300, rw=true, y=315, g=315, gr=315, r={{266138,1,"Peculiar Fungus"}, {13468,12,"Black Lotus"}, {13463,32,"Dreamfoil"}}, ri=266132, rn="Recipe: Blessed Moonwell Water"},
 }

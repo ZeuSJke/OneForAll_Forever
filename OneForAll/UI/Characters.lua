@@ -297,6 +297,12 @@ function UI.CreateCharView(body)
       l.label:SetText(label); l.text:SetText(text); l.label:Show(); l.text:Show(); y = y - 18
     end
     if c.gold then infoLine(L["Gold"], money(c.gold)) end
+    do -- Gear Score and average item level (6.19.0-beta5)
+      local GS = FLT.GearScore
+      local gs, lv = nil, nil
+      if d and GS and GS.On() then gs, lv = GS.Char(d, c.class) end
+      if gs and gs > 0 then infoLine(L["Gear Score"], GS.Line(gs, lv)) end
+    end
     if d then
       if d.xpMax and d.xpMax > 0 and d.lv and d.maxLv and d.lv < d.maxLv then
         -- the bar in place of the text (beta3), the numbers on it
@@ -457,6 +463,10 @@ function UI.CreateCharView(body)
         local s1 = {}
         if d and d.lv then s1[#s1 + 1] = string.format(L["Level %d"], d.lv) end
         if c.gold then s1[#s1 + 1] = money(c.gold - c.gold % 100) end
+        -- Gear Score on the tile (6.19.0-beta5, user 19.12.2026: "direkt in der Kachel ... dass man es direkt sieht"), from the stored gear
+        local GS = FLT.GearScore
+        local gs = d and GS and GS.On() and GS.Char(d, c.class)
+        if gs and gs > 0 then s1[#s1 + 1] = GS.Hex(gs) .. "GS " .. gs .. "|r" end -- (the item level: in the detail on the right)
         r.sub:SetText(#s1 > 0 and table.concat(s1, "  " .. FLT.DOT .. "  ") or className(c.class))
         if d then
           local s2 = {}

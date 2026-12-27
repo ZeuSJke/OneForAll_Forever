@@ -29,6 +29,7 @@ Commands
 /oneforall buttons      List the minimap buttons the button collector holds
 /oneforall trainer      Show what the last class trainer visit read
 /oneforall gv           How the Gear Value of the item under the mouse comes about (or /ofa gv [item link])
+/oneforall gs           What the Gear Score label in the character window does (for bug reports)
 /oneforall errors       Show errors OneForAll caught (for bug reports); "errors clear" empties the list
 /oneforall mem          Show how much memory OneForAll uses right now
 /oneforall cpu          Which parts of OneForAll use the CPU (with /console scriptProfile 1); "cpu reset" starts again
@@ -72,6 +73,194 @@ and add the file to OneForAll.toc before UI\MainFrame.lua.
 
 Changelog (newest first)
 ========================
+
+6.22.0 - Tier 0.5 quests with their costs, quest preparation checked
+================================================
+Armory
+- Dungeon Sets > "T0.5 quests": the whole Tier 0.5 chain of every class in four stages - the pieces to hand in and to get, every quest
+  with its state and place, the gold and materials you still need with auction prices (Auctionator or TSM), the total and a shopping list.
+- The buttons of the dungeon sets name their tier: Dungeon 1 (T0), Dungeon 2 (T0.5).
+
+Quest preparation
+- Checked for every dungeon, race and class. Missing chains and steps added: Blackmaw Reclamation, Ramstein, Thrall Needs to Know, The
+  Darkreaver Menace (Alliance), A Wee Bit O' Necromancy, Ancient Equine Spirit, Kharan's Tale and more. Lead-ins that are not required
+  are marked optional.
+- New optional steps for bosses you can summon: the Mallet of Zul'Farrak (Gahz'rilla), the Tome of Dalaran (Lyn the Ignored) and the 15
+  Power Crystals of each colour (Shaper's Terrace). Finished steps get a green tick. They are under Key in the dungeon too.
+- Quests that only open after a run are named at the foot of the list. Steps you can take together are listed together, quest
+  steps inside a dungeon no longer show up.
+- Tabetha's Task (Zul'Farrak) is only listed for mages; other classes get Tiara of the Deep from Tabetha directly.
+
+Info bar
+- Class reagent: shows the reagent your spells really need. The tooltip lists all reagents of your spells; when they need more than one,
+  right-click > "Choose the class reagents" puts several on the bar, for each character.
+
+Professions
+- Skill-Up Helper and skill-up chances: the Legacy perk Working Overtime counts now (your rank is read by itself), so the plan asks for
+  fewer crafts and materials.
+- Sovik in Orgrimmar sells Schematic: Thorium Widget and Thorium Grenade.
+
+Fixes
+- The skill a herb or ore vein needs showed in its tooltip only the first time you pointed at it.
+- The small dungeon map jumped to another wing in Dire Maul and Scarlet Monastery.
+- Gear sets took "of Magic" and "of Healing" of the same item for one item. If a set holds the wrong one, pick it there once more.
+- The bags full helper offered items a running quest still needs (Goretusk Liver).
+- "Cheap Upgrade Scan complete" came two or three times after one scan.
+- The rested XP of your other characters stopped at 150 % with the Legacy perk Well Rested.
+- The professions overview ran out of the window with more than four professions.
+- "Short green stats" mixed up enchants with two stats.
+- Class, profession and "not in WoW Forever yet" of some dungeon quests were ignored, so they showed as available to everyone.
+- Skyborne could not see some quests made for certain races.
+- Minimum levels of 14 dungeon quests, and quest givers that stand outside the dungeon.
+
+Data
+- Stat weights from Geared Forever 1.6.3: Crit, Haste and mana per 5 seconds count more for the healing specs.
+- Quest data and BiS lists updated.
+
+6.21.0 - All bosses in one list, recipe vendors on the map
+================================================
+Dungeons & Raids
+- New row "All bosses" above the first boss: the loot of the whole dungeon in one list, with the boss, the change in % and the drop
+  chance. Your wishlist comes first, then your best upgrades. "Only upgrades" hides the rest, a click on a boss opens him.
+
+World map
+- New option "Vendors with recipes you lack" (off): a scroll icon where a vendor sells a recipe your professions do not know yet.
+- New option "Recipe vendor nearby" (off): a chat line when you come close to a vendor with something you can learn now.
+- Shift + right-click a yellow ! hides that quest icon. "Hidden quest icons" (map button or Quality of Life) brings them back.
+- Two Library Books nobody can find in Forever no longer have a map icon or an alert.
+
+Quality of Life
+- New: "Clean up the wishlist" (on) - an item leaves your wishlist as soon as you get it. What you had before stays.
+- New (off): "Pet abilities on beasts" for hunters, "Fishing pole in combat", "Growl reminder" for hunters.
+- Gear Score and spec of other players: players you met before show at once, new ones sooner. New option "Read players around you"
+  (off) learns them before you point at them.
+
+Fixes
+- Gear Value showed wrong upgrades when the Gear Planner had once been set to plan for a gear set and the spec was changed or another
+  set equipped afterwards. While you plan for a set, the tooltip names it.
+- The dungeon tracker no longer causes an error when it is closed in combat.
+
+Data
+- BiS lists, ley lines and convergences updated. Warrior talent Iron Will has 3 ranks.
+
+6.20.0 - Recipes of your other characters, Gear Score of players, real flight times
+================================================
+Professions
+- All recipes: your other characters (same server and faction) - a mark of their own in the list, a box "Your characters who know it"
+  with level and skill in the details, and the filter "My alts". Recipe drops in Dungeons & Raids and enchants in the Gear Planner show
+  it too. Ideas: lufyris, koopa3833, pinkpawnrr, rocd0g, ragectl.
+- Characters that share a first name no longer take over or overwrite each other's known recipes. Forgetting a character in the
+  character list removes his recipes too.
+- Merchant's Favor: Enchant Boots - Speed, Prefect's Waistguard and the three blacksmith hammers were missing in the lists (their price
+  is not known yet: "?"). The Skill-Up Helper no longer plans them, or five other Favor recipes, as a purchase for gold.
+
+Tooltips of players
+- New: "Gear Score of players" (Quality of Life > Tooltips > Units, on by default) - the Gear Score and average item level of the player
+  under your mouse. The game is asked for the gear when you point at a player, so the line comes a moment later; within inspect
+  range, out of combat.
+- New: "Spec of players" (same place, on by default) - his talent spec, e.g. "Balance (37/0/13)".
+
+Quality of Life
+- Bags full helper: new list "Destroy first" (Tools > Bags full helper) - items on it are suggested before anything else, also without a
+  sell price, for example Soul Shards. The arrows only go through items that are worth destroying for the loot. Idea: tolkienphile.
+- Flight times: a route shows the real time of your last flight. Before, a time that was much too short was never corrected, and routes
+  over several flight masters could make all others too short; the learned correction starts anew once. Landing early with the game's own
+  "Request Stop" button no longer counts as the time of the whole route.
+- The upgrade arrow and the gear-set mark also show in EllesmereUI Bags (bags, reagent bag and bank). Thanks to pethrax.
+
+Library Books
+- The reward window shows the fourth tier - 35 books, requires level 50 - with its three rewards; they are in the Gear Planner too.
+
+Fixes
+- Auction house: the OFA tab is there for everyone again. Since 6.19.0 it was hidden whenever the game saw a controller.
+- Buff reminder: the card goes away when you cast the group version of a watched buff (Prayer of Fortitude, Gift of the Wild, Arcane
+  Brilliance, Greater Blessings) where the game hides your buffs from addons, like in raids. Such a buff cast on another player,
+  raid group or class no longer counts as your own.
+- Buff reminder: the Well Fed card finds the food in your bags right after logging in.
+- Bags full helper: pieces of your OneForAll gear sets are never suggested.
+- Quest share popup: its X closes it in combat too.
+- Class trainer window: spells no trainer teaches are gone - Teleport: Dalaran and the highest ranks from the Ahn'Qiraj books.
+- Gear Planner: Ice Barbed Spear, Bloodseeker and Wand of Biting Cold from level 58, not 51. A quest reward never shows before the
+  quests that lead to it can be taken.
+- Pattern: Raptor Hide Belt and Raptor Hide Harness are world drops, no vendor sells them. Crystal and Imbued Vials no longer at trade
+  goods vendors, Rune Thread no longer at Daniel Bartlett.
+
+Data
+- Quest data and BiS lists updated.
+
+6.19.1
+- Run Tracker: no more error "attempt to compare local 't' (a secret string value)" inside a dungeon (6.19.0 raised it once for
+  every boss whose name the game had not shown yet).
+
+6.19.0 - Gear Score, pets of your zone and recipe profit
+================================================
+Gear Score
+- Your Gear Score (GS) and average item level (ilvl) at the bottom right of the character window, the Gear Planner and the Gear
+  Sets (there: of the set shown; in the Gear Planner of the character you picked), and the GS of every character in Armory >
+  Characters. It is the number known from the Gear Score addons (the formula of TacoTip / GearScoreLite).
+  Quality of Life > Tools > Gear Value: "Gear Score" (on by default).
+- New: "Item level" in Quality of Life > Tooltips (off by default) - the tooltip of gear gets the line "Item Level 44".
+
+Hunter Pets
+- New page "Current Zone": the beasts of the zone you are in that teach an ability rank you have not learned yet, with a map button.
+  Two switches: only beasts you can tame at your level, and also abilities whose alert is off. Lower ranks than your highest are
+  listed when Quality of Life "Also lower ranks" is on. Thanks to PinkPawnRR for the idea and the first version.
+
+Professions
+- The details of a recipe show "To craft" (what its materials cost) and "Profit" (the sale at the auction house minus that cost) -
+  only with the prices of Auctionator or TSM. The same numbers as on the Profit page.
+- Profession cooldowns: Dedicated Study (the Legacy perk, 23 hours) is tracked like the transmutes - info bar, alert, Characters and
+  the list of tracked cooldowns (it can be switched off there).
+
+Fixes
+- Run Tracker: the loot window of a boss stays on the screen; targeting a boss works on non-English clients.
+- Bags full: tools like the Keen Skinning Knife are no longer offered to throw away.
+- Blackmaw Hold: the repeatable quests (Blackmaw Pouches, Feeding Time!) count as done after you turned them in.
+- Buff reminder: in battlegrounds casting Mage Armor no longer brings a "Frost Armor" card later (and the other way round).
+- Auction house: with a controller in use the OFA tab is left out - it broke the game's controller menus.
+- Gear Planner: "Reset" moved to the bottom left corner.
+- Quality of Life: a new option inside a tool also marks "Tools" in the list and the tool's tile with the "!".
+- /ofa errors (and the bug report) also lists actions of OneForAll the game blocked, with the function's name.
+
+Data
+- Quest data, BiS lists, pet ability teachers and Ley Lines updated; stat weights from Geared Forever 1.6.1.
+
+6.18.0 - New raid loot, Umbrinoth and a smarter Skill-Up Helper
+================================================
+Raids
+- The new boss loot of Hyjal Summit and The Barrow Deeps (about 100 items), and Umbrinoth, the hidden ninth boss of The Barrow Deeps
+  (optional; he comes when the raid brings Sonya Darkhallow back after her death), with his loot.
+- BiS lists updated for every spec; the T1 lists now hold the new raid loot.
+
+Skill-Up Helper
+- Campsite stations: a recipe that needs one (Fermenter, Spinning Wheel, Tanning Rack, Sewing Machine, Iron Oven ...) is planned only
+  when you can put the station down - you know its camping recipe, or the helper buys the station at the auction house (once, like a
+  tool; the step says to put it down at your campfire). Viridian Dye no longer wants a Fermenter you cannot get.
+- "Send to Auctionator" (or the TSM search) puts the patterns the guide buys at the auction house at the top of the shopping list.
+- The amounts no longer grow while you skill (the buffer of a kept route is the one of the whole route), bolts that earlier steps
+  craft are no longer counted as something to have before you start, and the shopping lines tick when you hold what they say.
+
+Armory and windows
+- PvP pieces show their price (honor and marks) in the Armory's tooltip once you have opened a PvP vendor that sells them.
+- Resize Blizzard windows: the loot window can be resized again (Ctrl + right mouse button drag); its place stays with Edit Mode.
+- Minimap button collector: buttons that fade out next to the minimap ("show on mouseover") no longer vanish from the bar.
+- Library Books: the popup is back as a choice - Quality of Life > Popups & Alerts > Nearby Library Book alerts > "As a popup" (off
+  by default: the chat line as before), with Open Map, Dismiss and Snooze 30 min.
+
+Fixes and more
+- Dungeon position rests while you are in combat - no stutter in fights; it goes on after the fight (thanks to cae2 for the
+  measurements).
+- Quest chains show the quest giver of your side for every step (Tabetha's Task), and Torwa Pathfinder has all its givers.
+- Final Passage: the step done in the Scarlet Monastery Library (Test of Lore) is marked as the dungeon quest.
+- Shaman trainer list: Reincarnation no longer shows as "available" when you know it.
+- Tarnished Undermine Reals are counted again (in WoW Forever they are a currency). Thanks to puppertini for finding it.
+- Map Landmarks: the airship docks in Valanaar (Zephras Isle) show on the map and get their timer window, which also says when a
+  route's times are only rough.
+- Class quests: Eye of Divinity and Rhok'delar are gone (both start with a Molten Core drop).
+- Fixed a Lua error of the gear set mark on bag items.
+- Skyborne: three ley line / convergence spots that are not there are gone (Stonetalon, Stranglethorn).
+- Data: QuestieDB d878530 (more quest names in German, French, Spanish and Portuguese), 6 new recipes and 2 changed ones, client data
+  1.60.1.71542.
 
 6.17.0 - Your position on the dungeon map is back
 ================================================

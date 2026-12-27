@@ -476,6 +476,7 @@ local function forMyClass(id)
   classOK[id] = ok
   return ok
 end
+GV.ForMyClass = forMyClass -- (UI/AllBossLoot.lua)
 
 -- SimGear's weapon speed (6.2.6, Score.speedFactor): its spdmh / spdoh / spdrg = % of the weapon DPS value per second
 -- above the kind's normalized speed, the speed clamped to what SimGear simmed for that kind
@@ -885,7 +886,8 @@ local function who()
   local d = Who.Data and Who.Data()
   local n = GV.DisplayName() or "OneForAll"
   if d then n = (FLT.ShowName(Who.key, d) or "?") .. " - " .. n end -- first and surname (6.15.0-beta2)
-  return nameLine(n)
+  local base = baseGear and GV.Base() -- (the Gear Planner plans for a gear set: say so, 6.21.0-beta4)
+  return nameLine(n, base and string.format(L["set: %s"], base) or nil)
 end
 -- "OFA <gold star> Wishlist" in item tooltips (user 03.11.), the star tinted like the wishlist star
 GV.WISH = OFA .. "|T" .. ASSET .. "icon_star:16:16:0:0:64:64:0:64:0:64:255:209:64|t " -- the word "Wishlist" is added where shown (translated)
@@ -929,16 +931,17 @@ local function drawLine(tt, id, itemLink, label, compact, blue)
     -- the grey note in brackets on its own line below (6.4.0-beta5, user 27.11.: "sonst wird der tooltip so gross")
     note(extra)
   end
+  local noValue = baseGear and L["(the set's item has no value for you)"] or L["(worn item has no value for you)"]
   if kind == "new" then
     -- no "item against item" here: against a Value of 0 there is no %; the whole gear's % when there is one
-    if pct then line("up", pct, "  |cffb0b0b0" .. (wornThere and L["(worn item has no value for you)"] or L["(slot empty)"]) .. "|r")
-    else tt:AddLine(label .. up .. " " .. (wornThere and L["(worn item has no value for you)"] or L["(slot empty)"]), ur, ug, ub) end
+    if pct then line("up", pct, "  |cffb0b0b0" .. (wornThere and noValue or L["(slot empty)"]) .. "|r")
+    else tt:AddLine(label .. up .. " " .. (wornThere and noValue or L["(slot empty)"]), ur, ug, ub) end
     return
   end
   -- about as good as the worn item (less than 0.1 % of the whole gear): a grey line instead of none, so it is clear it was
   -- compared (6.2.14-beta6, Discord 21.11.: "wieso diese items nicht verglichen werden" - Crimson Silk Vest against
   -- Violet Sorcerer's Robes, -5 Intellect / +3 spell power)
-  if kind == "same" then tt:AddLine(label .. L["About the same value as your worn item"], 0.7, 0.7, 0.7); return end
+  if kind == "same" then tt:AddLine(label .. (baseGear and L["About the same value as the set's item"] or L["About the same value as your worn item"]), 0.7, 0.7, 0.7); return end
   line(kind, pct, which, iPct)
   -- set bonuses (6.2.2, user 09.11.): a second line with the bonus it loses / completes, e.g. green "Upgrade: 8%" and
   -- red "Downgrade: 5% (set bonus lost)" - the item itself is better, worn now it costs the bonus
@@ -1074,7 +1077,7 @@ function GV.SetGear(set)
   end
   return t
 end
-local inSet -- [item sig] = true for every item of a set (the bag mark); nil = list again
+local inSet -- [item sig without bonus IDs] = { its strings } for every item of a set (the bag mark); nil = list again
 local function setsChanged()
   wipe(gearOf)
   pairList = nil; inSet = nil; W = nil; GV.gen = (GV.gen or 0) + 1
@@ -1084,14 +1087,34 @@ local function setsChanged()
 end
 -- the item string of a link (enchant and random suffix stay in it)
 local function itemString(link) return type(link) == "string" and link:match("item:[%-%d:]+") or nil end
--- the same item, whatever its enchant: item ID and random suffix
+-- the same item, whatever its enchant: item ID, random suffix and bonus IDs. 6.22.0-beta1 (Discord venrpg: two "Sergeant's Warhammer", of
+-- Magic and of Healing, were one item for the gear sets): the Forever client keeps "of ..." in the bonus IDs (item string: field 13 = how
+-- many, then the IDs - as AHScan.lua reads them), the suffix field is empty. 2nd value: without the bonus IDs
 local function itemSig(link)
   if type(link) ~= "string" then return nil end
-  local id, suf = link:match("item:(%d+):[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:(%-?%d*)")
+  local id, suf, rest = link:match("item:(%d+):[^:|]*:[^:|]*:[^:|]*:[^:|]*:[^:|]*:(%-?%d*)([%-%d:]*)")
   if not id then id = link:match("item:(%d+)") end
-  return id and (id .. ":" .. ((suf and suf ~= "0") and suf or "")) or nil
+  if not id then return nil end
+  local plain = id .. ":" .. ((suf and suf ~= "0") and suf or "")
+  local nb, more = (rest or ""):match("^:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:(%d+)(:[%-%d:]*)")
+  nb = tonumber(nb) or 0
+  if nb < 1 then return plain, plain end
+  local ids = {}
+  for v in more:gmatch(":([^:]*)") do if #ids < nb then ids[#ids + 1] = v end end
+  return plain .. ":" .. table.concat(ids, ":"), plain
 end
 GV.ItemSig = itemSig
+-- one and the same item? Bonus IDs only on one side (a set's item picked by its ID) or the same full name ("... of Magic") also count
+local function sameItem(a, b)
+  local sa, pa = itemSig(a)
+  local sb, pb = itemSig(b)
+  if sa == sb then return true end
+  if not (sa and sb) or pa ~= pb then return false end
+  if sa == pa or sb == pb then return true end
+  local na, nb = GetItemInfo and GetItemInfo(a), GetItemInfo and GetItemInfo(b)
+  return na ~= nil and na == nb
+end
+GV.SameItem = sameItem
 -- 6.15.0-beta6 (Discord jiichan 11.12.2026: the worn bracers "of the Gorilla" valued other than the same bracers in the set - the set's copy
 -- had no enchant / no random suffix): a set's item the player WEARS takes the worn item's string (its enchant, its suffix). Once after
 -- login and after each gear change, on the next look at the sets -> false while the gear cannot be read yet
@@ -1114,6 +1137,7 @@ syncLinks = function(list)
       if ws then
         local sig, pick = itemSig(str), nil
         for _, w in ipairs(ws) do if itemSig(w) == sig then pick = w end end
+        if not pick and #ws == 1 and sameItem(ws[1], str) then pick = ws[1] end
         -- the set's copy without a random suffix: the worn one (the item exists only with one)
         if not pick and sig and sig:sub(-1) == ":" and #ws == 1 then pick = ws[1] end
         if pick and pick ~= str then it[slot] = pick; changed = true end
@@ -1251,7 +1275,7 @@ function GV.WornSet()
 end
 function GV.SetWorn(set)
   for _, slot in ipairs(SET_SLOTS) do
-    if itemSig(wornLink(slot)) ~= itemSig(set.items[slot] or nil) then return false end
+    if not sameItem(wornLink(slot), set.items[slot] or nil) then return false end
   end
   return true
 end
@@ -1295,25 +1319,26 @@ function GV.EquipSet(set, again)
   for _, slot in ipairs(SET_SLOTS) do
     local want = set.items[slot]
     local sig = want and itemSig(want)
-    if sig and not done[slot] and itemSig(wornLink(slot)) ~= sig then
-      local other = PARTNER[slot]
-      if other and not done[other] and itemSig(wornLink(other)) == sig then
-        PickupInventoryItem(other); PickupInventoryItem(slot) -- the two swap places
-        done[other] = true
-      else
-        local found
-        for bag = 0, tonumber(NUM_BAG_SLOTS) or 4 do
+    if sig and not done[slot] and not sameItem(wornLink(slot), want) then
+      local other, found = PARTNER[slot], nil
+      for pass = 1, 2 do -- first exactly this one, then one that counts as the same (sameItem)
+        local function hit(l) if pass == 1 then return itemSig(l) == sig end return l and sameItem(l, want) end
+        if not found and other and not done[other] and hit(wornLink(other)) then
+          PickupInventoryItem(other); PickupInventoryItem(slot) -- the two swap places
+          done[other] = true; found = true
+        end
+        for bag = 0, not found and (tonumber(NUM_BAG_SLOTS) or 4) or -1 do
           for i = 1, not found and tonumber(slots(bag)) or 0 do
             local key = bag * 100 + i
-            if not usedBag[key] and itemSig(FLT.Str(bagLink(bag, i))) == sig then
+            if not usedBag[key] and hit(FLT.Str(bagLink(bag, i))) then
               usedBag[key] = true; found = true
               pickBag(bag, i); PickupInventoryItem(slot)
               break
             end
           end
         end
-        if not found then missing = missing + 1 end
       end
+      if not found then missing = missing + 1 end
       if ClearCursor then ClearCursor() end
     elseif not sig and not done[slot] and wornLink(slot) and not (slot == 17 and twoHand) then
       -- nothing in the set here: the worn item comes off (the off hand under a two-hander is taken off by the game itself)
@@ -1339,6 +1364,7 @@ function GV.EquipSet(set, again)
     C_Timer.After(0.5, equipAgain)
   end
   if type(OneForAllCharDB) == "table" then OneForAllCharDB.gearSetLast = set.name end -- (GV.WornSet)
+  if type(OneForAllCharDB) == "table" and OneForAllCharDB.gearBase then GV.SetBase(nil) end -- (from now on what is worn counts, 6.21.0-beta4)
   if FLT.InfoBar and FLT.InfoBar.Refresh then FLT.InfoBar.Refresh("gearsets") end -- (same items as the worn set: no gear event follows)
   -- beta21 (user 07.12.2026: "ein schalter ... bei Gear Sets (standardmaessig an) der auch die jeweilige spezialisierung gleich
   -- aendert im gear planner"): equipping a set makes its spec the one the Gear Value uses (its first one; nothing when the spec
@@ -1383,12 +1409,20 @@ function GV.SetPairs()
   pairList, pairGen = list, GV.gen
   return list
 end
--- the gear set the main Value compares with (chosen in the Gear Planner, per character): name, set; nil = what is worn
+-- the gear set the main Value compares with (chosen in the Gear Planner, per character): name, set; nil = what is worn. Only while the
+-- spec in use is the set's (6.21.0-beta4, Discord c1ph3r88 23.12.2026 "invalid upgrades": a base picked once stayed when the spec
+-- changed elsewhere - a cat's items were compared with the healing set) or own weights ("Edit custom weights..." while planning for it).
+-- Without that the saved name rests: ask OneForAllCharDB.gearBase, not GV.Base(), to know whether there is one to clear
 function GV.Base()
   local db = CDB()
   local n = type(db) == "table" and db == OneForAllCharDB and db.gearBase
   if not n then return nil end
-  for _, set in ipairs(GV.Sets()) do if set.name == n then return n, set end end
+  -- one picked before 6.21.0 is dropped once: it may be the forgotten one that showed the wrong upgrades (picked again in a moment)
+  if not db.gearBaseNew then db.gearBase = nil; return nil end
+  local set
+  for _, s in ipairs(GV.Sets()) do if s.name == n then set = s end end
+  local key = set and type(set.specs) == "table" and GV.ActiveKey()
+  if key and (set.specs[key] or key:find("^p%d")) then return n, set end
 end
 -- the base set's item in a slot (item string / false = the set has nothing there), nil = no base or no slot of sets
 function GV.BaseItem(slot)
@@ -1399,6 +1433,7 @@ end
 function GV.SetBase(name)
   if type(OneForAllCharDB) ~= "table" then return end
   OneForAllCharDB.gearBase = name or nil
+  OneForAllCharDB.gearBaseNew = true -- (GV.Base)
   setsChanged()
 end
 -- beta19 (user 07.12.2026: "wenn ein item in einem set gespeichert ist, sollte das in der tasche auch mit einem symbol verdeutlicht
@@ -1406,14 +1441,21 @@ end
 function GV.InSet(link)
   if Who.Data and Who.Data() then return false end
   if not inSet then
-    inSet = {}
+    -- (6.18.0-beta1, Discord refaim_vl 16.12.2026 "attempt to perform indexed assignment on upvalue 'inSet'": GV.Sets() can tidy the
+    -- sets and so reset inSet while it is built - built in a local and kept at the end, like SetPairs)
+    local t = {}
     for _, set in ipairs(GV.Sets()) do
-      for _, l in pairs(set.items or EMPTY) do local sig = l and itemSig(l); if sig then inSet[sig] = true end end
+      for _, l in pairs(set.items or EMPTY) do 
+        local _, plain = itemSig(l or nil)
+        if plain then t[plain] = t[plain] or {}; t[plain][#t[plain] + 1] = l end
+      end
     end
+    inSet = t
   end
   if next(inSet) == nil then return false end
-  local sig = itemSig(link)
-  return sig and inSet[sig] or false
+  local _, plain = itemSig(link)
+  for _, l in ipairs(plain and inSet[plain] or EMPTY) do if sameItem(l, link) then return true end end
+  return false
 end
 -- beta19 (user 07.12.2026: "wenn man items hat, die fuer dieses set besser sind, dass ... dieser itemslot rot hinterlegt ist"): the
 -- slots of a set (or the page's unsaved copy: any table with specs and items) for which the player owns something better - worn,

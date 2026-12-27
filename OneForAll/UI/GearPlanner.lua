@@ -989,7 +989,7 @@ function UI.CreateGearPlanner(parent)
   -- the specs take the weights of Pawn's scale with the same name
   -- small, bottom right above "Reset" (beta26, user 29.11.: "vielleicht unten rechts, da ist noch genug platz"; beta25 above the head slot)
   local pawnCb = FLT.SkinBlizz(CreateFrame("CheckButton", nil, left, "UICheckButtonTemplate"))
-  pawnCb:SetSize(14, 14); pawnCb:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -12, 38); pawnCb:Hide()
+  pawnCb:SetSize(14, 14); pawnCb:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -12, 48); pawnCb:Hide() -- (48: the Gear Score line sits between it and Reset, 6.19.0-beta5)
   pawnCb.label = newText(pawnCb, "GameFontNormalSmall"); pawnCb.label:SetPoint("RIGHT", pawnCb, "LEFT", -1, 0); pawnCb.label:SetText("Pawn")
   pawnCb:SetHitRectInsets(-30, 0, 0, 0) -- (the label counts as the switch too)
   pawnCb:SetScript("OnEnter", function(self)
@@ -1037,7 +1037,8 @@ function UI.CreateGearPlanner(parent)
         afterWeights(); f.loadModel()
         return
       end
-      if GV.SetBase and baseName and k ~= "edit" then GV.SetBase(nil); f.loadModel() end -- (any other pick compares with the worn gear again)
+      -- (gearBase, not baseName: a base that rests because of the spec would come back with this pick, 6.21.0-beta4)
+      if GV.SetBase and type(OneForAllCharDB) == "table" and OneForAllCharDB.gearBase and not Who.key and (k ~= "edit" or not baseName) then GV.SetBase(nil); f.loadModel() end -- (any other pick compares with the worn gear again)
       if k == "edit" then
         if cur > 0 then GV.SetSpec("custom") else GV.NewProfile() end
         afterWeights()
@@ -1084,8 +1085,12 @@ function UI.CreateGearPlanner(parent)
   local altBadge = makeBadge(altBox, 34); altBadge:SetPoint("BOTTOMLEFT", altIcon, "BOTTOMLEFT", -6, -6)
   local altNote = FLT.NewFS(altBox, nil, "OVERLAY", "GameFontHighlightSmall"); altNote:SetPoint("TOP", altIcon, "BOTTOM", 0, -12)
   altNote:SetWidth(200); altNote:SetJustifyH("CENTER"); altNote:SetTextColor(FLT.TextC(0.75, 0.73, 0.68))
+  local gsLabel -- the Gear Score line (below): of the character shown
+  local shownBase -- the gear set the model was loaded for (GV.Base)
   local function loadModel()
+    shownBase = FLT.GearValue and FLT.GearValue.Base and FLT.GearValue.Base() or nil
     local d = Who.Data and Who.Data()
+    if gsLabel then gsLabel.Refresh() end
     -- the model is only made see-through (beta6: shown again after being hidden it stayed empty)
     altBox:SetShown(d ~= nil)
     if d then
@@ -1125,8 +1130,20 @@ function UI.CreateGearPlanner(parent)
   local function stopDrag(self) self:SetScript("OnUpdate", nil) end
   model:SetScript("OnMouseUp", stopDrag); model:SetScript("OnHide", stopDrag)
   f.loadModel = loadModel
-  local reset = UI.GoldButton(left, L["Reset"], 60, 20, nil, 11); reset:SetPoint("BOTTOMRIGHT", -10, 10) -- in the frame's corner (user 16.10.)
+  local reset = UI.GoldButton(left, L["Reset"], 60, 20, nil, 11); reset:SetPoint("BOTTOMLEFT", 10, 10) -- in the frame's corner (user 16.10.); the left one since 6.19.0-beta7 (user 20.12.2026: "reset button nach links unten in die ecke", the Gear Score line has the right one)
   reset:SetScript("OnClick", loadModel)
+  -- Gear Score and average item level of what you wear, bottom right (6.19.0-beta5, user 19.12.2026; QoL "gearScore")
+  -- Another character planned for: HIS number, from his stored gear (beta9, user 20.12.2026: "wenn ich einen character wechsle in gear
+  -- planner, bleibt das gs und ilvl auf dem hauptcharacter stehen"); loadModel runs on every change of the character.
+  if FLT.GearScore then
+    gsLabel = FLT.GearScore.Label(left, function()
+      local d = Who.Data and Who.Data()
+      if d then return FLT.GearScore.Char(d, d.class) end
+      return FLT.GearScore.Player()
+    end)
+    gsLabel:SetPoint("BOTTOMRIGHT", -12, 27) -- (the same height as in the Gear Sets, user 20.12.2026)
+    left:HookScript("OnShow", gsLabel.Refresh); gsLabel.Refresh()
+  end
   reset:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(L["Reset"]); GameTooltip:AddLine(L["Shows your own gear again. Right-click an item in the list to try it on, scroll on the character to zoom, drag it to turn it."], 1, 1, 1, true); GameTooltip:Show() end)
   reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.tryOn = function(id) if model.TryOn then pcall(model.TryOn, model, type(id) == "string" and id or ("item:" .. id)) end end
@@ -2139,10 +2156,10 @@ function UI.CreateGearPlanner(parent)
   function PW.enchWhere(o)
     if o.p then
       local where = L[o.p] .. (o.req and (" " .. o.req) or "")
-      local known, guild, other
-      if FLT.RecipeKnowState and o.s then known, guild, other = FLT.RecipeKnowState(o.p, { s = o.s }) end
+      local known, guild, alt, _
+      if FLT.RecipeKnowState and o.s then known, guild, _, alt = FLT.RecipeKnowState(o.p, { s = o.s }) end
       if known then where = where .. "  |cff40ff40" .. L["(you know it)"] .. "|r"
-      elseif other then where = where .. "  |cff8fd0ff" .. L["(an alt knows it)"] .. "|r"
+      elseif alt then where = where .. "  |cff8fd0ff" .. L["(an alt knows it)"] .. "|r"
       elseif guild then where = where .. "  |cffffd35a" .. L["(your guild)"] .. "|r" end
       return where
     end
@@ -2650,6 +2667,19 @@ function UI.CreateGearPlanner(parent)
     end)
   end
   function f.SelectTab(k) local b = tabs[k]; if b and b:GetScript("OnClick") then b:GetScript("OnClick")(b) end end
+  -- the gear set planned for was dropped or changed elsewhere (a set put on, a spec picked in the info bar, 6.21.0-beta4): a moment
+  -- later, once per change - the planner's own picks have loaded the model by then
+  if FLT.GearValue and FLT.GearValue.OnSets and C_Timer and C_Timer.After then
+    local waiting
+    FLT.GearValue.OnSets(function()
+      if waiting or not f:IsVisible() then return end
+      waiting = true
+      C_Timer.After(0, function()
+        waiting = nil
+        if f:IsVisible() and (FLT.GearValue.Base() or nil) ~= shownBase then f:Refresh(true) end
+      end)
+    end)
+  end
   function f:Refresh(gearChanged, itemsOnly)
     refreshSlots()
     if gearChanged then loadModel() end
